@@ -76,7 +76,7 @@ export const CHECKS = [
   { id: 'language', audit: 'M-08', severity: 'warn', pass: 'no paragraph reads as Portuguese once quoted owner text, code and URLs are removed (R-LANG-01)' },
   { id: 'term', audit: 'M-09', severity: 'error', pass: 'tools/hooks/term-check.mjs reports no registered term in a file in scope (tracked files only; value and project withheld)' },
   { id: 'tool-term', audit: 'M-09', severity: 'info', pass: 'no tool or vendor term of the machine-local list (local/tool-terms.txt in the Vault) outside its allowed adapter paths; findings only, value withheld' },
-  { id: 'frontmatter', audit: 'M-20', severity: 'error', pass: 'SKILL.md: frontmatter parses as the YAML subset, name and description first, name equals the folder, no harness key; a file under playbooks/ has metadata.eos-kind "playbook" or "skill" and the eos-* keys (errors); a description that does not start "Use when" or has no "Do not use when" warns (wording, plan 076)' },
+  { id: 'frontmatter', audit: 'M-20', severity: 'error', pass: 'SKILL.md: frontmatter parses as the YAML subset, has name and description (the two keys the skill spec requires), name equals the folder, no harness key (errors); a description with no "Use when" or no "Not for" warns (wording, plans 076 and 085); the eos-* metadata keys are optional, and a value that is present but not valid warns (eos-main-tier and eos-maturity, which tools read; eos-kind, which none does)' },
   { id: 'skill-size', audit: 'LC-03', severity: 'warn', pass: 'a SKILL.md has at most 500 lines and a body (after the frontmatter) of at most 4,000 tokens for a playbook core or 3,000 for a skill (docs/architecture/context-loading.md §1)' },
   { id: 'pointer', audit: 'skill bundle', severity: 'error', pass: 'every references/, assets/ and _shared/ file is named by a pointer, every pointer names a file, and a reference is pointed to from SKILL.md' },
   { id: 'read-when', audit: 'skill bundle', severity: 'warn', pass: 'every reference and shared .md says when to read it in its first lines, and every SKILL.md line that points to a reference says when (warnings: wording; the pointer check holds that each file is named, plan 076)' },
@@ -329,12 +329,13 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
       const keys = fmLines.map((l) => /^([\w-]+):/.exec(l)?.[1]).filter(Boolean);
       let fm = {};
       try { fm = parseYaml(foldBlockScalars(fmLines).join('\n')); } catch (e) { add('frontmatter', s.rel, 1, 'error', `frontmatter is not the YAML subset: ${e.message}`); }
-      if (keys[0] !== 'name' || keys[1] !== 'description') add('frontmatter', s.rel, 1, 'error', 'name and description must be the first two keys');
+      for (const k of ['name', 'description']) if (!keys.includes(k)) add('frontmatter', s.rel, 1, 'error', `frontmatter has no ${k} (the skill spec requires name and description)`);
       for (const k of keys) if (HARNESS_KEYS.includes(k)) add('frontmatter', s.rel, 1, 'error', `harness key ${k} in the source; the installer adds harness keys`);
       if (fm.name !== undefined && fm.name !== name) add('frontmatter', s.rel, 1, 'error', `name ${fm.name} differs from the folder ${name}`);
       const desc = typeof fm.description === 'string' ? fm.description : '';
-      if (!/^Use when/.test(desc)) add('frontmatter', s.rel, 1, 'warn', 'description does not start with "Use when"'); // wording: a warning (plan 076, GE-01)
-      if (!/Do not use when/.test(desc)) add('frontmatter', s.rel, 1, 'warn', 'description has no "Do not use when" naming the neighbouring skills');
+      // wording: a warning (plan 076 GE-01, plan 085 D12); "Use when" may open a sentence anywhere in the description
+      if (!/\bUse when\b/.test(desc)) add('frontmatter', s.rel, 1, 'warn', 'description has no "Use when" saying when the skill applies');
+      if (!/\b(?:Do not use when|Not for)\b/.test(desc)) add('frontmatter', s.rel, 1, 'warn', 'description has no "Not for" (or "Do not use when") naming the neighbouring skills');
       // LC-02, LC-24 (plan 005): spec limits fail, our own limits warn.
       if (desc.length > 1024) add('description', s.rel, 1, 'error', `description is ${desc.length} characters, over the spec's 1,024`);
       else if (desc.length > 300) add('description', s.rel, 1, 'warn', `description is ${desc.length} characters, over 300 (LC-02)`);
@@ -343,9 +344,12 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
       if (/\b(?:I|you|we)\s+(?:can|will|should|could|may)\b|\b(?:I|you|we)['’]ll\b/i.test(unquoted)) add('description', s.rel, 1, 'warn', 'description is not in the third person ("I can", "you can")');
       if (isPlaybook) {
         const meta = fm.metadata && typeof fm.metadata === 'object' ? fm.metadata : {};
-        if (!['playbook', 'skill'].includes(meta['eos-kind'])) add('frontmatter', s.rel, 1, 'error', 'metadata.eos-kind is not "playbook" or "skill"');
-        const missing = ['eos-version', 'eos-maturity', 'eos-origin', 'eos-owner', 'eos-review-by'].filter((k) => !(k in meta));
-        if (missing.length) add('frontmatter', s.rel, 1, 'warn', `metadata lacks ${missing.join(', ')}`);
+        // Plan 085 D12: the eos-* keys are optional. A tool reads two of them: eos-main-tier (tools/eval/tiers.mjs and
+        // tools/hooks/tier-check.mjs; absent means no tier is declared) and eos-maturity (tools/install-skill.mjs; absent means
+        // draft). No tool reads eos-kind, eos-version, eos-origin, eos-owner, eos-review-by or eos-bindings from a skill.
+        if ('eos-kind' in meta && !['playbook', 'skill'].includes(meta['eos-kind'])) add('frontmatter', s.rel, 1, 'warn', 'metadata.eos-kind is not "playbook" or "skill"');
+        if ('eos-maturity' in meta && !['draft', 'experimental', 'validated', 'stable'].includes(meta['eos-maturity'])) add('frontmatter', s.rel, 1, 'warn', 'metadata.eos-maturity is not draft, experimental, validated or stable (tools/install-skill.mjs reads it)');
+        if ('eos-main-tier' in meta && !['deep', 'balanced', 'light'].includes(meta['eos-main-tier'])) add('frontmatter', s.rel, 1, 'warn', 'metadata.eos-main-tier is not deep, balanced or light (tools/eval/tiers.mjs reads it)');
       }
     }
     // LC-03: the spec's line limit and our token budget for the body; both warn.

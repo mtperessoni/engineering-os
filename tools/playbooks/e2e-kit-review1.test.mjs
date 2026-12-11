@@ -244,7 +244,7 @@ test('an old single-table kit is upgraded by copying the template\'s scripts and
     put(kit, 'catalog.md', LEGACY.replace('| `jobs` |', '| `all` |'));
     put(kit, 'areas/all.md', '# Area: all\n\n## Traps\n- shared\n  observed: 2026-12-01 run-1\n');
     assert.equal(run(kit, 'migrate-catalog.mjs').status, 1);
-    const skill = fs.readFileSync(path.join(DIR, 'SKILL.md'), 'utf8');
+    const skill = fs.readFileSync(path.join(DIR, 'references', 'modes.md'), 'utf8'); // plan 085 S7b: the harvest's upgrade rules moved here
     assert.match(skill, /`areas\/`, `catalog\.md`, `stack\.config\.json` and `harvest-log\.md` are never copied over an existing kit/);
     assert.match(skill, /`npm run migrate-catalog` once in the same upgrade/);
   } finally {

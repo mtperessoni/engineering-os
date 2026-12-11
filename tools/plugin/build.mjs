@@ -77,7 +77,7 @@ export const PLUGIN_EDITS = [
     to: '`external` mode is the owner\'s Vault, which this plugin does not ship: the run stays on this machine and its Vault sync is the owner\'s (a team repository uses `in-repo`).',
   },
   {
-    rel: 'references/phases/s0-start.md',
+    rel: 'references/start.md',
     skill: 'product',
     from: 'On the yes, write `<Vault>/projects/<id>/project.yaml` (the Vault is the `vault:` line of the resolver), run `node "$EOS_CORE/tools/terms-derive.mjs"`, then the resolver again: it must print the id.',
     to: 'On the yes, run `node "$EOS_CORE/tools/init/init.mjs" --vault in-repo --id <id>` in the repository (it writes `.eos/project.yaml` and the artifacts branch; the Vault and its term list are the owner\'s and are not part of this plugin), then the resolver again: it must print the id.',

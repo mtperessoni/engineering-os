@@ -16,6 +16,8 @@ Judged at review: the outcome contract ([outcome-contract.md](outcome-contract.m
 
 A v0 playbook is one `SKILL.md` that holds the contract of [outcome-contract §1](outcome-contract.md#1-the-contract), well under about 5,000 tokens, with two human gates on the happy path, go-ahead and ship ([gates-and-evidence.md GP-06](gates-and-evidence.md#4-where-to-place-gates)), and its success measure in `evals/<name>/README.md`. No step list is required; a short ordered checklist appears only where its order carries a validation. Phases, when a playbook has stops or handoffs, are headings; numbered steps are not required. Every other check is reference or *candidate*, promoted into v0 only on evidence (an origin failure or an eval).
 
+**Against rule accretion (plan 085, D6).** A new rule, hard limit or step enters a playbook only with a measured gain: an eval case red without it, or a field audit's finding. An incident becomes a gotcha only when it recurs. Changes ship in releases, each a git tag read as a cohort ([eval-driven-development §8](../evaluation/eval-driven-development.md#8-the-periodic-field-audit)).
+
 **When `SKILL.md` outgrows its target** (LC-03 warns on the body or on the S0 load; targets, not limits, as [context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets) says), move detail out before adding anything else:
 1. Method detail (a recipe, a host, a route, a template) moves to `references/`, named in `SKILL.md` by one know-how line with its condition (BP-09). The contract, the gotchas and the know-how conditions stay in `SKILL.md`.
 2. A shared file every run reads at S0 counts toward the S0 load. Split it the same way: a core every run needs, and parts read on their trigger.

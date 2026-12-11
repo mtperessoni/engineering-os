@@ -21,7 +21,7 @@ Facts (no answer needed; every line ends with its label, contract §7)
 - {After a fix only} Fix: round {n} of at most 2, {n} commits on {fix branch} from {anchor SHA} to {fix HEAD SHA}; each finding {F{n}: fixed, regression test {path} red at the anchor, green N/N at the fix HEAD | still failing, why}; full suite at the fix HEAD {passed}/{total}, failures outside the baseline {none | ids}; verdict before the fix {verdict}. ({confirmed}, E-G-GREEN)
 - Left the machine: {nothing | each item already answered A: what, where, its side_effect line}. ({confirmed}, E-G-REPORT-snap)
 - Not done: {the specs not committed (Next 2), FAIL findings neither fixed nor taken to a bug run (Next 3), fix commits not pushed (item 4), rows not run with their reason | nothing}. ({confirmed | probable}, E-{id})
-- Time: estimate {min}, stop at {stop_at_min}, spent {min}. ({confirmed}, E-S0.7-estimate, E-G-REPORT-snap)
+- Time: estimate {min}, 1.5× at {stop_at_min}, spent {min}. ({confirmed}, E-S0.7-estimate, E-G-REPORT-snap)
 
 Findings (by severity; full records in evidence/F<n>.md)
 - F{n} {severity} {row}: {what fails}. A defect: {real | not shown}; the change causes it: {caused | already there}; fix recommended: {what, or none}. Steps: {short}. Expected {…}, actual {…}. ({confirmed | probable}, F{n})

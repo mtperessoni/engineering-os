@@ -42,7 +42,7 @@ test('plan 077: a criterion against the design is an owner-decides question with
     assert.match(stops.split(/\r?\n/).find((l) => cite.test(l)) ?? '', /criterion that differs from the design/, `${pb}: the cite is under Stops`);
   }
   // Plan 078: the playbooks cite §1 and never restate it (the general-words and "ok" clauses stay in §1 only).
-  for (const [name, text] of Object.entries({ ...places, 'feature-development tests.md': read('feature-development', 'references', 'tests.md'), 'bug-resolution p6-verify.md': read('bug-resolution', 'references', 'phases', 'p6-verify.md'), 'ticket-tester checks-and-proofs.md': read('ticket-tester', 'references', 'checks-and-proofs.md') })) {
+  for (const [name, text] of Object.entries({ ...places, 'feature-development tests.md': read('feature-development', 'references', 'tests.md'), 'bug-resolution go-ahead-to-finish.md': read('bug-resolution', 'references', 'go-ahead-to-finish.md'), 'ticket-tester checks-and-proofs.md': read('ticket-tester', 'references', 'checks-and-proofs.md') })) {
     assert.match(text, cite, `${name}: cites §1`);
     assert.doesNotMatch(text, /exactly like the design|general words|names no option/, `${name}: the rule is not restated`);
   }

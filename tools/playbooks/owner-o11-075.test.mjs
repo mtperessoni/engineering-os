@@ -11,7 +11,7 @@ const pb = (...p) => fs.readFileSync(path.join(CORE, 'playbooks', ...p), 'utf8')
 
 // O11: open questions are a list of defaults; every question stays, none is a silent default.
 test('O11: the plan, go-ahead and pre-flight sheets list each question with its default and a one-line reason', T, () => {
-  const p1 = pb('bug-resolution', 'references', 'phases', 'p1-reproduce.md');
+  const p1 = pb('bug-resolution', 'references', 'intake.md'); // plan 085 S4: the pre-flight moved from p1-reproduce.md
   assert.match(p1, /a missing credential and a fidelity item have none, and still stop/);
   const gh = pb('bug-resolution', 'assets', 'go-ahead.md');
   assert.match(gh, /"ok" leaves items 0, 5 \(a safety net, \[R-SAFE-01\]\), 6 and 8 \(a criterion against the design[^)]*\), when present, unanswered/);

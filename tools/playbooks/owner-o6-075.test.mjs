@@ -16,7 +16,7 @@ test('O6: green last is written once, in ac-verify §1a, and cited from ticket-t
   assert.match(green, /every spec that proves a criterion of the ticket or of the change passes once, in the final batch at HEAD/);
   // Plan 079 slice 3 (decision 3): a spec counts green once, in the final batch, instead of N times; the bug's regression keeps N of N.
   assert.match(green, /A bug's regression test keeps its reproduction's N of N/);
-  const v = pb('bug-resolution', 'references', 'phases', 'p6-verify.md');
+  const v = pb('bug-resolution', 'references', 'go-ahead-to-finish.md'); // plan 085 S4: moved from p6-verify.md
   assert.match(v, /AC-1 is the ticket's expected behaviour, proved by `regression N\/N`/, 'the regression of the bug keeps N of N');
   assert.match(pb('bug-resolution', 'references', 'reproduction.md'), /N of N must pass; one failure is a failed rerun, not noise/);
 });

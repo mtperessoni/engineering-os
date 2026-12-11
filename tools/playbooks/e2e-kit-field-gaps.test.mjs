@@ -259,7 +259,7 @@ test('the home check waits for the page to show its tenant before it fails', T, 
 
 test('every command the skill and the kit teach goes through the runner', T, () => {
   const files = [
-    ...['SKILL.md', 'references/harvest.md', 'references/retro.md'].map((p) => path.join(DIR, p)),
+    ...['SKILL.md', 'references/modes.md', 'references/harvest.md', 'references/retro.md'].map((p) => path.join(DIR, p)),
     ...fs.readdirSync(path.join(TEMPLATE, 'docs'), { recursive: true }).filter((p) => p.endsWith('.md')).map((p) => path.join(TEMPLATE, 'docs', p)),
     path.join(ROOT, 'playbooks', '_shared', 'ac-verify.md'),
   ];

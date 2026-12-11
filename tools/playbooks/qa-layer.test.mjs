@@ -36,13 +36,13 @@ test('attribution needs evidence about the base, and any caused Critical or High
 });
 
 test('every delivery playbook dispatches the same layer at its test step', T, () => {
-  const br = read('bug-resolution', 'references', 'phases', 'p6-verify.md');
+  const br = read('bug-resolution', 'references', 'go-ahead-to-finish.md'); // plan 085 S4: moved from p6-verify.md
   assert.match(br, /no Critical or High the change causes left open by the judge/);
 });
 
 test('feature-development: a finding a user would see is a choice at validation, never a status', T, () => {
-  const s = read('feature-development', 'references', 'steps.md');
-  const v = s.slice(s.indexOf('## P4 Review'), s.indexOf('## P6 Ship'));
-  assert.ok(v.length > 0, 'the review phase holds the validation stop');
+  const s = read('feature-development', 'SKILL.md');
+  const v = s.split(/\r?\n/).find((l) => l.startsWith('- **Validate (G-VALIDATE)**')) ?? '';
+  assert.ok(v.length > 0, 'the Stops hold the validation stop');
   assert.match(v, /a finding left open that a user would see/);
 });

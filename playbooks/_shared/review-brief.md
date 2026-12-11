@@ -27,7 +27,7 @@ Inputs:
 - The combined diff: for each repository, `git -C {worktree} diff {base SHA}...HEAD` (repositories: {list}).
 - What the change must do: {the approved acceptance items file, or the go-ahead's goal}.
 - {bug-resolution: the root-cause claim with its status; the reproduction record of the gate before diagnosis; the regression test it was promoted to, with its red run at the base; the names of the tests that failed before the fix}
-- {feature-development: sheets/plan.md; its e2e specs are written after this review, so their absence is no finding}
+- {feature-development: sheets/plan.md; its e2e specs are written after or beside this review, so their absence is no finding}
 - {pr-feedback: the threads triaged "fix", each with its id, `path:line` and comment text; the fix list; the diff from the PR head as this request found it {head SHA as found} to the head to push}
 - The engineering standards: {skill}/shared/review-standards.md. Read it first.
 - The project's conventions map: {path or "none"}. Its own instructions reach you through the harness; steer by them.

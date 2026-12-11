@@ -1,12 +1,14 @@
-// feature-development is a light skill with a small run record: its flow, its load, what it must not load, and the rule
-// clauses that allow it. Offline, read-only. Tokens are estimated as characters / 4, as in budget.test.mjs.
+// feature-development in the target shape of plan 085 (outcome-contract.md §1, §6): structure and guard checks only, never
+// how a step is worded. Offline, read-only. Tokens are estimated as characters / 4, as in budget.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { transformSkill } from '../install-skill.mjs';
 import { loadToolTerms, toolTermLines } from './tool-terms.mjs';
 import { GATE_MILESTONES, runMilestones } from '../cockpit/progress.mjs';
+import { readsTable } from './phase.mjs';
 
 const T = { timeout: 10000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -15,46 +17,58 @@ const read = (rel) => fs.readFileSync(path.join(DIR, rel), 'utf8');
 const skill = () => read('SKILL.md');
 const tokens = (s) => Math.ceil(s.length / 4);
 const bundle = () => ['SKILL.md', ...['references', 'assets'].flatMap((f) => (fs.existsSync(path.join(DIR, f)) ? fs.readdirSync(path.join(DIR, f)).map((x) => `${f}/${x}`) : []))];
+const sharedFile = (rel) => path.join(CORE, 'playbooks', '_shared', rel.slice(7));
+const fileOf = (rel) => (rel.startsWith('shared/') ? sharedFile(rel) : path.join(DIR, rel));
 
-// Plan 059: the body and the load up to the plan are reported against their targets (about 4k and 8k tokens), never
-// failed on: a skill over a target moves detail into a reference read on demand instead of cutting behaviour to fit.
-test('it is a skill that installs; its body and its load up to the plan are reported', T, (t) => {
-  assert.match(skill(), /eos-kind: "skill"/);
-  assert.doesNotThrow(() => transformSkill(skill()));
-  const rows = skill().split(/\r?\n/).filter((l) => l.startsWith('|'));
-  const plan = rows.findIndex((l) => l.includes('G1.9'));
-  assert.ok(plan > 0, 'the phase table names G1.9');
-  const reads = new Set(rows.slice(0, plan + 1).flatMap((l) => [...l.split('|').at(-2).matchAll(/`((?:references|assets|shared)\/[^`]+?\.md)`/g)].map((m) => m[1])));
-  const load = [...reads].reduce((n, rel) => n + tokens(rel.startsWith('shared/') ? fs.readFileSync(path.join(CORE, 'playbooks', '_shared', rel.slice(7)), 'utf8') : read(rel)), tokens(skill()));
-  t.diagnostic(`body ${tokens(skill().replace(/^---[\s\S]*?\n---\n/, ''))} tokens (target 4000), load up to the plan ${load} tokens (target 8000)`);
-});
-
-// Plan 076: the two standing stops (plan, ship) wait and stop; G-VALIDATE waits only when a choice is open.
-// A section of SKILL.md (the contract, the one-line steps) or, with `steps`, of references/steps.md (each phase's steps).
+/** A `## ` section of SKILL.md, from its heading (a prefix match) to the next `## ` heading. */
 const sectionIn = (s, name) => { const a = s.indexOf(`\n## ${name}`); assert.ok(a >= 0, `## ${name}`); const b = s.indexOf('\n## ', a + 4); return s.slice(a, b < 0 ? undefined : b); };
 const phase = (name) => sectionIn(skill(), name);
-const steps = (name) => sectionIn(read('references/steps.md'), name);
-test('the phases keep the owner\'s order: two standing stops, and the validation stop only on a choice', T, () => {
-  for (const [name, gate] of [['P2 Plan', 'G1.9'], ['P4 Review', 'G-VALIDATE'], ['P6 Ship', 'G4.4']]) {
-    assert.match(steps(name), new RegExp(`${gate.replace('.', '\\.')} \`waiting\`[^.]*\\bstop\\b`), `${name} waits at ${gate} and stops`);
-  }
-  assert.match(steps('P4 Review'), /when a choice is open/);
-  // The cockpit's index in SKILL.md says the same per step, and every phase file section exists for phase.mjs.
-  for (const p of ['S0', 'P1', 'P2', 'P3', 'P4', 'P6']) assert.match(skill(), new RegExp(`\`references/steps\\.md §${p}\``), p);
-  const stops = phase('Stops');
-  assert.match(stops, /\*\*Plan \(G1\.9\)\*\*, always/);
-  assert.match(stops, /\*\*Ship \(G4\.4\)\*\*, always/);
+/** One bold item of the Stops section, by its name. */
+const stop = (name) => phase('Stops').split('\n').find((l) => l.startsWith(`- **${name}`)) ?? '';
+
+// Plan 059 and plan 085: the body and the declared reads are reported against their targets, never failed on.
+test('it is a skill that installs, with name and a description that says when and when not; its sizes are reported', T, (t) => {
+  const s = skill();
+  assert.match(s, /^---\r?\nname: feature-development\r?\ndescription: /);
+  assert.match(s, /eos-kind: "skill"/);
+  assert.doesNotThrow(() => transformSkill(s));
+  const desc = s.slice(s.indexOf('description:'), s.indexOf('\ncompatibility:'));
+  assert.match(desc, /Use when/);
+  for (const n of ['bug-resolution', 'ticket-tester', 'pr-review', 'pr-feedback']) assert.match(desc, new RegExp(`Do not use when[^]*\\b${n}\\b`), n);
+  const rows = readsTable(s);
+  assert.deepEqual(rows?.map((r) => r.id), ['know-how'], 'the reads are declared as Know-how lines');
+  const load = rows[0].reads.reduce((n, r) => n + tokens(fs.readFileSync(fileOf(r.rel), 'utf8')), 0);
+  t.diagnostic(`body ${tokens(s.replace(/^---[\s\S]*?\n---\n/, ''))} tokens (target well under 5000); every declared read ${load} tokens, each read on its condition`);
 });
 
-// Plan 076 (outcome-contract.md §1): the five pieces open the skill, in order, before the phase table; each proof bar
-// names the tool that reads it; each hard limit names its mechanism or says it is prose only.
-test('plan 076: SKILL.md opens with the five pieces, and the Done when holds the three proof bars with their tools', T, () => {
+test('plan 085: every declared read exists and prints, and each Know-how line names its condition', T, () => {
+  const r = spawnSync(process.execPath, [path.join(CORE, 'tools', 'playbooks', 'phase.mjs'), 'feature-development', 'know-how'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 0, r.stderr);
+  // The Know-how form lists its reads with their conditions and prints no contents (conditional loading); a listed path prints alone.
+  assert.deepEqual([...r.stdout.matchAll(/^=== (.+) ===$/gm)], [], 'no contents in the list');
+  const heads = [...r.stdout.matchAll(/^- (\S+?)(?: §(\S+))?: /gm)].map((m) => (m[2] ? m[1] + ' §' + m[2] : m[1]));
+  for (const rel of new Set(heads.map((h) => h.replace(/ §.*$/, '')))) {
+    const one = spawnSync(process.execPath, [path.join(CORE, 'tools', 'playbooks', 'phase.mjs'), 'feature-development', rel], { encoding: 'utf8', windowsHide: true });
+    assert.equal(one.status, 0, rel + ': ' + one.stderr);
+    assert.ok(one.stdout.length > 0, rel + ' prints');
+  }
+  for (const want of ['references/tests.md', 'references/verify-first.md', 'references/follow-up.md', 'references/evaluation-only.md', 'shared/run-contract.md §1', 'shared/run-contract.md §8', 'shared/review-brief.md §1', 'shared/outward.md', 'shared/workspace.md §3', 'shared/hyper.md', 'shared/dod.md §1', 'shared/dod.md §5']) assert.ok(heads.includes(want), want);
+  assert.ok(!heads.includes('shared/run-contract.md') && !heads.includes('shared/dod.md'), 'the contract and dod are read by section, never whole');
+  for (const l of phase('Know-how').split('\n').filter((x) => x.startsWith('- '))) assert.match(l, /\b(when|before|after)\b/, `a condition: ${l.slice(0, 60)}`);
+  assert.ok(!fs.existsSync(path.join(DIR, 'references', 'steps.md')), 'no phase step file (plan 085)');
+});
+
+// Plan 076 and plan 085 (outcome-contract.md §1): the goal and the five pieces open the skill, in order; the phase headings
+// the cockpit reads, the Know-how and the Example follow. Each proof bar names the tool that reads it; each hard limit names
+// its mechanism or says it is prose only; each gotcha names its origin.
+test('plan 085: SKILL.md opens with the goal and the five pieces, and the Done when holds the three proof bars with their tools', T, () => {
   const s = skill();
   const at = (h) => s.indexOf(`\n## ${h}\n`);
-  const order = ['Done when', 'Hard limits', 'Gotchas', 'Stops', 'Phases'].map(at);
-  assert.ok(order.every((i) => i > 0), 'every piece has its heading');
+  const heads = ['Done when', 'Hard limits', 'Gotchas', 'Stops', 'S0 Read', 'P1 Map', 'P2 Plan (G1.9)', 'P3 Build', 'P4 Review (G-VALIDATE, only on a choice)', 'P5 Tests (G3.4)', 'P6 Ship (G4.4)', 'Finish', 'Know-how', 'Example'];
+  const order = [s.indexOf('\n**Goal.**'), ...heads.map(at)];
+  assert.ok(order.every((i) => i > 0), `every piece has its heading: ${heads.filter((h) => at(h) < 0)}`);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'in the contract order');
-  assert.ok(s.indexOf('| Phase |') > order.at(-1), 'the phase table after the contract');
+  assert.ok(s.indexOf('| Phase |') < 0, 'no phase table: the reads are Know-how lines');
   const done = phase('Done when');
   for (const [bar, tool] of [['P-AC', /`checks\.mjs ac`/], ['P-DESIGN', /`checks\.mjs design`/], ['P-REGRESSION', /`verify\.mjs checks --mode change`[\s\S]*`verify\.mjs suite`[\s\S]*`checks\.mjs review`/]]) {
     const item = done.split('\n').find((l) => l.includes(`**${bar}**`)) ?? '';
@@ -85,19 +99,24 @@ test('plan 076: the test phase proves the bars with the tools at the shipping HE
   assert.match(t, /checks\.mjs" proof <run>/);
   assert.match(t, /as `SKILL\.md` The gate allows/, 'the gate is stated once, in SKILL.md');
   assert.match(t, /Complete `verification\/design-parity\.md`/);
-  const ship = steps('P6 Ship');
-  assert.match(ship, /merged, never rebased or forced[^\n]*the rerun of `SKILL\.md` The gate/);
+  // Ship re-proves after the host moved the branch: the gotcha cites outward.md §4 for the merge and keeps the rerun.
+  assert.match(phase('Gotchas'), /merged as `shared\/outward\.md` §4 says[^\n]*new merge base recorded[^\n]*`checks\.mjs review`[^\n]*the gate's rerun follows/);
+  const outward4 = fs.readFileSync(sharedFile('shared/outward.md'), 'utf8').split('\n## 4.')[1]?.split('\n## ')[0] ?? '';
+  assert.match(outward4, /never rebase, reset or force/, 'the cited merge rule holds in outward.md §4');
   assert.match(read('assets/plan.md'), /"no design source"/);
   assert.match(read('assets/ship.md'), /\*\*Design:\*\*[^\n]*not covered[^\n]*no design source/);
 });
 
-// The cockpit draws a run's lanes from the `## S0` / `## P<n>` headings and the gates they name (sources/core.mjs).
-test('plan 076: the cockpit finds the lanes, and each gate in its phase', T, async () => {
+// The cockpit draws a run's lanes from the `## S0` / `## P<n>` / `## Finish` headings and the gates they name
+// (sources/core.mjs); plan 085 D11: numbered steps are optional, and this skill has none.
+test('plan 085: the cockpit finds the lanes, and each gate in its phase', T, async () => {
   const { phasesOf } = await import('../cockpit/sources/core.mjs');
   const ph = phasesOf(CORE)['feature-development'];
   assert.deepEqual(ph.lanes.map((l) => l.key), ['S0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'F']);
   assert.deepEqual(ph.gates, { 'G1.9': 'P2', 'G-VALIDATE': 'P4', 'G3.4': 'P5', 'G4.4': 'P6' });
-  assert.equal(Object.keys(ph.steps).length, 15, 'one numbered line per step');
+  // the skill numbers no step; ph.steps is only the frozen pre-085 index, so past ledgers keep their lanes
+  const legacy = JSON.parse(fs.readFileSync(path.join(CORE, 'tools', 'cockpit', 'sources', 'legacy-steps.json'), 'utf8'))['feature-development'];
+  assert.deepEqual(ph.steps, legacy, 'no numbered step under a phase beyond the frozen index');
 });
 
 test('a resumed run reads its review lines, so it reuses the branch and keeps the round count', T, () => {
@@ -121,19 +140,29 @@ test('ticket-tester reads the plan this skill writes, not the files it no longer
   assert.doesNotMatch(plan, /work\/acceptance\.md|sheets\/go-ahead\.md/);
 });
 
-// R-ASK-01 (plan 076 reconciles it with run-contract §8): a blocker at once; any other doubt before the plan is an open
-// question on it, never a silent default; between the stops the run goes on alone.
-test('it runs on its own, asks a blocker at once, and puts every other doubt on the plan, never assuming', T, () => {
-  const stops = phase('Stops');
-  assert.match(stops, /\*\*Ask at once\*\* \(\[R-ASK-01\]\) when a blocker stands, in any phase/);
-  assert.match(stops, /`shared\/exceptions\.md`/, 'the standard exits are cited, not restated');
-  assert.match(stops, /the open questions/, 'the plan sheet carries every other doubt');
-  assert.match(stops, /run on your own/);
+// Plan 076 and D4 of plan 085: two standing stops (plan, ship), the validation stop only on an open choice, a blocker asked
+// at once (R-ASK-01, run-contract §8), any other doubt on the plan, and between the stops the run goes on alone.
+test('the stops: plan and ship always, validation only on an open choice, a blocker at once, every other doubt on the plan', T, () => {
+  assert.equal(phase('Stops').split('\n').filter((l) => l.startsWith('- **')).length, 4);
+  assert.match(stop('Plan (G1.9)'), /^- \*\*Plan \(G1\.9\)\*\*, always/);
+  assert.match(stop('Plan (G1.9)'), /the open questions/, 'the plan sheet carries every other doubt');
+  assert.match(stop('Plan (G1.9)'), /standing answer \(`shared\/sheets\.md` §5a\)/, 'D4: the PR offered as a standing answer at the plan');
+  assert.match(stop('Ship (G4.4)'), /^- \*\*Ship \(G4\.4\)\*\*, always[^\n]*`checks\.mjs proof`[^\n]*`review: N\/M`/);
+  assert.match(stop('Validate (G-VALIDATE)'), /only when a choice is open/);
+  assert.match(stop('Ask at once'), /\*\*Ask at once\*\* \(\[R-ASK-01\]\) when a blocker stands, in any phase/);
+  assert.match(stop('Ask at once'), /`shared\/exceptions\.md`/, 'the standard exits are cited, not restated');
+  assert.match(stop('Ask at once'), /run on your own/);
 });
 
-test('e2e is written only in the test phase, and unit and integration stay test-first', T, () => {
+// Unit and integration tests are written first; e2e specs have no red run. Plan 085 S3: QA may start beside the review
+// when the review cannot change the flow under test (working-defaults §8 leaves the timing to this playbook).
+test('unit and integration stay test-first; e2e specs come after the code, beside the review only when it cannot change the flow', T, () => {
   assert.match(phase('P3 Build'), /failing (unit or integration )?test first/i);
-  assert.match(read('references/tests.md'), /The specs are written here, after the code and its review, so they have \*\*no red run\*\* \(\[R-TEST-01\]\)/);
+  assert.match(phase('P4 Review'), /beside the review when the touched flows need e2e, the review cannot change the flow under test, and no shared write or flag change the plan left unanswered is in its reach \(\[R-SAFE-01\]\); otherwise it starts after the review and the validation answer/);
+  const t = read('references/tests.md');
+  assert.match(t, /\*\*no red run\*\* \(\[working-defaults §8\]\(\.\.\/\.\.\/\.\.\/docs\/standards\/working-defaults\.md#8-tests\)\)/);
+  assert.match(fs.readFileSync(path.join(CORE, 'docs', 'standards', 'working-defaults.md'), 'utf8'), /^## 8\. Tests$/m);
+  assert.match(t, /continued after each review fix that lands while it runs or after its return/, 'a QA run beside the review rechecks what a later fix touches');
 });
 
 test('the test phase covers the whole API, the UI and every other test, with the suite once', T, () => {
@@ -176,10 +205,11 @@ const shared = (f) => fs.readFileSync(path.join(CORE, 'playbooks', '_shared', f)
 const owner = /an `answer` line without `assumed: true`/;
 
 test('plan 056: the intake copies each AC word for word with its test data, and a design it cannot read is asked at once', T, () => {
-  const read3 = steps('S0 Read');
-  assert.match(read3, /Each acceptance criterion word for word as `AC-<n>`, with its `Test data` line as precondition/);
-  assert.match(read3, /a comment or subtask that adds or changes a criterion becomes its own `AC-<n>` or amends the row/);
-  assert.match(read3, /a source the `design` binding cannot read on the work account \(\[R-ACCT-01\]\) is a blocker, asked at once/);
+  const g = phase('Gotchas');
+  assert.match(g, /word for word as `AC-<n>` with its `Test data` line as precondition/);
+  assert.match(g, /every comment in date order[^\n]*becomes its own row or amends one, citing the comment/);
+  assert.match(g, /cannot read on the work account \(\[R-ACCT-01\]\)[^\n]*ask at once/);
+  assert.match(g, /every design link with the element it points to/);
 });
 
 test('plan 056: a proof through another flow stays open until the owner answers', T, () => {
@@ -219,25 +249,27 @@ test('plan 061: the plan asks once for every shared write, and never defaults ag
   assert.match(p, /every record a proof creates on a shared environment/);
   assert.match(p, /owner decides/);
   assert.match(read('assets/map-brief.md'), /every record a proof creates on a shared environment/);
-  assert.match(steps('P4 Review'), /not answered at the plan/);
+  assert.match(stop('Validate'), /a choice is open after the review that the plan did not answer/, 'a shared write the plan answered is no new stop');
 });
 
 // Plan 075 slice 6: a file the change needs inside the plan's modules is listed, not a stop; what adds behaviour, another
-// module, another repository or a contract is the choice that stops. A follow-up and product's size S keep their review.
+// module, another repository or a contract is the choice that stops; a finding a user would see is a choice, never a status.
 test('plan 075: a file inside the plan\'s modules is listed on the validate sheet and is no stop by itself', T, () => {
-  const validate = steps('P4 Review');
-  assert.match(validate, /a choice is open \([^)]*a change that adds behaviour, another module, another repository or a contract beyond the plan/);
+  const validate = stop('Validate');
+  assert.match(validate, /a finding left open that a user would see/);
+  assert.match(validate, /a change that adds behaviour, another module, another repository or a contract beyond the plan/);
   assert.match(validate, /inside the plan's modules is listed for the ship sheet and is no stop by itself/);
+  // Plan 083 S5: the frame's value is shown beside each option that changes it.
+  assert.match(phase('Gotchas'), /show the frame's value beside each option[^\n]*\(plan 083\)/);
 });
 
 test('plan 075: a follow-up run and its one review', T, () => {
-  // Plan 078: the follow-up paragraph lives in a reference read on its condition.
-  assert.match(phase('On demand'), /`references\/follow-up\.md` when a request comes in the same session after `status: done`/);
+  assert.match(phase('Know-how'), /`references\/follow-up\.md` when the owner asks for more in the same session after `status: done`/);
   assert.match(read('references/follow-up.md'), /A follow-up still gets its one review over its diff \(\[R-REV-01\]\)/);
 });
 
 test('plan 075: product\'s size-S route skips the plan and the executors but not its one review', T, () => {
-  const p3 = fs.readFileSync(path.join(CORE, 'playbooks', 'product', 'references', 'phases', 'p3-build.md'), 'utf8');
+  const p3 = fs.readFileSync(path.join(CORE, 'playbooks', 'product', 'references', 'build.md'), 'utf8');
   assert.match(p3, /Work of size S[^\n]*gets no plan and no build subagents[^\n]*It still gets its one review, by one `eos-reviewer` over its diff \(\[R-REV-01\]\)/);
 });
 
@@ -249,8 +281,6 @@ test('plan 075: the plan sheet opens with what the owner decides and cites per-A
 test('plan 075: the ship sheet opens with its answer and offers the ticket comment in one line', T, () => {
   const ship = read('assets/ship.md');
   assert.match(ship, /Offer: a ticket comment\. Its body[^\n]*rendered only when you ask or the project's conventions say the team comments, and shown before it posts\. Unanswered, it is C\./);
-  const s = steps('P6 Ship');
-  assert.match(s, /`ticket-comment\.md` only when asked for or when the project's conventions say the team comments, else one line offers it/);
 });
 
 test('plan 075: the feature and product text names no machine-local tool or vendor term', T, (tc) => {

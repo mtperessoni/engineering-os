@@ -22,7 +22,7 @@ test('feature-development: the QA layer carries the loop limits, not only the ty
 
 test('feature-development: map and review name their types, with the design connector as the map\'s exception', T, () => {
   const s = feature('SKILL.md');
-  assert.match(s, /\*\*Review\*\* \(rounds: Done when 3\)/);
+  assert.match(s, /round cap of `shared\/review-brief\.md` §1 \(`checks\.mjs review`\)/);
   assert.match(read('_shared', 'review-brief.md'), /of type `eos-reviewer`, over the combined diff/, 'the reviewer type is named once, in review-brief §1');
 });
 
@@ -41,8 +41,8 @@ test('pr-review: the refuter is the read-only reviewer type; the reader brief fo
 });
 
 test('each skill says which version holds these rules', T, () => {
-  assert.match(feature('SKILL.md'), /eos-version: "0\.9\.0"/);
-  assert.match(tester('SKILL.md'), /eos-version: "0\.12\.0"/);
+  assert.match(feature('SKILL.md'), /eos-version: "0\.10\.0"/);
+  assert.match(tester('SKILL.md'), /eos-version: "0\.13\.0"/);
 });
 
 test('every browser runs headless unless the owner asks to watch: in the rule and in each brief that drives one', T, () => {

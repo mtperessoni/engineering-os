@@ -153,6 +153,8 @@ The audit's steps:
 4. **Findings sheet (the owner's gate):** each finding with its count, its evidence and a proposed case and change. The owner picks which findings enter the loop.
 5. **Hand-off:** each finding picked becomes a red case (§2, step 3) and a change proposal. Nothing in a playbook changes inside the audit.
 
+**Releases are cohorts (plan 085, D6).** No fixed release window. Changes to playbooks and rules are grouped into releases, each marked by a git tag `eos-<plan>`. The runs that start after a tag and before the next one are that release's cohort. An audit compares a cohort with the one before it, with intervals, and never mixes runs across a tag. A new rule enters only with a measured gain. An incident becomes a gotcha only when it recurs.
+
 It runs on the owner's request with a period, never on a schedule. A useful rhythm is about every ten field runs or every two weeks. It audits the active project only ([R-PROJ-01](../../../rules/core.md)). Its reports stay in the project's Vault paths.
 
 ## 9. Pitfalls

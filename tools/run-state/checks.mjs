@@ -387,8 +387,11 @@ export function outwardClass(action, target = '') {
 }
 /** Whether hyper's mode line covers `session`: the newest hyper line of that session (or of a line naming none) is
  *  the mode. A later session of the run asks the push and the PR at ship as usual (shared/hyper.md §3, GT-03). */
-const hyperOn = (entries, session) => entries.filter((e) => e.kind === 'answer' && e.sheet === 'hyper'
-  && (!session || !e.session || e.session === session)).at(-1)?.item === 'mode';
+const hyperOn = (entries, session) => {
+  const last = entries.filter((e) => e.kind === 'answer' && e.sheet === 'hyper'
+    && (!session || !e.session || e.session === session)).at(-1);
+  return last?.item === 'mode' && HYPER_WORDS.test(last.verbatim ?? ''); // a mode line with no trigger phrase unlocks nothing (R-OUT-01)
+};
 /** What stops an outward action, given the ledger lines before it: a push or PR under hyper's mode line of the same
  *  session passes; any other outward action needs `answer` (`<sheet>/<item>`) to be one of the owner's answer lines
  *  (ownerAnswerLines). */

@@ -258,6 +258,13 @@ test('firstFailure names the last gate passed and the first fail, back or deviat
   assert.deepEqual(f, { last_pass: 'G1.1', first_fail: 'G2.1' });
   const b = firstFailure(entries([{ kind: 'step', step: 'P3.4', result: 'pass', back: true, ts: '2026-11-02T10:41:00Z' }]));
   assert.deepEqual(b, { last_pass: 'G1.1', first_fail: 'P3.4 (back)' });
+  // plan 073: a line written late is no departure, so it is not the first failure
+  const late = firstFailure(entries([{ kind: 'step', step: 'P3.5', result: 'noted late', deviation: true, late: true, ts: '2026-11-02T10:42:00Z' }]));
+  assert.equal(late, null);
+  const dev = firstFailure(entries([{ kind: 'gate', id: 'G1.2', result: 'pass', ts: '2026-11-02T10:41:30Z' }, { kind: 'step', step: 'P3.5', result: 'departed', deviation: true, ts: '2026-11-02T10:42:00Z' }]));
+  assert.deepEqual(dev, { last_pass: 'G1.2', first_fail: 'P3.5 (deviation)' });
+  const lateDev = firstFailure(entries([{ kind: 'gate', id: 'G1.2', result: 'pass', ts: '2026-11-02T10:41:30Z' }, { kind: 'step', step: 'P3.5', result: 'noted late', deviation: true, late: true, ts: '2026-11-02T10:42:00Z' }]));
+  assert.equal(lateDev, null);
 });
 
 test('collect walks one project for a period and joins each run to its sessions', T, () => {

@@ -1,5 +1,5 @@
 tier: deep
-# Fidelity judge brief (step 10)
+# Fidelity judge brief
 
 Rendered by `brief.mjs` into `subagents/fidelity-judge-brief.md` and dispatched by its path to one read-only `eos-reviewer` subagent (`shared/subagents.md` §4d, [R-AGT-01], [R-AGT-02]). The judge did not write the reproduction and never sees the diagnosis.
 

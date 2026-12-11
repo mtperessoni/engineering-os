@@ -31,8 +31,7 @@ test('shared resources are started, never stopped, and a held port is waited for
 
 test('review 1 fixes: standing PR is session-scoped, trees kept everywhere, validation conditional', T, () => {
   assert.match(read('_shared', 'sheets.md'), /`sheet: go-ahead` or `plan`, `item: outward`[^\n]*It holds only in the session that recorded it/);
-  const fd = read('feature-development', 'references', 'steps.md');
-  assert.match(fd, /only in the session that recorded it/, 'the standing answer is stated once, at step 7');
+  assert.match(read('feature-development', 'SKILL.md'), /standing answer \(`shared\/sheets\.md` §5a\)/, 'the standing answer is stated once, in sheets.md, and cited at the plan stop');
   assert.match(read('feature-development', 'assets', 'ship.md'), /Nothing runs before your answer, except push and PR/);
   assert.match(read('pr-review', 'assets', 'reader-brief.md'), /never remove a worktree/);
   assert.doesNotMatch(read('pr-review', 'assets', 'reader-brief.md'), /worktrees removed/);
@@ -40,6 +39,6 @@ test('review 1 fixes: standing PR is session-scoped, trees kept everywhere, vali
 
 test('feature-development: validation stops only on a choice, and the map reads what the plan would otherwise guess', T, () => {
   const s = read('feature-development', 'SKILL.md');
-  assert.match(section(read('feature-development', 'references', 'steps.md'), '## S0 Read', '## P1 Map'), /Every design source link, with the element it points to/);
-  assert.match(section(s, '## S0 Read', '## P1 Map'), /every design source link/);
+  assert.match(section(s, '## Gotchas', '## Stops'), /every design link with the element it points to/);
+  assert.match(section(s, '## S0 Read', '## P1 Map'), /the design links/);
 });

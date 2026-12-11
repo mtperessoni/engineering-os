@@ -16,8 +16,13 @@ test('the reader brief cites the redaction list, and the audit sheet states the 
 // Slice 8: an entry phase reads the contract parts it uses, never the whole file.
 test('the entry phase of ticket-tester, pr-review and doc-audit reads named contract parts, not the whole contract', T, () => {
   for (const name of ['ticket-tester', 'pr-review', 'doc-audit']) {
-    const row = pb(name, 'SKILL.md').split('\n').find((l) => /^\| S0 /.test(l));
-    assert.doesNotMatch(row, /\(and its intro/, name);
+    const skill = pb(name, 'SKILL.md');
+    const row = skill.split('\n').find((l) => /^\| S0 /.test(l));
+    if (row) { assert.doesNotMatch(row, /\(and its intro/, name); continue; }
+    // Plan 085: a skill in the target shape declares its reads as Know-how lines; none names the whole contract.
+    const knowHow = skill.split(/^## Know-how\r?$/m)[1]?.split(/^## /m)[0];
+    assert.ok(knowHow, `${name}: a phase table or a Know-how section`);
+    assert.doesNotMatch(knowHow, /`shared\/run-contract\.md`/, `${name}: the contract is read by its named parts`);
   }
 });
 

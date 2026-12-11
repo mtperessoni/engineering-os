@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { deriveRun, writeRunLine, phaseBounds, phaseAt } from './collect.mjs';
+import { deriveRun, writeRunLine, phaseBounds, phaseAt, refusalCounts } from './collect.mjs';
 
 const T = { timeout: 20000 };
 const at = (hh, mm, ss = 0) => `2026-11-02T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}.000Z`;
@@ -159,6 +159,18 @@ test('M2: refusals counts the refusals.jsonl lines by gate and by check; a bad l
     const g = fixture({ withRefusals: false });
     try { assert.deepEqual(derive(g).refusals, { total: 0, by_gate: {}, by_check: {}, by: {} }); } finally { fs.rmSync(g.base, { recursive: true, force: true }); }
   } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
+});
+
+test('plan 085 D13: a warning row of refusals.jsonl (level warning) is no refusal', T, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-refw-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'refusals.jsonl'), [
+      { ts: 't', kind: 'gate', id: 'G3.4', check: 'proof', problem: 'x' },
+      { ts: 't', kind: 'step', id: 'S3', check: 'brief', problem: 'y', level: 'warning' },
+      { ts: 't', kind: 'gate', id: 'G1', check: 'summary', problem: 'z', level: 'warning' },
+    ].map((r) => `${JSON.stringify(r)}\n`).join(''));
+    assert.deepEqual(refusalCounts(dir), { total: 1, by_gate: { 'G3.4': 1 }, by_check: { proof: 1 }, by: { 'G3.4/proof': 1 } });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('M1: owner turns in the run\'s window that no answer line quotes become owner.unprompted {ts, step}, with no text', T, () => {

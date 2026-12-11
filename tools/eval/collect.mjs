@@ -236,7 +236,7 @@ export function refusalCounts(dir) {
   const out = { total: 0, by_gate: {}, by_check: {}, by: {} };
   for (const l of (readText(path.join(dir, 'refusals.jsonl')) ?? '').split('\n')) {
     let r; try { r = JSON.parse(l); } catch { continue; }
-    if (!r || typeof r !== 'object') continue;
+    if (!r || typeof r !== 'object' || r.level === 'warning') continue; // plan 085 D13: a warning is no refusal
     const gate = String(r.id ?? r.kind ?? 'unknown'); const check = String(r.check ?? 'unknown');
     out.total++;
     out.by_gate[gate] = (out.by_gate[gate] ?? 0) + 1;
@@ -419,7 +419,7 @@ export function firstFailure(entries) {
     if (e.kind === 'gate' && e.result === 'pass') lastPass = e.id;
     else if (e.kind === 'gate' && e.result === 'fail') return { last_pass: lastPass, first_fail: e.id };
     else if (e.kind === 'step' && e.back === true) return { last_pass: lastPass, first_fail: `${e.step} (back)` };
-    else if (e.kind === 'step' && e.deviation === true && !answered) return { last_pass: lastPass, first_fail: `${e.step} (deviation)` };
+    else if (e.kind === 'step' && e.deviation === true && e.late !== true && !answered) return { last_pass: lastPass, first_fail: `${e.step} (deviation)` };
   }
   return null;
 }

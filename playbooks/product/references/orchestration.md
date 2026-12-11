@@ -8,7 +8,7 @@ The plan is the one file that tells agents what to do, in what order, and which 
 
 Reading, searching and reviewing parallelize well. Several agents writing to shared code usually do not: most coding tasks have few truly parallel parts, writes are best kept single-threaded, and serial execution with targeted parallelism does better. The 16-agent and hundreds-of-agents experiments worked only with a near-perfect automated check and work split by file or test. (confirmed, plan 053 research; sources in `product-docs.md` Evidence; all cost and quality figures are vendor-reported, and no independent benchmark of parallel against serial builds of a PRD-sized product was found)
 
-So the default is **serial with targeted parallelism**: run a wave in parallel only when §3 holds, and expect to pay 12 to 15 times the tokens of an ordinary session for multi-agent work (confirmed, plan 053 research; vendor-reported). The plan sheet shows the estimate. Work of size S takes no plan (`phases/p3-build.md` step 10).
+So the default is **serial with targeted parallelism**: run a wave in parallel only when §3 holds, and expect to pay 12 to 15 times the tokens of an ordinary session for multi-agent work (confirmed, plan 053 research; vendor-reported). The plan sheet shows the estimate. Work of size S takes no plan (`build.md` §1).
 
 ## 2. The plan file
 
@@ -44,7 +44,7 @@ log: []                                 # one line per wave end: done, left, nex
 1. **Foundation first (`PLAN-000`, serial).** Create the real contract files and conventions the TRDs name, review them, freeze them. A change to a frozen contract stops the wave and replans.
 2. **Waves of vertical slices.** Each task: failing test first ([R-TEST-01]), the smallest change, the acceptance command, one commit, evidence recorded. Each executor works in its own worktree.
 3. **Width.** As [R-AGT-01] sets it; human review is the real ceiling. The owner's yes on the plan sheet is the yes for each wave of it (`rules/index.md`, R-AGT-01). (confirmed: vendor documentation recommends 3 to 5 parallel agents)
-4. **Verify per wave, independently.** A reviewer in a fresh context, on a different tier from the executor, reads the combined diff against the `REQ` rows, the contracts and `shared/review-standards.md`, and skips style the linter enforces, because agents grade their own work too kindly and judges favor their own output (confirmed, plan 053 research: harness research; Panickssery et al.). The proof bars and one review of the combined diff run at slice end (`phases/p3-build.md` step 13).
+4. **Verify per wave, independently.** A reviewer in a fresh context, on a different tier from the executor, reads the combined diff against the `REQ` rows, the contracts and `shared/review-standards.md`, and skips style the linter enforces, because agents grade their own work too kindly and judges favor their own output (confirmed, plan 053 research: harness research; Panickssery et al.). The proof bars and one review of the combined diff run at slice end (`build.md` §4).
 5. **Wave end.** The orchestrator sets statuses from evidence, appends one `log` line, reads the touched `REQ` rows against the diff (drift), and stops at the end of each slice ([R-DEL-02]).
 6. **Replan after the first slice.** Scopes found by doing the work differ from the first guess (Shape Up). A plan regenerated is cheaper than a plan patched.
 
@@ -61,7 +61,7 @@ Default agent types by role, because a reasoning role gains most from the deeper
 
 The evidence: a lead on the deep tier with workers on a lighter one beat a single deep agent on vendor-reported evaluations, at lower cost per task (confirmed; vendor-reported; the sources are in the plan 053 research). Routing is by role, not by model name, because rankings change per release.
 
-**Stop the wave** when: a task fails its acceptance check twice; an ambiguity or a conflict between `REQ` rows appears; a frozen contract would change; the task touches security, authentication or data writes; a task needs more than one owned area; the wave passes 1.5 times its estimate ([R-DEL-02]); or a blocker needs the owner ([R-ASK-01]). Then rerun the task as an `eos-investigator` in a fresh context (a second failed acceptance, an ambiguity or a conflict between rows; probable: no source states it as a rule), replan with the planner (the others), or ask the owner with a recommendation when the decision is theirs. Escalating means a fresh context, not more turns in the same one.
+**Stop the wave** when: a task fails its acceptance check twice; an ambiguity or a conflict between `REQ` rows appears; a frozen contract would change; the task touches security, authentication or data writes; a task needs more than one owned area; the wave passes 1.5 times its estimate in an autonomous or scheduled run (attended, the progress line says so and the wave goes on: `docs/standards/working-defaults.md` §1); or a blocker needs the owner ([R-ASK-01]). Then rerun the task as an `eos-investigator` in a fresh context (a second failed acceptance, an ambiguity or a conflict between rows; probable: no source states it as a rule), replan with the planner (the others), or ask the owner with a recommendation when the decision is theirs. Escalating means a fresh context, not more turns in the same one.
 
 ## 5. Brief, return and handoff
 

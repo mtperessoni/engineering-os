@@ -260,3 +260,13 @@ test('a playbook weighs its SKILL.md and all its files, and says whether it decl
     assert.deepEqual(playbookWeights(path.join(core, 'nope')), {});
   } finally { fs.rmSync(core, { recursive: true, force: true }); }
 });
+
+// Plan 085 S7b review F1: a skill that declares its reads as Know-how lines (no phase table) declares its reads.
+test('a SKILL.md with Know-how lines declares its reads', T, () => {
+  const core = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-pbw-'));
+  try {
+    fs.mkdirSync(path.join(core, 'playbooks', 'kh'), { recursive: true });
+    fs.writeFileSync(path.join(core, 'playbooks', 'kh', 'SKILL.md'), '# kh\n\n## Know-how\n- Read `references/a.md` when the plan starts.\n');
+    assert.equal(playbookWeights(core).kh.declares_reads, true);
+  } finally { fs.rmSync(core, { recursive: true, force: true }); }
+});
