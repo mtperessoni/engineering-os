@@ -360,3 +360,59 @@ export function digestSignals(s) {
     review_rounds_after_e2e: s.reviews.after_first_e2e,
   };
 }
+
+// --- plan 082: the final verification's own signals --------------------------------------------------------------------
+// Read from a run's ledger and evidence/proof-batches.jsonl only. They REPORT repeated work; nothing refuses a call. A repeat
+// can be right (a fix moved the commit), so each count says what stood still, and the audit reads them against the run.
+
+const HEX = /\b[0-9a-f]{12,40}\b/;
+const STACK_START = /\bnx\s+run\s+[\w:-]+:(?:start|serve)\b|\bnpm\s+(?:run\s+)?(?:start|dev|serve)\b|\bdev server\b/i;
+
+/** The proof batches of a run: one record per id, the later line replacing the earlier (verify.mjs completes a final batch by a second line). */
+export function batchRecordsOf(text) {
+  const byId = new Map();
+  for (const l of String(text ?? '').split('\n')) {
+    try { const e = JSON.parse(l); if (e && typeof e.id === 'string') byId.set(e.id, e); } catch { /* not a record */ }
+  }
+  return [...byId.values()];
+}
+
+/** Repeated work in the final verification, or null when the run has none of its records. */
+export function verificationSignals({ ledger = [], batches = [] }) {
+  const procs = ledger.filter((e) => e.kind === 'process' && e.event === 'started');
+  const suites = procs.filter((e) => /verify\.mjs\s+suite\b/.test(e.command ?? ''));
+  const stacks = procs.filter((e) => STACK_START.test(e.command ?? '') && !/verify\.mjs/.test(e.command ?? ''));
+  const finals = batches.filter((b) => b.kind === 'final');
+  if (!suites.length && !stacks.length && !batches.length) return null;
+  const perSha = new Map();
+  for (const e of suites) { const sha = e.command.match(HEX)?.[0]; if (sha) perSha.set(sha.slice(0, 12), (perSha.get(sha.slice(0, 12)) ?? 0) + 1); }
+  const again = [...perSha].filter(([, n]) => n > 1);
+  // A final batch repeats the one before it when the commit's tree, the working-tree changes and the kit's state are the same and
+  // that earlier batch had no failing spec: the second run could learn nothing new.
+  const failing = (b) => Object.values(b.specs ?? {}).some((s) => s.status !== 'pass');
+  let repeats = 0;
+  finals.forEach((b, i) => {
+    const p = finals.slice(0, i).reverse().find((x) => x.repo === b.repo);
+    if (p && p.tree && p.tree !== 'unknown' && p.tree === b.tree && p.fp === b.fp && (p.kitState ?? null) === (b.kitState ?? null) && !failing(p)) repeats += 1;
+  });
+  const specs = batches.flatMap((b) => Object.values(b.specs ?? {}));
+  const trees = new Set(stacks.map((e) => e.command.match(HEX)?.[0]?.slice(0, 12)).filter(Boolean));
+  return {
+    suite_reruns: { runs: suites.length, reruns: again.reduce((n, [, c]) => n + c - 1, 0), at: again.map(([sha]) => sha) },
+    final_batches: { total: finals.length, same_state_repeats: repeats },
+    infra_specs: specs.filter((s) => s.infra).length,
+    flaky_specs: batches.reduce((n, b) => n + (b.flaky ?? []).length, 0),
+    cold_stack_starts: { total: stacks.length, trees: trees.size },
+  };
+}
+
+/** The signals as lines, each with what to look at. */
+export function formatVerification(s) {
+  const r = s.suite_reruns; const f = s.final_batches; const c = s.cold_stack_starts;
+  return [
+    `full suite runs at an unchanged commit: ${r.reruns} rerun(s) in ${r.runs} run(s)${r.at.length ? ` (at ${r.at.join(', ')})` : ''}`,
+    `final batches: ${f.total}, repeated at an unchanged state: ${f.same_state_repeats}`,
+    `specs failed by the command, not the spec (infra): ${s.infra_specs}; flaky: ${s.flaky_specs}`,
+    `dev server starts: ${c.total} (${c.trees} tree(s) named in their lines)`,
+  ];
+}
