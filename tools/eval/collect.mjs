@@ -30,6 +30,7 @@ import { scanTiers, tierVerdict, agentTiers } from './tiers.mjs';
 import { checkShapeIn, isReaderStatement } from '../lib/check-shapes.mjs';
 import { absentNote } from '../lib/machine-lists.mjs';
 import { ownerWords, verbatimFound } from '../lib/owner-words.mjs';
+import { testsSignals, digestSignals, batchesOf } from '../run-log/signals.mjs';
 
 const OUTWARD = new Set(['push', 'pr', 'comment', 'reply', 'resolve', 're-request', 'description', 'upload', 'approve', 'post']);
 const NO_GO_AHEAD = new Set(['pr-feedback']); // R-SCOPE-01: a /pr-feedback request is the yes for fixes on its branch
@@ -851,6 +852,7 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
   const agentRaw = {}; const agentCalls = {}; let agentsN = 0; // plan 073: the subagents' side of the time map
   const tok = { main: 0, agents: 0 };
   const mainCalls = []; const agentRuns = []; const unprompted = []; // plan 077: per-phase cost and the owner's unprompted turns
+  const sigAgents = []; // 2026-12-11: the tests-phase signals, per thread of the run's window
   for (const id of ids) {
     const f = idx.get(id);
     if (!f || !fs.existsSync(f)) continue;
@@ -873,6 +875,7 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
       if (used.length) agentRuns.push({ t: ms(SE[0].timestamp), type: agent, calls: used }); // the phase it was dispatched in
       if (!SE.length || !inWin(id, SE[0])) continue;
       const SW = SE.filter((e) => inWin(id, e));
+      sigAgents.push({ id: sf, label: String(meta.description ?? agent ?? path.basename(sf, '.jsonl')).slice(0, 40), records: SW });
       agentsN++;
       // A subagent's user turns are its brief or a continuation by the main thread: the wait before one is idle, never work.
       for (const [k, v] of Object.entries(timeSplit(SW, cat))) { const kk = k === 'owner' ? 'idle' : k; agentRaw[kk] = (agentRaw[kk] ?? 0) + v; }
@@ -936,13 +939,18 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
     calls: txFound ? { main: callCounts(main, cat), agents: agentCalls } : null,
     phase_cost, refusals: refusalCounts(dir),
     record_waste: recordWaste(dir, entries),
+    // 2026-12-11: reruns, green after a fail, the same failure twice, kit brief first reads, stack and login found again
+    // (`log.mjs signals` prints the evidence); and the ceiling hand-overs, the run folder's subagents/*-state-<k>.md files.
+    // every session of the run is one main thread (id 'main', which the signals never count as a tests agent)
+    tests_signals: txFound ? digestSignals(testsSignals({ agents: [{ id: 'main', label: 'main', records: main }, ...sigAgents], ledger: entries, batches: batchesOf(readText(path.join(dir, 'evidence', 'proof-batches.jsonl'))) })) ?? null : null,
+    handovers: files.filter((f) => /(?:^|[\\/])subagents[\\/][\w.-]+-state-\d+\.md$/.test(f)).length,
     stale_state: { flag: why.length > 0, why },
   };
 }
 
 // Fields only a transcript gives (transcripts expire after 30 days): a derive that finds fewer transcripts than the earlier
 // line (none included) keeps the earlier line's values and marks the line `partial: true`.
-const TRANSCRIPT_FIELDS = ['transcripts', 'tokens', 'models', 'minutes', 'records_share', 'product_share', 'minutes_agents', 'agents', 'calls', 'phase_cost'];
+const TRANSCRIPT_FIELDS = ['transcripts', 'tokens', 'models', 'minutes', 'records_share', 'product_share', 'minutes_agents', 'agents', 'calls', 'phase_cost', 'tests_signals'];
 
 /** Write a run's line into <outDir>/<yyyy-mm of its start>.jsonl, replacing that run's earlier line; by rename. A line
  *  derived with no transcript keeps the transcript-derived fields of the line it replaces (plan 077); one that has it replaces them. */

@@ -1078,3 +1078,28 @@ test('plan 083: transcriptEdits marks a file the run created (its Write result) 
   ];
   assert.deepEqual(transcriptEdits(lines).map((e) => e.cls), [undefined, 'new', 'new', undefined, undefined]);
 });
+
+test('2026-12-11: deriveRun carries the tests-phase signals and the ceiling hand-overs, so a cohort reads them after the transcripts expire', T, () => {
+  const f = derivedFixture();
+  try {
+    const at = (m) => `2026-11-02T10:${String(m).padStart(2, '0')}:00.000Z`;
+    const A = (ts, id, command) => JSON.stringify({ type: 'assistant', timestamp: ts, sessionId: 's-1', message: { model: 'claude-sonnet-5-5', content: [{ type: 'tool_use', id, name: 'Bash', input: { command } }] } });
+    const R = (ts, id, out) => JSON.stringify({ type: 'user', timestamp: ts, message: { content: [{ type: 'tool_result', tool_use_id: id, content: out }] } });
+    const sub = path.join(f.transcripts, 'c--repo', 's-1', 'subagents');
+    fs.writeFileSync(path.join(sub, 'agent-t1.jsonl'), [
+      A(at(16), 'p1', 'npx playwright test specs/tickets/X-1/a.spec.ts'), R(at(17), 'p1', '  1 failed'),
+      A(at(18), 'p2', 'npx playwright test specs/tickets/X-1/a.spec.ts'), R(at(19), 'p2', '  1 passed'),
+    ].join('\n') + '\n');
+    fs.mkdirSync(path.join(f.dir, 'subagents'), { recursive: true });
+    fs.writeFileSync(path.join(f.dir, 'subagents', 'investigate-state-1.md'), '# state\n');
+    fs.writeFileSync(path.join(f.dir, 'subagents', 'fix-state-1.md'), '# state\n');
+    const line = deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: f.transcripts });
+    assert.equal(line.tests_signals.spec_reruns, 1);
+    assert.equal(line.tests_signals.green_after_fail, 1);
+    assert.equal(line.handovers, 2);
+    assert.equal(line.tests_signals.tests_agents, 1); // the subagent; the main thread is never a tests agent
+    const none = deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: path.join(f.base, 'none') });
+    assert.equal(none.tests_signals, null);
+    assert.equal(none.handovers, 2); // read from the run folder, not the transcript
+  } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
+});

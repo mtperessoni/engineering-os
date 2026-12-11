@@ -216,7 +216,9 @@ test('testsSignals and formatSignals: one report over the agents, silent when no
   const one = agent('a1', 'QA one', bash(1, 'Start-Process node dist/main.js'), use(2, 'Write', { file_path: 'x/probe-rooms.spec.ts' }), bash(3, E2E('probe-rooms.spec.ts')), bash(4, E2E('probe-rooms.spec.ts')));
   const two = agent('a2', 'QA two', bash(10, 'docker compose up -d'), bash(11, E2E('probe-rooms.spec.ts')));
   const s = testsSignals({ agents: [one, two] });
-  assert.equal(s.spec_reruns.total, 2);
+  // run 4 repeats run 3; run 11 follows a stack start (`docker compose up`), which may change the build the spec runs against
+  // (a base/HEAD swap), so it is not counted as a rerun (owner-approved change, 2026-12-11: 89% of the old count were not reruns).
+  assert.equal(s.spec_reruns.total, 1);
   assert.equal(s.probe_specs.specs[0].spec, 'probe-rooms.spec.ts');
   assert.equal(s.stack_login.rediscovered, true);
   assert.deepEqual(s.first_reads.flagged.sort(), ['QA one', 'QA two']);
@@ -242,6 +244,8 @@ test('digestLines: a session with e2e runs carries tests_signals, one with none 
   const d = digestLines(lines(bash(1, 'ls')), { subagents: sub });
   assert.equal(d.tests_signals.spec_reruns, 2);
   assert.deepEqual(d.tests_signals.first_reads_flagged, ['QA agent']);
+  // the counts a cohort reads, beside the lists cut to 5 names
+  assert.deepEqual([d.tests_signals.tests_agents, d.tests_signals.first_reads_flagged_n, d.tests_signals.stack_login_others_n], [1, 1, 0]);
 });
 
 test('digestLines: unit runs alone do not add tests_signals, only e2e runs do', T, () => {
@@ -331,4 +335,185 @@ test('verificationSignals: a run with none of these has no repeats; no data give
   const s = verificationSignals({ ledger: [{ kind: 'process', command: 'verify.mjs suite fe at aaaaaaaaaaaa', event: 'started' }], batches: [] });
   assert.deepEqual(s.suite_reruns, { runs: 1, reruns: 0, at: [] });
   assert.equal(batchRecordsOf('not json\n{"id":"x","repo":"fe","kind":"final"}\n{"id":"x","repo":"fe","kind":"final","specs":{}}\n').length, 1, 'a line repeating an id replaces the earlier one');
+});
+
+// --- false positives found by reading 7 sessions' transcripts (106 counted reruns, 94 not reruns), and the two real faults ---
+const result = (min, id, text) => ({ type: 'user', timestamp: at(min), message: { content: [{ type: 'tool_result', tool_use_id: id, content: text }] } });
+const run = (min, command, out) => { const u = bash(min, command); const id = u.message.content[0].id; return out === undefined ? [u] : [u, result(min, id, out)]; };
+const PW = (spec, extra = '') => `rtk proxy npx playwright test specs/tickets/X-1/${spec}${extra}`;
+
+test('specReruns: a command that only quotes the runner (an evidence or ledger write, a string, a heredoc, --list, rm) is not a run', T, () => {
+  const a = agent('main', 'main',
+    bash(1, PW('a.spec.ts')),
+    bash(2, `{ echo "Command (from the kit): ${PW('a.spec.ts')}" ; } >> evidence/repro/run-1.md`),
+    bash(3, `C='${PW('a.spec.ts')}'; echo "$C" > work/cmd.txt`),
+    bash(4, `for k in 1 2; do printf 'process {"command":"${PW('a.spec.ts')}"}\n' >> work/lines.txt; done`),
+    bash(5, `cat >> ledger.jsonl <<'EOF2'\n{"kind":"process","command":"${PW('a.spec.ts')}"}\nEOF2`),
+    bash(6, `$c = '${PW('a.spec.ts')}'\n$c | Out-File work/cmd2.txt`),
+    bash(7, PW('a.spec.ts', ' --list')),
+    bash(8, 'rm -f specs/tickets/X-1/a.spec.ts'));
+  const r = specReruns([a]);
+  assert.equal(r.total, 0);
+  assert.equal(r.specs[0].runs, 1);
+});
+
+test('specReruns: a run through a wrapper script (run-pw.ps1, Start-Process) is a run', T, () => {
+  const a = agent('main', 'main',
+    bash(1, "Start-Process powershell -WindowStyle Hidden -ArgumentList '-File','C:/kit/run-pw.ps1','-Spec','specs/tickets/X-1/a.spec.ts' -Wait"),
+    bash(2, 'powershell -File C:/kit/run-pw.ps1 -Spec specs/tickets/X-1/a.spec.ts'),
+    bash(3, `$env:JOB_IDS='1'; & "$env:TEMP\\eos\\X-1\\run-pw.ps1" -Spec 'tests/a.spec.ts' -Tag 'c1'`));
+  const r = specReruns([a]);
+  assert.equal(r.specs[0].runs, 3);
+  assert.equal(r.total, 1); // run 3 sets its own env, so it is another run
+});
+
+test('specReruns: a spec or code file rewritten by a node script changes the state', T, () => {
+  const a = agent('main', 'main',
+    bash(1, PW('a.spec.ts')),
+    bash(2, `node -e "const fs=require('fs');const f='specs/tickets/X-1/a.spec.ts';fs.writeFileSync(f, fs.readFileSync(f,'utf8').replace('x','y'))"`),
+    bash(3, PW('a.spec.ts')),
+    bash(4, `F=specs/tickets/X-1/a.spec.ts; node - "$F" <<'JS'\nconst fs=require('fs'); fs.writeFileSync(process.argv[2], 'z');\nJS`),
+    bash(5, PW('a.spec.ts')),
+    bash(6, `node -e "require('fs').writeFileSync(process.env.TARGET, 'z')"`),
+    bash(7, PW('a.spec.ts')));
+  assert.equal(specReruns([a]).total, 0);
+});
+
+test('specReruns: another target, mode, test selection or a stack restart is not the same run', T, () => {
+  const a = agent('main', 'main',
+    bash(1, PW('a.spec.ts')),
+    bash(2, `E2E_BASE_URL=http://localhost:3000 ${PW('a.spec.ts')}`),
+    bash(3, `$env:QA_MODE='make'; ${PW('a.spec.ts')}`),
+    bash(4, `$env:QA_MODE='state'; ${PW('a.spec.ts')}`),
+    bash(5, PW('a.spec.ts', ' --grep "V1"')),
+    bash(6, PW('a.spec.ts', ' --grep "V2"')),
+    bash(7, PW('a.spec.ts:30')),
+    bash(8, PW('a.spec.ts:75')),
+    bash(9, 'taskkill /PID 26712 /F; Start-Process node -ArgumentList serve.js,build-base,3001'),
+    bash(10, PW('a.spec.ts')),
+    bash(11, `E2E_OUT=out-2 ${PW('a.spec.ts')}`));
+  // only run 11 repeats run 10: an output folder is not a target
+  const r = specReruns([a]);
+  assert.equal(r.total, 1);
+  assert.equal(r.specs[0].at, 'main#11');
+});
+
+test('specReruns: a fail then a pass with nothing changed is green after a fail; the same failure twice with nothing changed is a blind rerun', T, () => {
+  const a = agent('main', 'main',
+    ...run(1, PW('a.spec.ts', ' --repeat-each 3'), '  ✘  2 [chromium] › a.spec.ts:12:3 › saves the row (3.1s)\n    Error: expect(locator).toBeVisible() failed\n  3 failed\n  15 passed'),
+    ...run(2, PW('a.spec.ts'), '  18 passed (40s)'),
+    ...run(3, PW('b.spec.ts'), '  ✘  1 [chromium] › b.spec.ts:9:3 › keeps the filter (2.0s)\n    Error: expected 3, received 2\n  1 failed'),
+    bash(4, 'grep -n Error out/log.txt'),
+    ...run(5, PW('b.spec.ts'), '  ✘  1 [chromium] › b.spec.ts:9:3 › keeps the filter (2.4s)\n    Error: expected 3, received 2\n  1 failed'));
+  const r = specReruns([a]);
+  assert.deepEqual(r.green_after_fail.map((x) => [x.spec, x.at]), [['a.spec.ts', 'main#2']]);
+  // b.spec.ts failed the same way twice with only a grep between: a blind rerun (counted in the reruns), not the
+  // "same failure after a named change" of qa.md, which the test after the next one covers
+  assert.deepEqual(r.same_failure, []);
+  assert.equal(r.specs.find((x) => x.spec === 'b.spec.ts').reruns, 1);
+  const lines = formatSignals(testsSignals({ agents: [a] })).join('\n');
+  assert.match(lines, /green after a fail with nothing changed: 1/);
+  assert.match(lines, /same failure twice \(a gap at once\): 0, kept running after it: 0/);
+});
+
+test('specReruns: a spec named through a variable set in the same command is that spec', T, () => {
+  const a = agent('main', 'main',
+    bash(1, 'K=C:/kit; F=$K/specs/tickets/X-1/v.spec.ts; cd $K; powershell -File scripts/run.ps1 "$F" --repeat-each 3 > out.txt'),
+    bash(2, "$F = 'C:/kit/specs/tickets/X-1/v.spec.ts'; powershell -File scripts/run.ps1 $F"));
+  const r = specReruns([a]);
+  assert.deepEqual([r.specs[0].spec, r.specs[0].runs, r.total], ['v.spec.ts', 2, 1]);
+});
+
+test('specReruns: a fail inside a run of several specs counts for the spec its failed-test lines name', T, () => {
+  const a = agent('main', 'main',
+    ...run(1, `rtk proxy npx playwright test specs/x/inv-v2.spec.ts specs/x/inv-legacy.spec.ts --repeat-each 3`, '  ✘  4 [chromium] › x/inv-v2.spec.ts:20:3 › lists rows (5s)\n  3 failed\n  15 passed'),
+    ...run(2, PW('inv-v2.spec.ts'), '  9 passed'),
+    ...run(3, PW('inv-legacy.spec.ts'), '  9 passed'));
+  assert.deepEqual(specReruns([a]).green_after_fail.map((x) => x.spec), ['inv-v2.spec.ts']);
+});
+
+test('specReruns: the same failure after a named change is reported, and a third run after it is running past the gap', T, () => {
+  const fail = '  ✘  1 [chromium] › b.spec.ts:9:3 › keeps the filter (2.0s)\n    Error: expected 3, received 2\n  1 failed';
+  const a = agent('main', 'main',
+    ...run(1, PW('b.spec.ts'), fail),
+    use(2, 'Edit', { file_path: 'C:/kit/specs/tickets/X-1/b.spec.ts' }),
+    ...run(3, PW('b.spec.ts'), fail.replace('2.0s', '2.6s')),
+    use(4, 'Edit', { file_path: 'C:/repo/src/Filter.tsx' }),
+    ...run(5, PW('b.spec.ts'), fail),
+    ...run(6, PW('b.spec.ts', ' --grep "other"'), fail));
+  const r = specReruns([a]);
+  assert.equal(r.total, 0); // every run follows a change or selects other tests
+  assert.deepEqual(r.same_failure.map((x) => x.at), ['main#3']);
+  assert.deepEqual(r.past_same_failure.map((x) => x.at), ['main#5']);
+});
+
+// Second grading against the hand labels (2026-12-11): what still misread a run.
+test('specReruns: an exit code or a kit summary decides the outcome; counts alone are no failure signature', T, () => {
+  const a = agent('main', 'main',
+    ...run(1, PW('a.spec.ts'), 'exit 1\n(grep of another log) 3 passed'),
+    ...run(2, PW('a.spec.ts'), '  3 passed'),
+    ...run(3, PW('b.spec.ts'), 'total 18: passed 15, failed 3'),
+    ...run(4, PW('b.spec.ts'), 'total 18: passed 18, failed 0'),
+    ...run(5, PW('c.spec.ts'), '  1 failed\n  1 passed'),
+    bash(6, 'sed -i s/x/y/ specs/tickets/X-1/c.spec.ts'),
+    ...run(7, PW('c.spec.ts'), '  1 failed\n  1 passed'));
+  const r = specReruns([a]);
+  assert.deepEqual(r.green_after_fail.map((x) => x.spec).sort(), ['a.spec.ts', 'b.spec.ts']);
+  assert.equal(r.same_failure.length, 0);
+});
+
+test('specReruns: the run key ignores env set after the runner, reads ArgumentList arrays, sees a write before the runner and browser clicks', T, () => {
+  const a = agent('main', 'main',
+    bash(1, `${PW('a.spec.ts')}; $env:NODE_OPTIONS='--max-old-space-size=4096'; npx eslint .`),
+    bash(2, PW('a.spec.ts')),
+    bash(3, "Start-Process powershell -ArgumentList '-File','scripts/run.ps1','specs/x/b.spec.ts','--project=specs','--repeat-each','3' -Wait"),
+    bash(4, 'powershell -File scripts/run.ps1 specs/x/b.spec.ts --project specs --repeat-each 3'),
+    bash(5, PW('c.spec.ts')),
+    bash(6, `node -e "require('fs').writeFileSync('specs/tickets/X-1/c.spec.ts', 'z')"; ${PW('c.spec.ts')}`),
+    bash(7, PW('d.spec.ts')),
+    use(8, 'mcp__playwright__browser_click', { element: 'Save' }),
+    bash(9, PW('d.spec.ts')));
+  const r = specReruns([a]);
+  assert.deepEqual(r.specs.filter((x) => x.reruns).map((x) => x.spec).sort(), ['a.spec.ts', 'b.spec.ts']);
+  assert.equal(r.total, 2);
+});
+
+// Review round 1 (2026-12-11): forms the first fix missed or misread.
+test('specReruns: call operator mid-line, Invoke-Expression, a loop variable, an escaped quote are runs; a passing title with "failed" is no fail', T, () => {
+  const n = (cmd) => specReruns([agent('m', 'm', bash(1, cmd))]).specs.map((x) => x.spec);
+  assert.deepEqual(n("$o = & 'C:\\kit\\run.ps1' specs/a.spec.ts"), ['a.spec.ts']);
+  assert.deepEqual(n('if ($x) { & "C:\\kit\\run.ps1" specs/a.spec.ts }'), ['a.spec.ts']);
+  assert.deepEqual(n('Invoke-Expression "npx playwright test specs/a.spec.ts"'), ['a.spec.ts']);
+  assert.deepEqual(n("timeout 900 bash -c 'npx playwright test specs/a.spec.ts'"), ['a.spec.ts']);
+  assert.deepEqual(n('for s in specs/a.spec.ts specs/b.spec.ts; do\n  npx playwright test "$s"\ndone').sort(), ['a.spec.ts', 'b.spec.ts']);
+  assert.deepEqual(n('echo "a\\"b" ; npx playwright test specs/a.spec.ts'), ['a.spec.ts']);
+  const a = agent('main', 'main',
+    ...run(1, PW('p.spec.ts'), '  ✓  1 [chromium] › p.spec.ts:3:1 › shows 3 failed payments\n  1 passed'),
+    ...run(2, `${PW('p.spec.ts')}; grep -c x missing.txt`, 'Exit code 1\n  1 passed'));
+  assert.equal(specReruns([a]).green_after_fail.length, 0);
+  // review round 2: a Windows path ending in a backslash, a launcher by its full path
+  assert.deepEqual(n('ls "C:\\kit\\specs\\"; npx playwright test specs/a.spec.ts'), ['a.spec.ts']);
+  assert.deepEqual(n("/usr/bin/bash -c 'npx playwright test specs/a.spec.ts'"), ['a.spec.ts']);
+  assert.deepEqual(n('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -Command "npx playwright test specs/a.spec.ts"'), ['a.spec.ts']);
+  // an interrupted test is a fail; `exit 2` inside a test title is no echoed exit code
+  const b = agent('main', 'main',
+    ...run(1, PW('q.spec.ts'), '  1 interrupted\n  2 passed (1m)\nExit code 1'),
+    ...run(2, PW('q.spec.ts'), '  ✓  1 q.spec.ts:3 › user can exit 2 dialogs\n  3 passed'));
+  assert.deepEqual(specReruns([b]).green_after_fail.map((x) => x.at), ['main#2']);
+});
+
+test('specReruns: a grep for writeFileSync, a stop of a hung run and a non-browser MCP tool change nothing; a blind same failure is no named-change failure', T, () => {
+  const a = agent('main', 'main',
+    bash(1, PW('a.spec.ts')),
+    bash(2, 'grep -rn writeFileSync kit/'),
+    bash(3, PW('a.spec.ts')),
+    bash(4, 'Stop-Process -Id 1234'),
+    bash(5, PW('a.spec.ts')),
+    use(6, 'mcp__atlassian__getJiraProjectIssueTypesMetadata', {}),
+    bash(7, PW('a.spec.ts')));
+  assert.equal(specReruns([a]).total, 3);
+  const fail = '  ✘  1 [chromium] › b.spec.ts:9:3 › keeps the filter (2.0s)\n    Error: expected 3, received 2\n  1 failed';
+  const b = agent('main', 'main', ...run(1, PW('b.spec.ts'), fail), ...run(2, PW('b.spec.ts'), fail));
+  const r = specReruns([b]);
+  assert.deepEqual([r.total, r.same_failure.length], [1, 0]);
 });
