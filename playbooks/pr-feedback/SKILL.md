@@ -1,7 +1,7 @@
 ---
 name: pr-feedback
 description: >-
-  Use when the owner wants the review comments on their own PR handled, from people or bots: "address the comments", "enderece os comentários"; every thread fixed or answered and resolved. Do not use when it is someone else's PR; use pr-review.
+  Use when the owner wants the review comments on their own PR handled, from people or bots: "address the comments", "enderece os comentários"; every thread fixed or answered and resolved. Do not use when it is someone else's PR (pr-review) or only merge conflicts.
 compatibility: "Needs shell, git and the PR host access that shared/host-<pr_host>.md names."
 metadata:
   eos-kind: "skill"

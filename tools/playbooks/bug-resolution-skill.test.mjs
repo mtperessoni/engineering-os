@@ -58,7 +58,7 @@ test('each hard limit names its mechanism, or says prose', T, () => {
   for (const l of limits) assert.match(l, /Prose|`[^`]*\.mjs[^`]*`|`ask` permission|permission rules/, l.slice(0, 60));
   const has = (re, mech) => assert.ok(limits.some((l) => re.test(l) && mech.test(l)), String(re));
   has(/before the go-ahead answer/, /`checks\.mjs files`/);
-  has(/symptom only/, /`checks\.mjs brief` reports[^\n]*warning/); // D13: a report, not a refusal (ledger.mjs briefWarnings)
+  has(/symptom only/, /`ledger\.mjs` refuses the dispatch line[^\n]*`checks\.mjs brief`/); // a must-survive behaviour: a refusal, not a D13 report
   has(/\[R-OUT-01\]/, /`checks\.mjs outward`/);
   has(/\[R-SAFE-01\]/, /`checks\.mjs files`/);
   has(/\[R-ACCT-01\]/, /refuses credential-shaped values/);

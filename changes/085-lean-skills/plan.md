@@ -142,7 +142,7 @@ On 2026-12-11 the owner said: "implement every slice in automatic mode, return e
 | D7, tools to retire | S8 produces the usage inventory only; the owner picks what to retire. |
 | D8 | Kept. |
 | D12 | Applied, but `no-size-skip.test.mjs` stays with D1. |
-| D13 | Narrowed. Refusals that grade an outcome stay: proof, g1, g4, verdict, and the G2 rule of "no reproduction, no owner answer". So do the safety ones: outward, credential, owner words. Format-only refusals become reports. |
+| D13 | Narrowed. Refusals that grade an outcome stay: proof, g1, g4, verdict, and the G2 rule of "no reproduction, no owner answer". So do the safety ones: outward, credential, owner words. Format-only refusals become reports. Amended 2026-12-11 after the static evaluation, on the owner's yes to its fixes: the brief check refuses again, since the symptom-only brief is a must-survive behaviour; a missing brief file stays a report. |
 | D4, D5, D6, D9, D10, D11 | Applied as recommended. |
 
 ## Targets
@@ -433,3 +433,13 @@ About 25 h over about 14 sessions.
     - a kill between a `--batch` file write and its append;
     - the Bitbucket CI read is unproven in the field;
     - `check.mjs` read-when warnings on citations in Hard limits and Gotchas.
+- 2026-12-11: a static evaluation ([measure/static-eval.md](measure/static-eval.md)) and the fixes the owner approved after it.
+  - Blind reviewers preferred the new text in 15 of 15 playbooks, but the typical run read about as much as before.
+  - Fixes:
+    - the symptom-only brief is a refusal again (D13 amended);
+    - reads by section;
+    - `run-records` §4b read at start and §4e on a question;
+    - at most three plan questions;
+    - labels in feature-development's Done when;
+    - sheets §7 condensed with every rule kept.
+  - Typical reading: bug-resolution −28%, feature-development −10%, which misses the 25% target. Two review rounds: 8 findings, then 2 Low, all fixed.

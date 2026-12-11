@@ -145,7 +145,7 @@ test('ticket-tester reads the plan this skill writes, not the files it no longer
 test('the stops: plan and ship always, validation only on an open choice, a blocker at once, every other doubt on the plan', T, () => {
   assert.equal(phase('Stops').split('\n').filter((l) => l.startsWith('- **')).length, 4);
   assert.match(stop('Plan (G1.9)'), /^- \*\*Plan \(G1\.9\)\*\*, always/);
-  assert.match(stop('Plan (G1.9)'), /the open questions/, 'the plan sheet carries every other doubt');
+  assert.match(stop('Plan (G1.9)'), /At most three open questions[^\n]*every other gap takes a default/, 'the plan sheet carries every other doubt, as a few questions and listed defaults');
   assert.match(stop('Plan (G1.9)'), /standing answer \(`shared\/sheets\.md` §5a\)/, 'D4: the PR offered as a standing answer at the plan');
   assert.match(stop('Ship (G4.4)'), /^- \*\*Ship \(G4\.4\)\*\*, always[^\n]*`checks\.mjs proof`[^\n]*`review: N\/M`/);
   assert.match(stop('Validate (G-VALIDATE)'), /only when a choice is open/);
@@ -160,7 +160,7 @@ test('unit and integration stay test-first; e2e specs come after the code, besid
   assert.match(phase('P3 Build'), /failing (unit or integration )?test first/i);
   assert.match(phase('P4 Review'), /beside the review when the touched flows need e2e, the review cannot change the flow under test, and no shared write or flag change the plan left unanswered is in its reach \(\[R-SAFE-01\]\); otherwise it starts after the review and the validation answer/);
   const t = read('references/tests.md');
-  assert.match(t, /\*\*no red run\*\* \(\[working-defaults §8\]\(\.\.\/\.\.\/\.\.\/docs\/standards\/working-defaults\.md#8-tests\)\)/);
+  assert.match(t, /\*\*no red run\*\* \(`\$EOS_CORE\/docs\/standards\/working-defaults\.md` §8\)/);
   assert.match(fs.readFileSync(path.join(CORE, 'docs', 'standards', 'working-defaults.md'), 'utf8'), /^## 8\. Tests$/m);
   assert.match(t, /continued after each review fix that lands while it runs or after its return/, 'a QA run beside the review rechecks what a later fix touches');
 });

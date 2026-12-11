@@ -11,7 +11,7 @@ Classes as plan principle 4: restates, history, dead, default (an eval must hold
 | `SKILL.md` On demand | reproduction, diagnosis, evidence records, example, messages, exceptions | behaviour moved | Know-how |
 | `SKILL.md` Done when 3 to 5 | P-AC, P-DESIGN, P-REGRESSION as three items | behaviour moved | Done when 3, the proof bars, each with its tool; items 4 Outward and 5 Closed from the sketch |
 | `SKILL.md` Hard limits | [R-GIT-01] and [R-OPS-01] held by `guard.mjs` | restates | the always-loaded rules; the hook still holds them |
-| `SKILL.md` Hard limits | (new from the sketch) the reproducer's brief carries the symptom only | behaviour moved | Hard limits: `checks.mjs brief` reports a warning on the dispatch line (D13, not a refusal); the review and the fidelity judge check it |
+| `SKILL.md` Hard limits | (new from the sketch) the reproducer's brief carries the symptom only | behaviour moved | Hard limits: `checks.mjs brief` reports a warning on the dispatch line (D13, not a refusal); the review and the fidelity judge check it. Reversed 2026-12-11 (`measure/static-eval.md`, defect 1): `ledger.mjs` refuses the dispatch line again |
 | `SKILL.md` Stops | G-PRE, G-REPRO and G-HANDOFF as standing stops | behaviour moved (D4) | G-PRE asks only on a missing input; no reproduction is the go-ahead's no-reproduction form (gate ID G-REPRO kept, `ledger.mjs` G2 rule reads it); handoff is the go-ahead's handoff form (G-HANDOFF kept); all under Ask at once |
 | `SKILL.md` frontmatter | `eos-origin` narrative | history | one line of plan numbers |
 | `references/phases/p0-start.md` | bindings table per step | restates | `eos-bindings` and contract §2 |

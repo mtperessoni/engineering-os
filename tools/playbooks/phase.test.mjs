@@ -21,7 +21,7 @@ const listed = (out) => [...out.matchAll(/^- (\S+?)(?: §\S+)?: /gm)].map((m) =>
 
 // bug-resolution declares its reads as Know-how lines (plan 085 S4): each list item that names a references/, assets/
 // or shared/ path with a condition, in the order of SKILL.md.
-const KNOW_HOW = ['shared/run-contract.md', 'shared/resume.md', 'references/intake.md', 'references/reproduction.md', 'references/diagnosis.md', 'references/evidence-records.md', 'references/go-ahead-to-finish.md', 'shared/subagents.md', 'references/messages.md', 'references/example-go-ahead.md', 'shared/ac-verify.md', 'shared/design-parity.md', 'shared/outward.md', 'shared/exceptions.md'];
+const KNOW_HOW = ['shared/run-contract.md', 'shared/resume.md', 'shared/run-records.md', 'shared/run-clock.md', 'references/intake.md', 'references/reproduction.md', 'references/diagnosis.md', 'references/evidence-records.md', 'references/go-ahead-to-finish.md', 'shared/subagents.md', 'references/messages.md', 'shared/items.md', 'references/example-go-ahead.md', 'shared/ac-verify.md', 'shared/design-parity.md', 'shared/outward.md', 'shared/exceptions.md'];
 const BUG = path.join(CORE, 'playbooks', 'bug-resolution');
 const fileOf = (rel) => (rel.startsWith('shared/') ? path.join(CORE, 'playbooks', '_shared', rel.slice(7)) : path.join(BUG, rel));
 
@@ -40,7 +40,7 @@ test('a phase is named in any letter case, and the playbook by its folder', T, (
 });
 
 test('each listed file is printed as it is on disk, under its header', T, () => {
-  for (const rel of ['references/diagnosis.md', 'shared/exceptions.md']) {
+  for (const rel of ['references/evidence-records.md', 'shared/exceptions.md']) {
     const r = run('bug-resolution', rel);
     assert.equal(r.status, 0, r.stderr);
     assert.ok(r.stdout.includes(`=== ${rel} ===\n${fs.readFileSync(fileOf(rel), 'utf8')}`), rel);

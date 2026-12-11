@@ -4,7 +4,7 @@ Read when: the tests start, after the review and the validation answer when one 
 
 This phase applies the tests contract of `{skill}/shared/qa.md` (the goal and B1 to B7, each with its reason): the first batch (§3), the fix cycles (§4) and the final batch (§3) are how this playbook meets it.
 
-The specs are written here, after the code, and beside or after its review as `SKILL.md` P4 says, so they have **no red run** ([working-defaults §8](../../../docs/standards/working-defaults.md#8-tests)). To keep them honest, each one asserts what only this change shows: a page that merely loads, or a status code alone, proves nothing.
+The specs are written here, after the code, and beside or after its review as `SKILL.md` P4 says, so they have **no red run** (`$EOS_CORE/docs/standards/working-defaults.md` §8). To keep them honest, each one asserts what only this change shows: a page that merely loads, or a status code alone, proves nothing.
 
 ## 1. The criteria's own tests
 

@@ -57,7 +57,7 @@ Read when: a binding the run needs is missing. The text is `shared/run-setup.md`
 
 ## 4e. Run folder and files in detail
 
-Read when: before the first sheet, or an append is refused or prints a line §4 does not explain. The text is `shared/run-records.md`, section 4e.
+Read when: a run's folder, file name or layout is in question, or an append is refused or prints a line §4 does not explain. The text is `shared/run-records.md`, section 4e; its §4b is read when the run starts.
 
 ## 6a. Progress line: snapshot, estimate, clock, `stop_at_min`
 
@@ -78,7 +78,7 @@ Each opens with "Read when: ..."; read it when that fires, not before.
 | File | Read when |
 |---|---|
 | `shared/run-setup.md` (§1a, §1b, §2d) | the request names several subjects; the resolver printed no root line or a root's path is in question; a binding the run needs is missing |
-| `shared/run-records.md` (§4b, §4e) | before the first sheet, dispatch or wait on a background task; a question about the run folder, its name, `actor:`, `state.yaml` keys or an old run name; an append refused or printing a line §4 does not explain |
+| `shared/run-records.md` (§4b, §4e) | §4b when the run starts; §4e on a question about the run folder, its name, layout, `actor:`, `state.yaml` keys or an old run name, or an append refused or printing a line §4 does not explain |
 | `shared/run-clock.md` (§6a) | before the first gate that waits, and when a time line, an estimate or `stop_at_min` is written |
 | `shared/state.yaml` | creating the run (§4) |
 | `shared/merged-subject.md` | intake finds the ticket done or the PR merged, declined or superseded |

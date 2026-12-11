@@ -39,7 +39,7 @@ A run that ends at a sheet (analysis only, handoff, no reproduction) holds 1 and
 ## Hard limits
 
 - No tracked change, commit or tracker write before the go-ahead answer, because the owner approves the fix before its cost is spent: until then the reproduction is untracked, in a detached tree at the base. Prose; `ledger.mjs snapshot` shows each main checkout unchanged at every hand-back, and `checks.mjs files` runs before each commit. The Kit retro's commit to a Vault kit at Finish is the exception.
-- The reproducer's brief carries the symptom only, never a suspected cause, an assertion or a ban, because a brief with a theory reproduces the theory. `checks.mjs brief` reports such a line as a warning on the dispatch line (D13), and the review and the fidelity judge check it.
+- The reproducer's brief carries the symptom only, never a suspected cause, an assertion or a ban, because a brief with a theory reproduces the theory. `ledger.mjs` refuses the dispatch line of such a brief (`checks.mjs brief`).
 - No push, PR or ticket comment without that item's answer ([R-OUT-01]): `checks.mjs outward` before each, `ledger.mjs validate` on its `side_effect` line. Merging, transitioning the ticket and deploying are the owner's: the [R-OUT-01] `ask` rules prompt for a shell merge and tracker writes; a deploy and a host call from a Node script are prose only.
 - Only the approved files, and no safety net without the owner's explicit yes ([R-SCOPE-03], [R-SAFE-01]): `checks.mjs files` before each commit; go-ahead item 5.
 - Identities by env-var name only, no secret in a record or body ([R-ACCT-01]): `ledger.mjs` refuses credential-shaped values; `checks.mjs render` runs before a body is shown.
@@ -53,12 +53,11 @@ A run that ends at a sheet (analysis only, handoff, no reproduction) holds 1 and
 - A shortcut to the reported screen (a URL, another build, a local app in place of the reported environment) skips the steps where the defect may sit: perform the reporter's steps unless the owner accepts the shortcut. (plan 083)
 - An input copied from the ticket's own capture makes the red circular: the attribution stays probable until an independent check discriminates. (plan 056)
 - A forced condition (interception, mock, fault switch) proves the reproduction only for a `PRE` item that states it; elsewhere it serves the diagnosis. `checks.mjs g1` refuses it. (plan 056)
-- A rare or timing condition is never hunted by reloading: once the default runs are not red, stop at the no-reproduction sheet offering more runs (count and minutes) or a test that forces the condition, and the owner picks; the same failure twice after a named change also goes to the owner, with the cheapest next check. (plan 083)
-- An intermittent bug, red k of N at the base: the default rerun count proves little against a low rate, so propose a higher N or a test that forces the race on the go-ahead, with its reason. (plan 076)
+- A rare, timing or intermittent condition is never hunted by reloading, and the default rerun count proves little against a low rate: once the default runs are not red, stop at the no-reproduction sheet offering more runs (count and minutes) or a test that forces the condition; red k of N, propose a higher N or a forcing test on the go-ahead. The owner picks; the same failure twice after a named change also goes to the owner, with the cheapest next check. (plans 076, 083)
 - The reproducer grades its own spec leniently: a read-only judge reads the spec against the ticket before G1 passes. (plan 056)
 - The reproduction loop and the test runs are the noisiest output of the run: keep them in subagents and read their reports; start the diagnosis from a fresh agent, not the reproducer, and continue one fix agent through review and verification. (plan 020, EFF-22)
 - A review fix moves HEAD: the QA layer and the full suite wait for the last review round, and a commit after them reruns what it reaches. (EFF-09)
-- A second defect goes to "Other findings", never into this fix. (R-DEL-03)
+- A second defect goes to "Other findings", never into this fix. ([R-SCOPE-03])
 
 ## Stops
 
@@ -109,16 +108,17 @@ Processes and trees closed, no leftovers in a kept tree, the Kit retro when a bo
 
 ## Know-how
 
-- Read `shared/run-contract.md` when the run starts, and `shared/resume.md` when a run is open for the subject; `ledger.mjs --help` prints every line format before the first ledger line.
+- Read `shared/run-contract.md §intro`, `shared/run-contract.md §Contents` (which file holds each contract §), `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet` and `shared/run-contract.md §8` when the run starts, and `shared/resume.md` when a run is open for the subject; `ledger.mjs --help` prints every line format before the first ledger line.
+- Read `shared/run-records.md §4b` when the run starts; `shared/run-records.md §4e` when the run folder, a file name or an append is in question; `shared/run-clock.md` before the first gate that waits and when you write the estimate.
 - Read `shared/resume.md §6` when G4 passes on a large context, or a new session resumes at Ship or Finish, so those phases run from the run's records in a fresh session.
 - Read `references/intake.md` when the run starts, for the intake, the footing and the pre-flight.
-- Read `references/reproduction.md` when you plan the first attempt or dispatch the reproducer, and again when an attempt is not red.
-- Read `references/diagnosis.md` when the reproduction is red (or the owner chose a static diagnosis) and the cause is not yet confirmed.
+- Read `references/reproduction.md §0` when you plan the first attempt or dispatch the reproducer (the reproducer reads the whole file), `references/reproduction.md §5` when an attempt is not red, and `references/reproduction.md §7` when an identity, a credential or a media file has to be added.
+- Read `references/diagnosis.md §0` when the reproduction is red (or the owner chose a static diagnosis) and the cause is not yet confirmed (the investigator reads the whole file), and `references/diagnosis.md §5` when another team may own the cause.
 - Read `references/evidence-records.md` when you write `evidence/G1.md`, the promoted test's record or `evidence/final.md`.
 - Read `references/go-ahead-to-finish.md` when you draft the go-ahead, and the section of each later phase when it starts.
 - Read `shared/subagents.md` before the first dispatch, since it renders each brief in `assets/`.
-- Read `references/messages.md` before the first sheet, stop or final message; `references/example-go-ahead.md` when a go-ahead line leaves you unsure what it asks.
-- Read `shared/ac-verify.md` and `shared/design-parity.md` when you map criteria to tests, or the bug shows in a UI with a bound design.
+- Read `references/messages.md` before the first sheet, stop or final message, and `shared/items.md` when you write a sheet's items and proofs; `references/example-go-ahead.md` when a go-ahead line leaves you unsure what it asks.
+- Read `shared/ac-verify.md §1` when you map criteria to tests for the go-ahead, and `shared/ac-verify.md §4` when you write the AC matrix; `shared/design-parity.md §1` and `shared/design-parity.md §5` when the bug shows in a user-facing UI.
 - Read `shared/outward.md` before the first push, PR or ticket comment, and the host file of `pr_host` before the first PR-host call.
 - Read `shared/exceptions.md` when the environment is down, the budget is spent or a failure repeats.
 

@@ -27,6 +27,7 @@ The three proof bars are [R-PROOF-01]'s; the ship sheet and `report.md` hand eac
 2. **P-DESIGN**: a change that shows in a user-facing UI matches its design source (the one the ticket links or the `design` binding names) by values on each touched screen, at the states and breakpoints its bound frames show, through a parity spec the project's e2e runner runs green at the shipping SHA, as `shared/design-parity.md` says for an undrawn state (§1) and for no design source or no user-facing UI (§5). `checks.mjs design`.
 3. **P-REGRESSION**: each criterion's unit or integration test red before the change, then green ([R-TEST-01]); at the shipping SHA, the related tests, type check, lint, build and the touched flows' e2e green or failing only as the baseline does (`verify.mjs checks --mode change`), the full suite once with every failure present at the base (`verify.mjs suite`), and an independent review of the diff that ships with no Critical or High open, within the round cap of `shared/review-brief.md` §1 (`checks.mjs review`). A check the project does not bind is `not run` on the ship sheet, not green.
 4. **Outward and close**: nothing left the machine without the owner's answer to that item, and the run closed as `shared/dod.md` §1 says.
+5. **Labels**: every fact on a sheet, in the final message and in `report.md` is labelled confirmed or probable with its record (`shared/sheets.md` §7).
 
 **The gate.** `ledger.mjs append` refuses a G3.4 `pass` while `checks.mjs proof <run>` fails, unless the line's `open` names an unmet criterion or design row the owner decides on the ship sheet. Any commit after the proof (a review fix, a test-phase fix, a merge from the base at Ship) reruns `verify.mjs checks --final` (which includes the suite) at the new HEAD, and `checks.mjs proof` is clean there before the push.
 
@@ -54,7 +55,7 @@ The three proof bars are [R-PROOF-01]'s; the ship sheet and `report.md` hand eac
 
 ## Stops
 
-- **Plan (G1.9)**, always: the sheet of `assets/plan.md`, the open questions included, with the PR offered as a standing answer (`shared/sheets.md` §5a). A criterion that differs from the design is asked as `shared/design-parity.md` §1 says: on this sheet, or at once when found later.
+- **Plan (G1.9)**, always: the sheet of `assets/plan.md`, with the PR offered as a standing answer (`shared/sheets.md` §5a). At most three open questions, each with a recommended default, and none the ticket, the map or the code settles; every other gap takes a default listed on the sheet, because each question costs the owner a turn. A criterion that differs from the design is asked as `shared/design-parity.md` §1 says: on this sheet, or at once when found later.
 - **Validate (G-VALIDATE)**, only when a choice is open after the review that the plan did not answer: a finding left open that a user would see, a change that adds behaviour, another module, another repository or a contract beyond the plan, a Critical or High left, a test that would write to a shared environment or change a flag there. The sheet is `assets/validate.md`; a change the owner asks first gets one review round over its diff, counted in the cap. A file the change needs inside the plan's modules is listed for the ship sheet and is no stop by itself.
 - **Ship (G4.4)**, always: the verdict of `checks.mjs proof`, `review: N/M`, then each outward item on its own answer, or on the standing answer given at the plan; `--hyper` as `shared/hyper.md` says.
 - **Ask at once** ([R-ASK-01]) when a blocker stands, in any phase, or an exit of `shared/exceptions.md` fires; when the request belongs elsewhere (text that says existing behaviour is wrong, the ticket already done, merged or committed on `origin/<pr_base>` after a fetch, an open PR to test only); when a build gap holds a question, another repository or a change to what a criterion means; when the ticket's criteria change after the plan. Between the stops run on your own, with no check-ins and no question the ticket, the code, git or the project's files can answer (EFF-13).
@@ -77,7 +78,7 @@ A tree per repository at the map's SHA or a newer `origin/<pr_base>`, then the c
 
 ## P4 Review (G-VALIDATE, only on a choice)
 
-The review rounds over the combined diff, `sheets/plan.md` as what the change must do; a Critical or High goes to the build executor, continued, with a cheap Medium or Low riding along. QA's spec writing may start beside the review when the touched flows need e2e, the review cannot change the flow under test, and no shared write or flag change the plan left unanswered is in its reach ([R-SAFE-01]); otherwise it starts after the review and the validation answer ([working-defaults §8](../../docs/standards/working-defaults.md#8-tests)).
+The review rounds over the combined diff, `sheets/plan.md` as what the change must do; a Critical or High goes to the build executor, continued, with a cheap Medium or Low riding along. QA's spec writing may start beside the review when the touched flows need e2e, the review cannot change the flow under test, and no shared write or flag change the plan left unanswered is in its reach ([R-SAFE-01]); otherwise it starts after the review and the validation answer (`$EOS_CORE/docs/standards/working-defaults.md` §8).
 
 ## P5 Tests (G3.4)
 
@@ -93,12 +94,12 @@ The closed run, as `shared/dod.md` §1 says, the closer's final message with the
 
 ## Know-how
 
-- Run `node "$EOS_CORE/tools/run-state/ledger.mjs" --help` before the first ledger line; read `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6` and `shared/run-contract.md §8` when the run starts, and `shared/resume.md` when a run is open for the subject.
+- Run `node "$EOS_CORE/tools/run-state/ledger.mjs" --help` before the first ledger line; read `shared/run-contract.md §intro`, `shared/run-contract.md §Contents` (which file holds each contract §), `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet` and `shared/run-contract.md §8` when the run starts, and `shared/resume.md` when a run is open for the subject.
 - Read `shared/resume.md §6` when G3.4 passes on a large context, or a new session resumes at Ship or Finish, so those phases run from the run's records in a fresh session.
-- Read `shared/run-contract.md §1a` when the request names several subjects, `shared/run-contract.md §2d` when a binding is missing, `shared/run-contract.md §4e` when the run folder, its name or its recorded actor is in question, and `shared/run-contract.md §6a` when you record the estimate on the plan's answer.
+- Read `shared/run-records.md §4b` when the run starts; `shared/run-records.md §4e` when the run folder, a file name, its recorded actor or an append is in question; `shared/run-clock.md` before the first gate that waits (G1.9) and when you write the estimate; `shared/run-setup.md §1a` when the request names several subjects, and `shared/run-setup.md §2d` when a binding is missing.
 - Read `references/verify-first.md` when the request is to test an open PR of the ticket and complete it; `references/evaluation-only.md` when the request opens with `Owner's standing answers for this evaluation:`; `references/follow-up.md` when the owner asks for more in the same session after `status: done`.
 - Read `shared/subagents.md` before the first dispatch, since it renders the brief each subagent reads; `shared/estimating.md` when you write the estimate.
-- Read `shared/sheets.md` before the first sheet or answer line; `assets/plan.md`, `shared/ac-verify.md §1` and `shared/design-parity.md §5` when the main thread drafts the plan.
+- Read `shared/sheets.md` before the first sheet or answer line, and `shared/items.md` when you write a sheet's items and proofs; `assets/plan.md`, `shared/ac-verify.md §1` and `shared/design-parity.md §5` when the main thread drafts the plan.
 - Read `shared/workspace.md §2a. Worktree recipe` before the first tree, and `shared/workspace.md §3` when a failure may predate the change.
 - Read `shared/review-brief.md §1` when the review starts, and `assets/validate.md` when a choice is open after it.
 - Read `references/tests.md` when the tests start, beside or after the review as P4 says.

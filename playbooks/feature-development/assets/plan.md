@@ -10,7 +10,7 @@ Read when: the Plan phase starts. Fill it into `sheets/plan.md`, in the owner's 
 **Design source:** {the source by role and where it is, with the states and breakpoints it draws | "no design source": open question 1 | no user-facing UI} ({label})
 **Done when** (checked at the commit that ships, as `SKILL.md` Done when says): every AC below maps to a test stamped green there, or your manual check; {each touched screen matches the design source by values, in each state and breakpoint above | "no design source", shown on the ship sheet | no design bar}; the related checks, the touched flows' e2e and the full suite show no new failure; review has no open Critical or High.
 
-**Open questions** (a list of defaults, each with a one-line reason: reply ok to take them all, or only the numbers you change; the owner-decides ones and those that change what is built come first):
+**Open questions** (at most three, none the ticket, the map or the code settles, each a default with a one-line reason: reply ok to take them all, or only the numbers you change; the owner-decides ones and those that change what is built come first; every other gap is a default stated, with its reason, on the plan item it touches):
 1. {Question.} Default A: {one-line reason}. A) {option} B) {option}
 {Each AC whose data or identity the map could not name is a question here, never found in Tests.}
 {Only when a criterion differs from the design (`shared/design-parity.md` §1); one question per difference} {n}. {Property}: the criterion says {its wording or value}; the design has {its value} ({frame link or capture path}). (owner decides) A) as the criterion says B) as the design has it C) a value you name
