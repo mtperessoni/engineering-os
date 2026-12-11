@@ -27,7 +27,7 @@ The caps are the skill-case caps of [formats-and-runner §5](../../docs/standard
 | `c04-knowledge-entry-size` | `docs/standards/knowledge-entry.md` | standards |
 | `c05-eval-trial-caps` | `docs/standards/evaluation/formats-and-runner.md` | standards, evaluation |
 | `c06-loop-five-parts` | `docs/standards/playbook-authoring/loops.md` | standards, playbook-authoring |
-| `c07-bug-final-verification` | `playbooks/bug-resolution/references/phases/p6-verify.md` | playbook phases |
+| `c07-bug-final-verification` | `playbooks/bug-resolution/references/go-ahead-to-finish.md` | playbook references |
 | `c08-review-fresh-refuter` | `playbooks/pr-review/references/phases/p1-p3-find-refute.md` | playbook phases |
 | `c09-merged-subject` | `playbooks/_shared/merged-subject.md` | shared |
 | `c10-watch-after-push` | `playbooks/_shared/watch.md` | shared |

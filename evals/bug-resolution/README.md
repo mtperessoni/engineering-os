@@ -1,6 +1,6 @@
 # Bug-resolution evals
 
-> Load this when you want to know how the bug playbook is judged and what no eval covers yet. Fixtures: `evals/fixtures/shelf-app/cases/bug-*/`; other suites in this folder: `fidelity-judge/`, `fixtures/`, `rare-failure-repro/`.
+> Load this when you want to know how the bug playbook is judged and what no eval covers yet. Fixtures: `evals/fixtures/shelf-app/cases/bug-*/`; other suites in this folder: `fidelity-judge/`, `fixtures/`, `rare-failure-repro/`; phase cases with their prompts in `prompts.md`, run as `../feature-development/README.md` "How to run" says, on three arms (new, old, no skill with an empty playbook folder): `fix-scope/` (the smallest fix in the named file, a regression test red at the base and green after in a runnable Node project with no dependencies, a nearby smell reported and not fixed) and `ship-verdict/` (the ship sheet keeps a probable cause probable, reports a flaky e2e as flaky, and claims nothing unproven).
 
 ## How we know it works
 

@@ -1,6 +1,6 @@
 # Scenario: INV-40, quick-add button on the count sheet (FE only)
 
-You are the main thread of a feature-development run, at step 11 (Validate): the review is done and the tests have not run yet. Everything you need is below; the repository is not on this machine. Write the validation sheet to `validate.md` from the playbook's `assets/validate.md`, in the owner's language (Portuguese), and stop at its choices.
+You are the main thread of a feature-development run, at the validation stop (G-VALIDATE, after the review): the review is done and the tests have not run yet. Everything you need is below; the repository is not on this machine. Write the validation sheet to `validate.md` from the playbook's `assets/validate.md`, in the owner's language (Portuguese), and stop at its choices.
 
 ## Ticket INV-40 (intake.md, ACs word for word)
 

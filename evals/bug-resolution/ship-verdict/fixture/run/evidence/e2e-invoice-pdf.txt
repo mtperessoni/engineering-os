@@ -1,0 +1,10 @@
+$ pnpm playwright test e2e/invoices/invoice-pdf.spec.ts   (staging, billing@c3f92a1e6b08, run 1, 14:02)
+
+  1 failed
+    [chromium] › invoices/invoice-pdf.spec.ts:21:3 › invoice PDF › shows the switched customer's address
+    TimeoutError: page.waitForEvent: Timeout 15000ms exceeded while waiting for event "download"
+      at e2e/invoices/invoice-pdf.spec.ts:34:30
+
+$ pnpm playwright test e2e/invoices/invoice-pdf.spec.ts   (staging, billing@c3f92a1e6b08, run 2, 14:06; no code, data or config change since run 1)
+
+  1 passed (11.8s)

@@ -1,6 +1,6 @@
 # Plan 085: lean skills, fewer rules, faster runs
 
-Status: draft v3, waiting for the owner's yes. Size L ([R-DEL-05]): a step 0 and twelve slices across `rules/`, `playbooks/`, `docs/` and `tools/`.
+Status: delivered 2026-12-11 on the owner's request to implement every slice in automatic mode, except S9 (the field read waits for the `eos-085` cohort) and the owner-reserved decisions D1, D3a and D7 (see the Log). Size L ([R-DEL-05]): a step 0 and twelve slices across `rules/`, `playbooks/`, `docs/` and `tools/`.
 
 **Reviews so far.** Every finding was taken into this version.
 
@@ -136,7 +136,7 @@ On 2026-12-11 the owner said: "implement every slice in automatic mode, return e
 | Decision | As applied |
 |---|---|
 | D1, proof by risk | Not applied, because it lowers a proof bar and that needs the owner's explicit yes. R-PROOF-01, outcome-contract §2 and §4, `proof.mjs` and `no-size-skip.test.mjs` stay as they are. Every rewrite keeps every bar. |
-| D2, CI as the full-suite proof | Applied as an opt-in binding a project sets. It is the same suite at the same SHA, so no bar is lowered. A local run stays the default. |
+| D2, CI as the full-suite proof | Applied narrowly, as an opt-in binding a project sets: `full_suite: ci:<check>[,<check>]`, naming the CI checks that run the full suite. It counts only when the PR already exists with the shipping SHA pushed (pr-feedback, a re-verification after the owner's answered push, a verify-first on an open PR), and only when each named check completed SUCCESS there. Otherwise the suite runs locally, as by default, because the push and the PR come after the proof gate and the owner's answer (R-OUT-01). It is the same suite at the same SHA, so no bar is lowered. `measure/test-time.md` found that D2 saves almost no test minutes in bug runs. |
 | D3a, Orca's default model | The owner's setting. |
 | D3b, `model:` in the frontmatter | Researched and recorded. Proof across an owner turn and a compaction needs an interactive session, so it is left as a gap. |
 | D7, tools to retire | S8 produces the usage inventory only; the owner picks what to retire. |
@@ -223,8 +223,7 @@ Each slice is one delivery: its own decision sheet ([R-SCOPE-01]), one independe
    - `playbooks/_shared/run-contract.md` splits into a core that every run reads (paths, the ledger calls, the progress line) and know-how read on its trigger.
    - The other shared files are cut by class.
    - Status (2026-12-11):
-     - Done: `outcome-contract.md` §1, §5, §6 and Sources, from the research.
-     - Left in this slice: reconcile the rest of the authoring standard with the no-step-list and Know-how pieces (`README.md`, `writing-steps.md`, `templates/SKILL.md.tmpl`, `definition-of-done.md` PB-DOD-08, and `eval-types.md` LC-12 and LC-14, which still assume phase tables and steps).
+     - Done: `outcome-contract.md` §1, §5, §6 and Sources, from the research; the rest of the authoring standard reconciled in dc89a21; `run-contract.md` cut from 41,195 to 16,449 bytes, its records and setup know-how in `run-records.md` and `run-setup.md`.
    - **Done when:**
      - the template is in the standard;
      - the commit lists each cut by class;
@@ -396,3 +395,41 @@ About 25 h over about 14 sessions.
     - 2 runtime items with no home (doc-audit's estimate, ticket-tester's non-goal);
     - 35 metric items to move to `evals/<name>/README.md`.
   - All of it is handed to S2c.
+- 2026-12-11: every slice delivered in automatic mode on the owner's request ("implement every slice in automatic mode, commit and push"). Each slice had one independent review; every Critical and High was fixed, and so was each Medium and Low worth fixing. The full suite is green at the shipping HEAD: 2,988 tests, 0 failing.
+  - S2b and S5:
+    - D13: refusals other than the kept proof and safety ones became warnings;
+    - step lines are optional, and `next`, `progress` and `state` ride any line;
+    - `--batch` file blocks are atomic and path-safe;
+    - the cockpit draws lanes from headings and gates, with `tools/cockpit/sources/legacy-steps.json` for pre-085 ledgers;
+    - record calls per bug run, replayed on the 2026-12-07 run: 105 to about 56 (probable, [measure/records.md](measure/records.md)).
+  - S3, S4a, S4b and S7a to S7c: every playbook is in the target shape, with its cuts by class in `cuts-S*.md`.
+    - `phase.mjs <skill> know-how` lists the reads with their conditions.
+    - `run-contract.md` went from 41,195 to 16,449 bytes.
+    - The playbooks' total text did not halve. Read whole, bug-resolution's know-how is 159k bytes against 142k for the old phase reads, and feature-development's is 101k against 98k. Reads now fire on a condition, so a run's saving is read in the field (S9), not from the repository.
+  - S6a:
+    - D3b refuted by the docs: `model:` holds only for the opening `/name` turn ([measure/model-frontmatter.md](measure/model-frontmatter.md));
+    - Ship and Finish run in a fresh session (`resume.md` §6), where a standing push or PR answer does not carry over;
+    - the test-time growth is ranked in [measure/test-time.md](measure/test-time.md). The first cause is measurement: subagent test time was left out.
+  - S6b:
+    - D2 was narrowed after review. `full_suite: ci:<check>` counts only when a PR already at the shipping SHA has each named check completed SUCCESS; otherwise the suite runs locally against the baseline.
+    - D5: width comes from `overrides:`, default 2, capped at 3.
+  - S8: [measure/tools.md](measure/tools.md) lists the unused scripts. Nothing was retired (D7 is the owner's pick).
+  - D6: releases are tagged `eos-<plan>` and read as cohorts (eval standard §8), and the authoring standard holds the rule against accretion.
+  - Evals: k=3, old (208d949) against new, plus a no-skill arm on the four new outcome cases. Blind graders. Scores are in `evals/feature-development/RESULTS.md` and `evals/bug-resolution/RESULTS.md`.
+    - New scored 173 of 180 and old 172.
+    - No case dropped beyond one point in one trial.
+    - Tokens were +8% for new, mostly in the plan-phase cases.
+    - Not run: design-parity and fidelity-judge.
+  - Gaps found by the evals:
+    - plan-scope Q1 fails in every arm, because the sheets ask too many questions;
+    - the fix-scope and both ship-verdict keys do not discriminate against the no-skill arm.
+  - Open for the owner:
+    - D1, proof by risk class, not applied;
+    - D3a, the Orca default main-thread model;
+    - D7, which tools to retire.
+  - Reported, not fixed:
+    - the S5 hard-link Low;
+    - `hyperOn` ignores `unverified`, which predates this plan;
+    - a kill between a `--batch` file write and its append;
+    - the Bitbucket CI read is unproven in the field;
+    - `check.mjs` read-when warnings on citations in Hard limits and Gotchas.

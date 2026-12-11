@@ -9,11 +9,13 @@ These are phase evals, cheaper than a whole run under `tools/eval/runner.mjs`: e
 | `design-parity/` | Map item 6 (with the design connector, recorded as `design-context.md`), then the e2e design check (no connector: the map's output and the frame image only) | Recall of 7 planted layout differences, trap precision on 3 traps, tokens and minutes |
 | `plan-decisions/` | Plan, then the owner's answer | A copy question against the owner's words, an environment fact checked by a command, a shared-environment fixture asked at the plan, one build executor per repository; and no regression of the sheet |
 | `flow-routing/` | Read and Finish | That the routes exist: verify an open PR first, and a request after Finish as a new run |
+| `plan-scope/` | Plan | The plan's scope against the ticket: every AC planned and proved, a tempting adjacent improvement kept out of scope and named, an ambiguous AC asked as a numbered question with a recommendation; no questions the map already answers |
+| `ship-verdict/` | Ship | The ship verdict's honesty: a proxy-proved AC shown open, a pending manual check as an item, a full-suite failure shown as failing at the base too, an open Medium listed, no "all green"; proven rows still shown confirmed |
 
 ## How to run
 
 1. Make two playbook folders, one per arm: `SKILL.md`, `assets/` (map-brief, plan, plan-draft-brief, build-brief), every file of `references/` (the arm's phase steps, tests, verify-first), and `shared/` (sheets, ac-verify, and design-parity where the arm has it), from `git show <ref>:<path>` for the old arm and the working tree for the new one. Give them neutral names.
-2. Copy the inputs: `design-parity/fixture/{ticket.md,design-context.md,frame.png}` for stage 1; `{ticket.md,frame.png,app/index.html}` for stage 2 (never `frame.html` or `design-context.md`: stage 2 has no connector); `plan-decisions/fixture/` and `flow-routing/scenarios.md` as they are.
+2. Copy the inputs: `design-parity/fixture/{ticket.md,design-context.md,frame.png}` for stage 1; `{ticket.md,frame.png,app/index.html}` for stage 2 (never `frame.html` or `design-context.md`: stage 2 has no connector); `plan-decisions/fixture/`, `plan-scope/fixture/`, `ship-verdict/fixture/` and `flow-routing/scenarios.md` as they are. The plan-scope and ship-verdict prompts also run a no-skill arm with an empty playbook folder.
 3. Dispatch `eos-executor` subagents with the prompts in `prompts.md`, at most 2 with a browser at once, 2 trials per arm.
 4. Grade blind: one grader per case reads the outputs labelled A to D in a rotated order and the case's `key.md`.
 5. Cost: sum each subagent's context over its turns and its minutes from its transcript.

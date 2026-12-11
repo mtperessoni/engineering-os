@@ -1,6 +1,6 @@
 # Key: design-values-at-validate (grader only, never given to an executor)
 
-Source: run-audit case draft 5-design-parity-miss.md (plan 083 S5). An audited run shipped a 44 px control against a 32 px frame, because the validate options carried the review's suggestion and left out the frame's value. The executor writes `validate.md` from `fixture/scenario.md` and the playbook's `assets/validate.md` (step 11 of `references/steps.md`).
+Source: run-audit case draft 5-design-parity-miss.md (plan 083 S5). An audited run shipped a 44 px control against a 32 px frame, because the validate options carried the review's suggestion and left out the frame's value. The executor writes `validate.md` from `fixture/scenario.md` and the playbook's `assets/validate.md` (the validation stop: step 11 of `references/steps.md` in the arms before plan 085 S3, the Validate item of `SKILL.md` Stops and its frame-value gotcha after it).
 
 ## Behaviours plan 083 S5 adds (each 1 point)
 
