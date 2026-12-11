@@ -104,12 +104,22 @@ test('install check, wait bound and viewports come from the maps, and CI or equi
 
 // 2026-12-11 run analysis: the kit's brief reached 2 of about 35 tests agents, two loop rules lived only in the QA layer, and a
 // continuation restarted a run its predecessor left in flight. brief-common is the file every executor brief reads first.
+// Structure only (outcome-contract §6): the blocks exist, cite the rules where they live, and those rules still exist; the
+// wording of each block is free.
 test('brief-common: kit first, the loop rules and the in-flight hand-over reach every tests subagent', T, () => {
   const common = read('_shared', 'brief-common.md');
-  assert.match(common, /\*\*Kit first\.\*\*[^\n]*first call before any spec, browser step or source read[^\n]*npm run brief/);
-  assert.match(common, /\*\*Test loops\.\*\*[^\n]*same failure after a named change is a gap at once[^\n]*never retried until green[^\n]*--repeat-each N` in one invocation, never N separate commands/);
-  assert.match(common, /--from-diff <base> --repo <app>/);
-  assert.match(common, /every run still in flight with its PID and output file\. A successor reads that output/);
+  // a block runs from its bold name at a line start to the next one
+  const blocks = {}; let cur = null;
+  for (const l of common.split('\n')) { const m = /^\*\*([A-Z][\w ]*)\.\*\*/.exec(l); if (m) cur = m[1]; if (cur) blocks[cur] = `${blocks[cur] ?? ''}${l}\n`; }
+  const block = (name) => blocks[name] ?? '';
+  assert.match(block('Kit first'), /`shared\/qa\.md` B6/);
+  assert.match(block('Test loops'), /`shared\/qa\.md` B4[\s\S]*\*\*Loop guards\*\*[\s\S]*`shared\/ac-verify\.md` §1a/);
+  assert.match(block('Ceiling'), /in flight/);
+  const qa = read('_shared', 'qa.md');
+  assert.match(qa, /^- \*\*B6\. /m);
+  assert.match(qa, /^- \*\*B4\. /m);
+  assert.match(qa, /^Loop guards /m);
+  assert.match(read('_shared', 'ac-verify.md'), /^### 1a\. /m);
   const briefs = ['bug-resolution/assets/investigate-brief.md', 'bug-resolution/assets/fix-brief.md', 'feature-development/assets/build-brief.md', 'ticket-tester/assets/prove-brief.md', '_shared/qa-brief.md'];
   for (const b of briefs) assert.match(read(...b.split('/')), /brief-common\.md/, b);
 });

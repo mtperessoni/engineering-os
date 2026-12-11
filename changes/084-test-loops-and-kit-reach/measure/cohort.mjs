@@ -2,7 +2,8 @@
 // Plan 084: the scorecard of one cohort of runs against another, from the derived run lines (`collect.mjs derive`) and the
 // collect output (`collect.mjs --out`). Read-only. Per metric: each cohort's median and IQR (per-run metrics) or pooled share
 // (M4), the difference, its 90% bootstrap interval (seeded, so a rerun prints the same), and the verdict against the target:
-// met (the target holds and the whole interval is on the better side), not met, or inside the interval.
+// met (the target holds and the whole interval is on the better side), not met, or inside the interval. M4 is a diagnostic
+// (it measures a step, not an outcome; outcome-contract §6): no target, no verdict.
 //   node cohort.mjs --derived <dir> --collect <collect.json> --playbook bug-resolution \
 //     --before 2026-12-02..2026-12-11 --after 2026-12-12..2027-01-31 [--exclude <run substring>,...]
 import fs from 'node:fs';
@@ -28,7 +29,7 @@ const T = (x) => x.tests_signals;
 const METRICS = [
   { id: 'M2', name: 'reruns with nothing changed, per run', get: (x) => T(x)?.spec_reruns ?? null, better: 'lower', target: 0.3 },
   { id: 'M3', name: 'green after a fail + kept running past the same failure, per run', get: (x) => (T(x) ? (T(x).green_after_fail ?? 0) + (T(x).past_same_failure ?? 0) : null), better: 'lower', target: 0 },
-  { id: 'M4', name: 'tests agents whose first read is the kit brief (pooled share)', pooled: (xs) => { const a = xs.reduce((n, x) => n + (T(x)?.tests_agents ?? 0), 0); const f = xs.reduce((n, x) => n + (T(x)?.first_reads_flagged_n ?? 0), 0); return { value: a ? (a - f) / a : null, n: a }; }, better: 'higher', target: 0.8 },
+  { id: 'M4', name: 'tests agents whose first read is the kit brief (pooled share; diagnostic: a step, not an outcome)', diagnostic: true, pooled: (xs) => { const a = xs.reduce((n, x) => n + (T(x)?.tests_agents ?? 0), 0); const f = xs.reduce((n, x) => n + (T(x)?.first_reads_flagged_n ?? 0), 0); return { value: a ? (a - f) / a : null, n: a }; }, better: 'higher', target: null },
   { id: 'M5', name: 'agents other than the first redoing stack or login, per run', get: (x) => T(x)?.stack_login_others_n ?? null, better: 'lower', target: 1 },
   { id: 'M6', name: 'ceiling hand-overs, per run', get: (x) => x.handovers ?? 0, better: 'lower', target: 0.5 },
   { id: 'M8', name: 'reproduction minutes (median)', get: (x) => x.phases?.repro ?? null, better: 'lower', target: 20 },
@@ -71,6 +72,6 @@ for (const m of METRICS) {
   const worse = iv && (m.better === 'lower' ? iv[0] > 0 : iv[1] < 0);
   const metBefore = m.target !== null && va !== null && (m.better === 'lower' ? va <= m.target : va >= m.target);
   // a baseline already at the target cannot move to the better side: it holds when the target still holds and it got no worse
-  const verdict = !B.length ? 'no runs yet' : worse ? 'worse' : better && meets !== false ? 'met' : metBefore && meets ? 'holds (at the target before)' : better ? 'better, target not met' : 'inside the interval';
+  const verdict = !B.length ? 'no runs yet' : m.diagnostic ? 'diagnostic (no verdict)' : worse ? 'worse' : better && meets !== false ? 'met' : metBefore && meets ? 'holds (at the target before)' : better ? 'better, target not met' : 'inside the interval';
   console.log(`| ${m.id} ${m.name} | ${ba} | ${bb} | ${r2(diff)} [${iv ? `${r2(iv[0])}, ${r2(iv[1])}` : '-'}] | ${m.target ?? '-'} | ${verdict} |`);
 }
