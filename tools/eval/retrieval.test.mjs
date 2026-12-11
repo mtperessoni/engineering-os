@@ -35,12 +35,12 @@ test('grader: the expected file Read passes; calls and tokens count up to that R
 });
 
 test('grader: an alternate counts and says so; a file only grepped never counts', T, () => {
-  const alt = lines(msg('m1', [use('Read', { file_path: '/w/playbooks/bug-resolution/references/phases/p6-verify.md' })], { input_tokens: 1, output_tokens: 1 }));
-  const a = gradeTranscript(alt, { expect: 'docs/prd/bug-resolution/phases/6-final-verification.md', alt: ['playbooks/bug-resolution/references/phases/p6-verify.md'], trialDir: '/w' });
+  const alt = lines(msg('m1', [use('Read', { file_path: '/w/playbooks/bug-resolution/references/diagnosis.md' })], { input_tokens: 1, output_tokens: 1 }));
+  const a = gradeTranscript(alt, { expect: 'playbooks/bug-resolution/references/phases/p6-verify.md', alt: ['playbooks/bug-resolution/references/diagnosis.md'], trialDir: '/w' });
   assert.equal(a.found, true);
   assert.equal(a.via, 'alternate');
-  const grepOnly = lines(msg('m1', [use('Grep', { pattern: 'x', path: '/w/docs/prd/bug-resolution/phases/6-final-verification.md' })], { input_tokens: 1, output_tokens: 1 }));
-  const g = gradeTranscript(grepOnly, { expect: 'docs/prd/bug-resolution/phases/6-final-verification.md', alt: [], trialDir: '/w' });
+  const grepOnly = lines(msg('m1', [use('Grep', { pattern: 'x', path: '/w/playbooks/bug-resolution/references/phases/p6-verify.md' })], { input_tokens: 1, output_tokens: 1 }));
+  const g = gradeTranscript(grepOnly, { expect: 'playbooks/bug-resolution/references/phases/p6-verify.md', alt: [], trialDir: '/w' });
   assert.equal(g.found, false);
 });
 
@@ -151,5 +151,5 @@ test('the 10 cases: one folder each, a question, one expected file that exists, 
     for (const p of paths) assert.ok(fs.existsSync(path.join(ROOT, p)), `${n}: ${p} exists`);
     areas.add(paths[0].split('/').slice(0, 2).join('/'));
   }
-  for (const a of ['docs/architecture', 'docs/standards', 'docs/prd', 'playbooks/_shared']) assert.ok([...areas].some((x) => x.startsWith(a)), `an area of ${a}`);
+  for (const a of ['docs/architecture', 'docs/standards', 'playbooks/bug-resolution', 'playbooks/_shared']) assert.ok([...areas].some((x) => x.startsWith(a)), `an area of ${a}`);
 });

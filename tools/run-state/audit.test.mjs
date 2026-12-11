@@ -114,7 +114,7 @@ test('a machine-wide service the run keeps on purpose is not an orphan (plan 050
   assert.deepEqual(run.problems, []);
 });
 
-test('a large text file in a run is a note, never a problem (RUN-ART-15)', T, () => {
+test('a large text file in a run is a note, never a problem', T, () => {
   const r = root();
   const dir = makeRun(r, 'bug-resolution-r1');
   fs.mkdirSync(path.join(dir, 'evidence'));
@@ -122,7 +122,7 @@ test('a large text file in a run is a note, never a problem (RUN-ART-15)', T, ()
   fs.writeFileSync(path.join(dir, 'evidence', 'shot.png'), Buffer.alloc(200 * 1024));
   const run = byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.deepEqual(run.problems, []);
-  assert.deepEqual(run.notes.filter((n) => /KB/.test(n)), ['evidence/raw.txt is 70 KB of text: keep the summary, raw output stays in <tmp> (RUN-ART-15)']);
+  assert.deepEqual(run.notes.filter((n) => /KB/.test(n)), ['evidence/raw.txt is 70 KB of text: keep the summary, raw output stays in <tmp>']);
 });
 
 test('a large raw JSON or HTML report is a note too; a large core file is not (plan 050 review)', T, () => {
@@ -133,7 +133,7 @@ test('a large raw JSON or HTML report is a note too; a large core file is not (p
   fs.writeFileSync(path.join(dir, 'evidence', 'pw.html'), 'x'.repeat(70 * 1024));
   fs.writeFileSync(path.join(dir, 'report.md'), 'x'.repeat(70 * 1024));
   const run = byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1');
-  assert.deepEqual(run.notes.filter((n) => /KB/.test(n)).sort(), ['evidence/pw.html', 'evidence/pw.json'].map((f) => `${f} is 70 KB of text: keep the summary, raw output stays in <tmp> (RUN-ART-15)`));
+  assert.deepEqual(run.notes.filter((n) => /KB/.test(n)).sort(), ['evidence/pw.html', 'evidence/pw.json'].map((f) => `${f} is 70 KB of text: keep the summary, raw output stays in <tmp>`));
 });
 
 test('side effects are listed with action, target and host id, not counted as problems', T, () => {
@@ -343,7 +343,7 @@ test('CLI text names open runs, notes, problems and side effects', T, () => {
   assert.match(out.stdout, /p\/tickets\/x-1\/runs\/not-a-run:.*\n {2}problem: outside the contract/);
 });
 
-// Plan 012 (RUN-ART-02): a closed layout: 2 run holds every core file; a pre-contract run is not held to it.
+// Plan 012: a closed layout: 2 run holds every core file; a pre-contract run is not held to it.
 test('a closed layout run without a core file is a problem; an open one or a pre-contract one is not', T, () => {
   const r = root();
   const closed = makeRun(r, 'bug-resolution-r1', { state: STATE({ layout: 2 }) });
@@ -352,7 +352,7 @@ test('a closed layout run without a core file is a problem; an open one or a pre
   makeRun(r, 'bug-resolution-r3', { state: STATE({ run: 'r3' }) });
   const res = auditRuns(r);
   const c = byRun(res, 'p/tickets/x-1/runs/bug-resolution-r1');
-  assert.ok(c.problems.some((p) => p === 'missing core files: report.md, final-message.md (RUN-ART-02)'), c.problems.join(' | '));
+  assert.ok(c.problems.some((p) => p === 'missing core files: report.md, final-message.md'), c.problems.join(' | '));
   assert.ok(!c.problems.some((p) => p.includes('a closed run holds every core file')), 'reported once, not again through validate');
   assert.deepEqual(byRun(res, 'p/tickets/x-1/runs/bug-resolution-r2').problems, []);
   assert.deepEqual(byRun(res, 'p/tickets/x-1/runs/bug-resolution-r3').problems, []);

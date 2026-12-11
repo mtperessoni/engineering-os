@@ -1118,7 +1118,7 @@ export function validateRun(run, { outwardSince = OUTWARD_SINCE } = {}) {
   errs.push(...gateHonestyErrors(run, ledger.entries, state));
   errs.push(...outwardErrors(ledger.entries, outwardSince));
   errs.push(...completenessErrors(run, state, ledger.entries));
-  errs.push(...layoutErrors(run, state, ledger.entries)); // a layout: 2 run only (plan 012, RUN-ART-01/04/05)
+  errs.push(...layoutErrors(run, state, ledger.entries)); // a layout: 2 run only (plan 012)
   // A pinned file deleted or changed after its artifact line (plan 005 D7); only the newest line of each path counts.
   const pinned = new Map();
   for (const e of ledger.entries) if (e.kind === 'artifact' && typeof e.path === 'string') pinned.set(e.path, e);

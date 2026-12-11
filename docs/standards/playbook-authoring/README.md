@@ -48,6 +48,20 @@ Every playbook needs the same run-time mechanics: create or resume run state, re
 
 A playbook adds only what is specific to it: its contract, its own gates and exceptions (`X<n>`), and the references its runs read on demand.
 
+## 7. Which artifact for which work
+
+This section is the rule for this repository's own work. A **product** built with the OS follows [product-docs](../../../playbooks/product/references/product-docs.md). The unit of change is the diff of the rules and the skill text, written in the same commit as the code and tests; no separate requirements document is kept per playbook or per change, because it would compete with the skill text and the code as a second truth.
+
+| Work | Artifact |
+|---|---|
+| Bug, or refactor (R-DEL-05 size S) | No document: a failing test and the commit body |
+| Feature, size S or M | The decision sheet (R-SCOPE-01) with today / becomes rows |
+| Size L, or a client must sign off | The sheet, a design review and `changes/NNN-<slug>/plan.md`; when a client signs off, a short pitch (problem, appetite, acceptance items, no-gos) that is frozen at close and never updated |
+| New playbook | The only document written before code: its outcome contract ([outcome-contract §1](outcome-contract.md#1-the-contract)), confirmed by the owner |
+| Irreversible technical choice | An ADR, dated and never edited |
+
+**Brake.** A delivery whose docs exceed about 15 % of its changed lines stops and cuts something before it continues.
+
 ## Parts — load when
 
 | Part | Load when |

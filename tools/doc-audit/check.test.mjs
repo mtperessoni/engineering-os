@@ -568,7 +568,7 @@ test('the tool-term check allows the built-in adapter paths without any allow ro
     'playbooks/feature-development/SKILL.md': '# Skill\n\nThe zorblax runner.\n',
     'docs/decisions/ADR-1.md': '# ADR\n\nWe chose zorblax.\n',
     'docs/research/r.md': '# R\n\nzorblax compared.\n',
-    'docs/prd/x/README.md': '# PRD\n\nzorblax requirement row.\n',
+    'docs/guides/x/README.md': '# Guide\n\nzorblax guide row.\n',
     'docs/standards/s.md': '# Standard\n\nUse zorblax.\n',
     'docs/architecture/a.md': '# Arch\n\nzorblax inside.\n',
     'rules/index.md': '# Index\n\nzorblax permission rules of this machine.\n',
@@ -585,9 +585,9 @@ test('the tool-term check allows the built-in adapter paths without any allow ro
     'tool-terms.txt': 'zorblax\n' });
   const r = audit({ root, inputs: ['docs', 'playbooks'], terms: false, toolTerms: path.join(root, 'tool-terms.txt') });
   assert.deepEqual(of(r, 'tool-term').map((f) => `${f.file}:${f.line}:${f.severity}`).sort(),
-    ['agents/eos-x.md:3:info', 'docs/architecture/a.md:3:info', 'docs/guide.md:3:info', 'docs/prd/x/README.md:3:info', 'docs/standards/s.md:3:info', 'playbooks/feature-development/SKILL.md:3:info', 'tools/alerts/scan.mjs:1:info', 'tools/lib/fixtures/rows.json:1:info', 'tools/lib/fixtures/rows.txt:1:info', 'tools/lib/x.mjs:1:info', 'tools/lib/x.test.mjs:1:info', 'tools/run-state/browser-use.mjs:1:info'],
-    'adapters, dated records and machine records are allowed; rule text, standards, current PRD rows, agents, tools, recognisers and tests are reported');
-  for (const p of ['docs/standards/x.md', 'docs/standards/a/b.md', 'docs/architecture/x.md', 'docs/architecture/a/b.md', 'rules/core.md', 'rules/delivery.md', 'docs/prd/x/README.md', 'docs/designs/x/README.md', 'docs/brief/x.md', 'README.md', 'tools/alerts/scan.mjs', 'tools/run-state/browser-use.mjs', 'tools/run-state/verify.test.mjs', 'tools/diet/plan.test.mjs']) {
+    ['agents/eos-x.md:3:info', 'docs/architecture/a.md:3:info', 'docs/guide.md:3:info', 'docs/guides/x/README.md:3:info', 'docs/standards/s.md:3:info', 'playbooks/feature-development/SKILL.md:3:info', 'tools/alerts/scan.mjs:1:info', 'tools/lib/fixtures/rows.json:1:info', 'tools/lib/fixtures/rows.txt:1:info', 'tools/lib/x.mjs:1:info', 'tools/lib/x.test.mjs:1:info', 'tools/run-state/browser-use.mjs:1:info'],
+    'adapters, dated records and machine records are allowed; rule text, standards, current guides, agents, tools, recognisers and tests are reported');
+  for (const p of ['docs/standards/x.md', 'docs/standards/a/b.md', 'docs/architecture/x.md', 'docs/architecture/a/b.md', 'rules/core.md', 'rules/delivery.md', 'docs/guides/x/README.md', 'docs/designs/x/README.md', 'docs/brief/x.md', 'README.md', 'tools/alerts/scan.mjs', 'tools/run-state/browser-use.mjs', 'tools/run-state/verify.test.mjs', 'tools/diet/plan.test.mjs']) {
     assert.ok(![...ADAPTER_GLOBS, ...RECORD_GLOBS].some((g) => new RegExp(`^${g.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(p)), `${p} is in neither list`);
   }
   assert.ok(of(r, 'tool-term').every((f) => f.severity === 'info'), 'findings only, at info level');

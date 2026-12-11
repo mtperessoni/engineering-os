@@ -3,7 +3,7 @@
 // (file is repository-relative, line is 1-based). Cell text is kept as written (only the "\|" escape is undone, by splitRow).
 import fs from 'node:fs';
 import path from 'node:path';
-import { splitRow, isTableSep } from '../prd/build.mjs';
+import { splitRow, isTableSep } from './shared.mjs';
 
 const REQ_ID = /REQ-\d+\.\d+/g;
 const PHASES = ['skeleton', 'next', 'later'];

@@ -43,3 +43,13 @@ All scores are fractions from 0 to 1, per arm, averaged over trials.
 ## Case files
 
 Each case folder holds `ticket.md` (what the change must do, and the playbook context), `key.json` (the grader's key: `items` with `id`, `kind` defect|trap|adjacent, `category`, `file`, `lines`, `what`, `severity_min`, `severity_max`), `key.md` (the same for people), `fixture/base/` with the project's `CLAUDE.md`, `fixture/change/`, and `place-files.sh` (builds the repository and prints the base SHA). `key.json`, `key.md` and this file's grading rules never reach a reviewer.
+
+## PR-review playbook: how we know it works
+
+This file grades the review brief and standard on planted defects; the playbook's own metrics are these.
+
+- **Problem it answers**: up to 36 of 106 sessions in 30 days reviewed teammates' PRs in one project.
+- **Field metrics**: per-round counts by severity and the round result (ok, worse, 5/5), and each finding's fingerprint, so convergence across rounds can be measured; owner turns and wall minutes from `tools/run-state/kpi.mjs`. No target is set.
+- **Evaluated so far**: the v0.3 pilot on a merged 310-file PR and plan 004 iterations 2 to 5. There is no end-to-end pr-review fixture case.
+- **Trigger set**: asks that start the pr-review playbook (a teammate's PR on the PR host, in English or Portuguese): "review PR 123"; "faz um review detalhado nesse pr"; "rode o review nesses PRs, pode paralelizar"; "revisa de novo, ele subiu as correções"; "approve if it's fine". Near misses: comments on the owner's own PR go to pr-feedback; a ticket that asks for a fix or a change goes to bug-resolution or feature-development.
+- **Not covered**: the whole playbook. The first case should check the local diff integrity, a point already in an open thread cited and still counted, the fresh refuter dropping a wrong High, the range rule on a carried-in PR, and nothing posted when every item is answered C.

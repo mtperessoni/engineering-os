@@ -1,6 +1,6 @@
-// layout: what a run folder holds (plan 012; docs/prd/_shared/run-artifacts.md RUN-ART-01..12). Node, no dependencies.
+// layout: what a run folder holds (plan 012; playbooks/_shared/run-contract.md §4). Node, no dependencies.
 // The one list of run folder names: the ledger tool, the audit, the cockpit and the graders read these constants and keep
-// none of their own; layout.test.mjs checks them against the Layout block of the PRD page.
+// none of their own; layout.test.mjs checks them against the Layout bullet of the run contract.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -34,7 +34,7 @@ const exists = (run, rel) => fs.existsSync(path.join(run, ...rel.split('/')));
 const filled = (run, rel) => { try { const s = fs.statSync(path.join(run, ...rel.split('/'))); return s.isFile() && s.size > 0; } catch { return false; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 
-/** Layout errors of a layout run (RUN-ART-01, -04, -05); [] for a pre-contract run. `entries` are ledger lines with `line`. */
+/** Layout errors of a layout run; [] for a pre-contract run. `entries` are ledger lines with `line`. */
 export function layoutErrors(run, state, entries) {
   if (!isLayout(state)) return [];
   const errs = [];
@@ -42,25 +42,25 @@ export function layoutErrors(run, state, entries) {
     if (name.startsWith('.')) continue;
     const dir = isDir(path.join(run, name));
     const ok = dir ? ROLE_DIRS.includes(name) || name === WORK_DIR : CORE_FILES.includes(name) || ROLE_FILES.includes(name);
-    if (!ok) errs.push(`${name}${dir ? '/' : ''}: not a core file or role entry; move it under ${WORK_DIR}/ (RUN-ART-01)`);
+    if (!ok) errs.push(`${name}${dir ? '/' : ''}: not a core file or role entry; move it under ${WORK_DIR}/`);
   }
   // Plan 050: a closed run holds every core file, so the final message is written before the status (shared/dod.md §5).
-  if (CLOSED.includes(state?.status)) for (const f of missingCore(run)) errs.push(`${f}: a closed run holds every core file; write it before setting the status (RUN-ART-02)`);
+  if (CLOSED.includes(state?.status)) for (const f of missingCore(run)) errs.push(`${f}: a closed run holds every core file; write it before setting the status`);
   for (const e of entries) {
     if (e.kind === 'gate' && e.result === 'waiting') {
-      if (e.sheet === undefined) { errs.push(`ledger.jsonl:${e.line}: gate ${e.id} waits with no sheet; add sheet: <kind> (RUN-ART-04)`); continue; }
+      if (e.sheet === undefined) { errs.push(`ledger.jsonl:${e.line}: gate ${e.id} waits with no sheet; add sheet: <kind>`); continue; }
       const p = sheetPath(e.sheet);
-      if (p === undefined) errs.push(`ledger.jsonl:${e.line}: gate ${e.id} sheet ${JSON.stringify(e.sheet)} is not a sheet kind (RUN-ART-04)`);
-      else if (p && !filled(run, p)) errs.push(`ledger.jsonl:${e.line}: gate ${e.id} waits on sheet ${e.sheet}, but ${p} does not exist or is empty (RUN-ART-04)`);
+      if (p === undefined) errs.push(`ledger.jsonl:${e.line}: gate ${e.id} sheet ${JSON.stringify(e.sheet)} is not a sheet kind`);
+      else if (p && !filled(run, p)) errs.push(`ledger.jsonl:${e.line}: gate ${e.id} waits on sheet ${e.sheet}, but ${p} does not exist or is empty`);
     }
     if (e.kind === 'side_effect' && e.body !== undefined) {
       const b = String(e.body);
-      if (!b.startsWith('ship/') || b.split('/').includes('..')) errs.push(`ledger.jsonl:${e.line}: side_effect body ${b} is not under ship/ (RUN-ART-05)`);
-      else if (!filled(run, b)) errs.push(`ledger.jsonl:${e.line}: side_effect body ${b} does not exist or is empty (RUN-ART-05)`);
+      if (!b.startsWith('ship/') || b.split('/').includes('..')) errs.push(`ledger.jsonl:${e.line}: side_effect body ${b} is not under ship/`);
+      else if (!filled(run, b)) errs.push(`ledger.jsonl:${e.line}: side_effect body ${b} does not exist or is empty`);
     }
   }
   return errs;
 }
 
-/** The core files a run folder lacks, in CORE_FILES order (RUN-ART-02). */
+/** The core files a run folder lacks, in CORE_FILES order. */
 export const missingCore = (run) => CORE_FILES.filter((f) => !exists(run, f));

@@ -3,7 +3,7 @@
 // sentence is cut into spans whose text, joined, is the original sentence (the cut-away glue is hidden by CSS, not removed).
 import fs from 'node:fs';
 import path from 'node:path';
-import { esc, ICONS } from '../prd/build.mjs';
+import { esc, ICONS } from './shared.mjs';
 
 export const RENDERER_VERSION = '0.1.0';
 const HERE = import.meta.dirname;

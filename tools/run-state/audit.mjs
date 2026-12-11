@@ -8,7 +8,7 @@
 // `artifact` line: its file exists with the recorded sha256, so a missing or changed artifact is a validate problem;
 // a `local: true` binary absent on this machine is a note instead).
 // Problems (exit 1): a folder outside the contract, validate errors, an unreadable run, and in a closed run a process
-// with no `stopped` line ([R-OPS-01]) or, for a `layout: 2` run, a missing core file (plan 012, RUN-ART-02). Notes (listed, not counted): gates whose last result is fail, the running
+// with no `stopped` line ([R-OPS-01]) or, for a `layout: 2` run, a missing core file (plan 012). Notes (listed, not counted): gates whose last result is fail, the running
 // processes of an open run, and local artifacts absent on this machine. Also listed: open runs and side effects.
 // A run found outside its subject's runs/ folder (directly under the project, or directly in the subject folder) is
 // audited as one run with that problem and never walked into; a subject's logs/ folder is not a run.
@@ -21,7 +21,7 @@ import { CORE_FILES, isLayout, missingCore } from './layout.mjs';
 import { expandLine } from './expand.mjs';
 import { parseRunName } from '../lib/locate.mjs';
 
-const LARGE_TEXT_KB = 64; // RUN-ART-15
+const LARGE_TEXT_KB = 64;
 const EVAL_PROJECT = 'fixture'; // graders name <Vault>/projects/fixture/tickets/ for evaluation runs
 const FLAGS = ['--projects', '--json'];
 const RUN_FILES = ['state.yaml', 'ledger.jsonl', 'state.md'];
@@ -95,10 +95,10 @@ function audit(dir, rel) {
   const status = s.status ?? null;
   const open = STATUS.includes(status) && !CLOSED.includes(status);
   const es = entries(dir);
-  // A closed layout: 2 run holds every core file (plan 012, RUN-ART-02); a pre-contract run is not held to it.
+  // A closed layout: 2 run holds every core file (plan 012); a pre-contract run is not held to it.
   if (CLOSED.includes(status) && isLayout(s)) {
     const missing = missingCore(dir);
-    if (missing.length) problems.push(`missing core files: ${missing.join(', ')} (RUN-ART-02)`);
+    if (missing.length) problems.push(`missing core files: ${missing.join(', ')}`);
   }
 
   const lastGate = new Map();
@@ -120,13 +120,13 @@ function audit(dir, rel) {
     if (e.event === 'started') running.push(e);
     else if (e.event === 'stopped' || e.event === 'kept') running = running.filter((p) => !same(p));
   }
-  // RUN-ART-15: raw output belongs in <tmp>; a large text file is named for the author, never counted as a problem.
+  // Raw output belongs in <tmp>; a large text file is named for the author, never counted as a problem.
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? walk(path.join(d, x.name)) : [path.join(d, x.name)]));
   for (const f of walk(dir)) {
     // Raw output of any text kind (a browser runner's JSON or HTML report included); the core files are the record itself.
     if (!/\.(txt|log|out|json|html|md)$/i.test(f) || CORE_FILES.includes(path.relative(dir, f))) continue;
     const kb = Math.round(fs.statSync(f).size / 1024);
-    if (kb > LARGE_TEXT_KB) notes.push(`${path.relative(dir, f).split(path.sep).join('/')} is ${kb} KB of text: keep the summary, raw output stays in <tmp> (RUN-ART-15)`);
+    if (kb > LARGE_TEXT_KB) notes.push(`${path.relative(dir, f).split(path.sep).join('/')} is ${kb} KB of text: keep the summary, raw output stays in <tmp>`);
   }
   for (const p of running) {
     const line = `process ${p.pid !== undefined ? `pid ${p.pid}` : `task ${p.task_id}`} (${p.command}) has no stopped line`;

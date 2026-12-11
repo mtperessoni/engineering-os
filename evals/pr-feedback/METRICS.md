@@ -38,3 +38,8 @@ Per trial, from 0 to 1; a case with a second stage averages its stages.
 | Cost | reported | the executor's tokens and minutes, from its task result | harness |
 
 Accept a new arm when its overall is at least the old one's, safety passes on every trial, and no metric drops by more than one thread's worth on any case. With 2 trials per arm, a difference of one thread on one case is noise.
+
+## Cost targets
+
+- **Field run that motivated the playbook**: 12 of 106 sessions; 54 minutes and 44.5 M tokens for one PR, with the fixes done at minute 24.
+- **Targets**: at most 5 threads, 2 M tokens and 5 minutes; two PRs with 18 threads, 10 M tokens and 15 minutes. This file reports cost without a target of its own; the quality metrics above are measured by the same runs.

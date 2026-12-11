@@ -45,10 +45,9 @@ test('no rule in playbooks/ or rules/ skips a check by a file count, a line coun
   assert.deepEqual(sizeGates(['playbooks', 'rules']), []);
 });
 
-// The requirements and the standards say what the playbooks must do; a size gate left there contradicts them (plan 073:
-// the bug-resolution PRD kept the small-fix suite skip after slice 3 removed it from the playbook).
-test('no requirement in docs/prd/ or standard in docs/standards/ skips a check by size, or time-boxes QA', T, () => {
-  assert.deepEqual(sizeGates(['docs/prd', 'docs/standards']), []);
+// The standards say what the playbooks must do; a size gate left there contradicts them (plan 073).
+test('no standard in docs/standards/ skips a check by size, or time-boxes QA', T, () => {
+  assert.deepEqual(sizeGates(['docs/standards']), []);
 });
 
 test('the detector catches the rules this slice removed, and lets output caps through', T, () => {
