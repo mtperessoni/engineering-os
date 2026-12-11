@@ -28,9 +28,9 @@ Out of scope: plan 083's slices (metrics S1, reproduction S3, evidence S4, desig
    - the run key holds the env set before the runner and the test selection.
 
    Two new faults are read from the runs' output: `green_after_fail` and `same_failure` / `past_same_failure`. `collect.mjs derive` writes `tests_signals` and `handovers` into each run's line, so a cohort reads them after the transcripts expire. `measure/cohort.mjs` prints the scorecard.
-2. **B. Kit first and the loop rules for every tests subagent** (built). `shared/brief-common.md` gets two blocks:
-   - **Kit first**: the kit's brief is the first call before any spec, browser step or source read;
-   - **Test loops**: `qa.md` B4, flaky never retried until green, and `--repeat-each N` in one invocation.
+2. **B. Kit first and the loop rules for every tests subagent** (built). `shared/brief-common.md` gets two blocks, written as the outcome contract asks (goal, reason, a default with its escape hatch, rules cited where they live):
+   - **Kit first**: `qa.md` B6 holds for every tests agent. Its goal is to use what the kit knows rather than find it again; the kit's brief is the default first read, and the report says why a run started elsewhere.
+   - **Test loops**: loops end where `qa.md` B4 and `ac-verify.md` §1 end them. A gotcha says that N separate runs of one spec paid N logins, and that the project's runner repeats a spec in one invocation.
 
    Every executor brief reads `brief-common` first.
 3. **C. Hand-over of a run in flight** (built). The Ceiling block's state file names each run still in flight with its PID and output file, and a successor reads that output first.
@@ -40,7 +40,7 @@ Out of scope: plan 083's slices (metrics S1, reproduction S3, evidence S4, desig
 
 They are read with `measure/cohort.mjs` on the lines of `collect.mjs derive` and `collect.mjs --out`:
 - **Per-run metrics:** each cohort's median with its IQR, plus the 90% bootstrap interval of the difference.
-- **M4:** a pooled share.
+- **M4:** a pooled share. It is a diagnostic with no verdict, because it measures a step rather than an outcome (outcome-contract §6). The outcome it serves is M5.
 - **Verdict:** "met" only when the target holds and the whole interval is on the better side.
 
 | # | Metric | Baseline: bug-resolution, kit v1 (12-02 to 12-11, n=11) | Target | Proves |
@@ -48,7 +48,7 @@ They are read with `measure/cohort.mjs` on the lines of `collect.mjs derive` and
 | M1 | Precision of the reruns signal on the 7 labelled sessions | 11% before slice A | 90% or more | A |
 | M2 | Reruns with nothing changed, per run (median) | 0 [IQR 0-1] | 0.3 or less | B, C |
 | M3 | Green after a fail, plus kept running past the same failure, per run | 0 [IQR 0-0] | 0 | B |
-| M4 | Tests agents whose first read is the kit brief | 26% of 42 agents | 80% or more | B |
+| M4 | Tests agents whose first read is the kit brief (diagnostic) | 26% of 42 agents | none (a step, read beside M5) | B |
 | M5 | Agents other than the first redoing stack or login, per run | 3 [IQR 2-3] (before the kit: 2) | 1 or less | B, D |
 | M6 | Ceiling hand-overs, per run | 1 [IQR 0-1] | 0.5 or less | B, C |
 | M7 | A continuation restarting a run in flight | 1 case in the sample | 0 (audit judges) | C |
@@ -84,3 +84,14 @@ Owner's ask: replay a ticket already done whose metrics were bad, with the new a
   - Accepted Low:
     - a bare launcher word inside an evidence command;
     - the "up to 5 runs as `--repeat-each`" wording sits in `brief-common.md`, not in `reproduction.md`, which plan 083 owns.
+- 2026-12-11: slice A to C committed as 0a0021c. Full suite: 2,960 tests, 0 fail.
+- 2026-12-11: the owner asked whether the changes follow the outcome contract. They did not, in five places. Four are fixed and one stays open:
+  - **Kit first** fixed the order of work. It now states B6's goal, and the read order is a default with its escape hatch.
+  - **Test loops** restated `qa.md` B4 and `ac-verify.md` §1 and named a runner flag. It now cites B4, the Loop guards (the attempt ceiling) and §1a, and names the runner by its role.
+  - The test pinned sentences of method. It now checks structure only: the blocks exist and the rules they cite exist.
+  - M4 measured a step. It is now a diagnostic with no verdict, and M5 is the outcome.
+  - Open: the rule is not replayed yet. The probe in "Eval on a past ticket" above stays open.
+
+  This also settles the second accepted Low of round 2 (the `--repeat-each` wording).
+- 2026-12-11: independent review of that rework. One High: the attempt ceiling lives in `qa.md`'s Loop guards, not in B4, so the fix and build briefs would have lost it. One Medium (B6's own order against the default) and seven Lows. All are fixed.
+  - Out of scope, reported: `qa.md` B6 itself still fixes the QA layer's read order with no escape hatch.
