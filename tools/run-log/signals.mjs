@@ -11,7 +11,7 @@
 // "State" is what a spec's result depends on: edits to non-spec code and git commands that move the tree change the
 // shared state; an edit to a spec changes that spec only. A transcript has no SHA, so edits stand in for it.
 
-const E2E_RUN = /\bplaywright\s+test\b|\brun\.ps1\b|\be2e-one\.ps1\b|\bcypress\s+run\b/;
+const E2E_RUN = /\bplaywright\s+test\b|\brun(?:-pw)?\.ps1\b|\be2e-one\.ps1\b|\bcypress\s+run\b/;
 // The run's proof batch: `verify.mjs checks` with a spec list (--specs, --e2e) or a batch mode (--only-failed, --final). The script path may be
 // quoted ("$EOS_CORE/tools/run-state/verify.mjs") or use backslashes. A plain `checks` (lint, unit) is not a batch.
 const VERIFY_CALL = /\bverify\.mjs["']?\s+checks\b/;
@@ -34,9 +34,84 @@ const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const SHELL_WRITE = [/(?:>>?|\btee\b(?:\s+-a)?)\s*["']?([^\s"'|;<>&]+\.\w+)/g, /\b(?:Set-Content|Out-File|Add-Content)\b[^|;\n]*?["']?([^\s"'|;<>]+\.\w+)/g];
 
 // A command that only reads (grep, cat, git log...) may name a runner or a server without running it: its segments are dropped.
-const READER = /^\s*(?:\$?\w+=\S*\s+)*(?:grep|rg|cat|head|tail|ls|echo|awk|wc|find|type|printf|cp|Select-String|Get-Content|Write-Output|sed\s+-n|git\s+(?:status|log|diff|show|branch|rev-parse|ls-files|remote|config))\b/;
-/** The segments of a shell command that do something: split on ; && || | & and newlines, readers dropped. */
-const doing = (cmd) => String(cmd).split(/\r?\n|;|&&|\|\||\||&(?!&)/).filter((s) => s.trim() && !READER.test(s)).join(' ; ');
+const READER = /^\s*(?:(?:\{|\(|do|then|else)\s+)?(?:\$?\w+=\S*\s+)*(?:grep|rg|cat|head|tail|ls|echo|awk|wc|find|type|printf|cp|rm|Remove-Item|Select-String|Get-Content|Write-Output|sed\s+-n|git\s+(?:status|log|diff|show|branch|rev-parse|ls-files|remote|config))\b/;
+// A heredoc or PowerShell here-string body is data fed to a command (a ledger line, a script), never a command of its own.
+const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\s|$)/g;
+const HERESTRING = /@(['"])\r?\n[\s\S]*?\r?\n\1@/g;
+const unbody = (cmd) => String(cmd).replace(HEREDOC, '<<body').replace(HERESTRING, "''");
+// Simple variables assigned in the same command (K=<kit>; F=$K/specs/a.spec.ts, or PowerShell $F = '...') are expanded, so a run
+// that names its spec through a variable still names it. Two passes cover one level of nesting.
+const VAR_SET = /(?:^|[\s;&(])\$?([A-Za-z_]\w*)\s*=\s*("[^"$]*(?:\$\{?\w+\}?[^"$]*)*"|'[^']*'|[^\s;'"]+)/g;
+function expandVars(cmd) {
+  let t = String(cmd);
+  for (let pass = 0; pass < 2; pass++) {
+    const vars = new Map([...unbody(t).matchAll(VAR_SET)].map((m) => [m[1], m[2].replace(/^['"]|['"]$/g, '')]));
+    if (!vars.size) break;
+    // the value goes in quoted, so a variable that only holds a command string ($c | Out-File) never reads as a run of it
+    t = t.replace(/\$\{(\w+)\}|\$(\w+)(?!\s*=)/g, (all, a, b) => (vars.has(a ?? b) ? `'${vars.get(a ?? b).replace(/'/g, '')}'` : all));
+  }
+  return t;
+}
+/** Split a command on ; && || | & and newlines outside quotes (a ; inside an evidence string is text, not a separator). */
+function splitCmd(cmd) {
+  const out = []; let cur = ''; let q = null;
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i];
+    // bash escapes a quote inside double quotes (`"a\"b"`); a Windows path may end in a backslash (`"C:\kit\"; next`): a `\"`
+    // followed by a separator or the end closes the string
+    if (q) { cur += ch; if (q === '"' && ch === '\\' && cmd[i + 1] === '"' && i + 2 < cmd.length && !/[\s;|&)]/.test(cmd[i + 2])) cur += cmd[++i]; else if (ch === q) q = null; continue; }
+    if (ch === "'" || ch === '"') { q = ch; cur += ch; continue; }
+    // PowerShell's call operator (`& "x.ps1"`, `$o = & 'x'`, `{ & "x" }`) is not a separator: it starts a segment or follows = { (
+    if (ch === '&' && cmd[i + 1] !== '&' && /(?:^|[={(])\s*$/.test(cur)) { cur += ch; continue; }
+    if (ch === '\n' || ch === ';' || ch === '|' || ch === '&') { out.push(cur); cur = ''; if ((ch === '|' || ch === '&') && cmd[i + 1] === ch) i++; continue; }
+    if (ch !== '\r') cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+/** The segments of a shell command that do something: split on ; && || | & and newlines outside quotes, readers dropped. */
+const doing = (cmd) => splitCmd(unbody(cmd)).filter((s) => s.trim() && !READER.test(s)).join(' ; ');
+// A segment runs the e2e runner when the runner shows outside quotes (a quoted runner is an evidence line, a string or an
+// assignment that only names it), or inside the arguments of a launcher (powershell, bash -c, Start-Process). --list lists, never runs.
+// The launcher itself must stand outside quotes, so it is matched on the segment with its quoted strings blanked.
+const LAUNCHER = /(?:^|[\s{(=\\/])(?:&\s*''|(?:Start-Process|powershell(?:\.exe)?|pwsh(?:\.exe)?|bash|sh|cmd(?:\.exe)?|wsl|Invoke-Expression|iex)\b)/i;
+const unquoted = (seg) => seg.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''");
+const runSegs = (run) => String(run).split(' ; ').filter((g) => (LAUNCHER.test(unquoted(g)) ? E2E_RUN.test(g) : E2E_RUN.test(unquoted(g))) && !/--list\b/.test(g));
+// What makes two runs of one spec different runs: the env the command sets for the runner (the target, a data tool's mode; an
+// output path is not a target) and the test selection (--grep, --project, file:line). The env: PowerShell `$env:X=` and bash
+// `export X=` in the segments up to the runner, and the `X=v` prefix of the runner's own segment; a plain shell variable is not env.
+const ENV_SET = /(?:\$env:|\bexport\s+)([A-Z][A-Z0-9_]*)\s*=\s*("[^"]*"|'[^']*'|[^\s;]+)/g;
+const PREFIX_ENV = /^\s*((?:[A-Z][A-Z0-9_]*=(?:"[^"]*"|'[^']*'|\S+)\s+)+)/;
+const NOT_TARGET = /OUT|LOG|REPORT|RESULT|TRACE|FACTS|DIR$/;
+const SELECT = /--(?:grep(?:-invert)?|project)(?:[= ]|['"],\s*['"])\s*("[^"]*"|'[^']*'|[^\s'",]+)|\s-g\s+("[^"]*"|'[^']*'|[^\s'",]+)|\.spec\.[tj]sx?:\d+(?::\d+)?/g;
+/** The key's selection part: env set before the runner (an env set after it serves another tool) and the test selection. */
+function selectionOf(cmd, segs) {
+  const all = splitCmd(unbody(cmd)); const first = all.findIndex((g) => runSegs(doing(g)).length);
+  const upTo = (first < 0 ? all : all.slice(0, first + 1)).join(' ; ');
+  const prefixes = segs.map((g) => PREFIX_ENV.exec(g)?.[1] ?? '').join(' ');
+  const env = [...upTo.matchAll(ENV_SET), ...prefixes.matchAll(/([A-Z][A-Z0-9_]*)=("[^"]*"|'[^']*'|\S+)/g)].filter((m) => !NOT_TARGET.test(m[1])).map((m) => m[1] + '=' + m[2].replace(/^['"]|['"]$/g, ''));
+  const sel = segs.flatMap((g) => [...g.matchAll(SELECT)].map((m) => m[0].replace(/['",]/g, ' ').replace(/[= ]+/, '=').replace(/\s+/g, ' ').trim()));
+  return [...new Set([...env, ...sel])].sort().join(' ');
+}
+// A run's result, from its tool output: the runner's summary lines (Playwright's `  N failed` / `  N passed` alone on a line, or a
+// kit summary's `passed X, failed Y`), and the exit code the agent echoed for the runner (`exit 1`, `exit=1`), which decides
+// whatever counts another command printed. The harness's own `Exit code N` covers the whole call (a trailing grep), so it
+// counts only when no summary shows. The signature is the first failing test and error line; with neither there is none, and
+// the same-failure check skips the run. Line anchors use [ \t]* so a long output of blank lines stays linear.
+function outcomeOf(text) {
+  const t = String(text ?? '');
+  // interrupted and timed-out tests count as failed
+  const failed = +(/^[ \t]*(\d+)[ \t]+(?:failed|interrupted|timed ?out)\b/im.exec(t)?.[1] ?? /\bpassed[:=]?[ \t]+\d+,[ \t]*failed[:=]?[ \t]+(\d+)/.exec(t)?.[1] ?? 0);
+  const passed = +(/^[ \t]*(\d+)[ \t]+passed\b/m.exec(t)?.[1] ?? /\bpassed[:=]?[ \t]+(\d+),[ \t]*failed/.exec(t)?.[1] ?? 0);
+  const echoed = /^[ \t]*exit[ \t]*[=:]?[ \t]*(\d+)\b/m.exec(t); const harness = /^Exit code (\d+)/m.exec(t);
+  const status = echoed ? (+echoed[1] ? 'fail' : failed ? 'fail' : 'pass')
+    : failed ? 'fail' : passed ? 'pass' : harness && +harness[1] ? 'fail' : null;
+  const failLines = t.match(/^[ \t]*(?:✘|×|\d+\))[ \t].*$/gm) ?? [];
+  const title = failLines[0] ?? ''; const err = /^[ \t]*(?:Error|TimeoutError)\b.*$/m.exec(t)?.[0] ?? '';
+  const sig = title || err ? title.replace(/\(\d+(?:\.\d+)?m?s\)/g, '').replace(/^[ \t]*(?:✘|×)[ \t]*\d+[ \t]*/, '').trim() + ' | ' + err.trim() : null;
+  return { status, failed, passed, failedSpecs: specsIn(failLines.join('\n').replace(/(\.spec\.[tj]sx?):\d+(?::\d+)?/g, '$1')), sig };
+}
+const resultText = (c) => (Array.isArray(c) ? c.map((x) => x?.text ?? '').join('\n') : String(c ?? ''));
 const parse = (r) => { if (typeof r !== 'string') return r; if (!r.includes('"tool_use"')) return null; try { return JSON.parse(r); } catch { return null; } };
 const isShell = (c) => c.name === 'Bash' || c.name === 'PowerShell';
 const cut = (s, n = 70) => { const t = String(s).replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
@@ -74,6 +149,12 @@ function listedSpecs(run, opts) {
 /** The tool calls of one agent, in order, each { agent, label, n (1-based), ts, name, input, text, run, e2e, final, specs, file }. */
 function callsOf(a, order, opts = {}) {
   const out = []; const seen = new Set(); let n = 0;
+  const results = new Map(); // tool_use id -> its output text, for a run's outcome
+  for (const raw of a.records || []) {
+    let r = raw;
+    if (typeof raw === 'string') { if (!raw.includes('"tool_result"')) continue; try { r = JSON.parse(raw); } catch { continue; } }
+    for (const b of Array.isArray(r?.message?.content) ? r.message.content : []) if (b?.type === 'tool_result' && b.tool_use_id) results.set(b.tool_use_id, resultText(b.content));
+  }
   for (const raw of a.records || []) {
     const r = parse(raw);
     const content = r?.message?.content;
@@ -87,8 +168,13 @@ function callsOf(a, order, opts = {}) {
       const run = shell ? doing(text) : '';
       const verify = shell && VERIFY_CALL.test(run) && BATCH_FLAG.test(run);
       const repo = verify ? /--repo\s+["']?([^\s"']+)/.exec(run)?.[1] ?? null : null;
-      const specs = verify ? listedSpecs(run, opts) : shell && E2E_RUN.test(run) ? specsIn(run) : [];
-      out.push({ agent: a.id, label: a.label || a.id, order, n: ++n, ts: r.timestamp || '', name: b.name, input, text, run, verify, repo, e2e: shell && (verify || E2E_RUN.test(run)), final: verify && /--final\b/.test(run), specs, file: input.file_path ?? input.notebook_path ?? '' });
+      const expanded = shell && !verify ? doing(expandVars(text)) : '';
+      const segs = expanded ? runSegs(expanded) : [];
+      // a runner that names its spec through a loop variable (`for s in a.spec.ts b.spec.ts; do ... "$s"`) runs the specs the
+      // command lists outside its readers
+      const specs = verify ? listedSpecs(run, opts) : segs.length ? (specsIn(segs.join(' ; ')).length ? specsIn(segs.join(' ; ')) : specsIn(expanded)) : [];
+      const e2e = shell && (verify || segs.length > 0);
+      out.push({ agent: a.id, label: a.label || a.id, order, n: ++n, ts: r.timestamp || '', name: b.name, input, text, run, verify, repo, e2e, final: verify && /--final\b/.test(run), specs, sel: e2e && !verify ? selectionOf(text, segs) : '', outcome: e2e ? outcomeOf(results.get(b.id)) : null, file: input.file_path ?? input.notebook_path ?? '' });
     }
   }
   return out;
@@ -130,11 +216,36 @@ function specWrites(c) {
   return [...new Set(shellWrites(c).filter((f) => SPEC_EXT.test(f)).map(base))].filter((s) => !TEMPLATE_NAME.test(s));
 }
 
-/** Walk the calls once, tagging each with the shared code state and the version of every spec at that moment. */
+// A script that writes files (node -e, a node heredoc, a PowerShell write): the specs it names get a new version; a code file it
+// names, or a target it does not name (a variable), changes the shared state, since the walk cannot tell what it wrote.
+const SCRIPT_WRITE = /\b(?:writeFileSync|appendFileSync|writeFile|copyFileSync|renameSync|unlinkSync)\b|\[IO\.File\]::Write/;
+const CODE_PATH = /[\w$.\\/-]+\.(?:tsx?|jsx?|mjs|cjs|css|scss|less|graphql|gql|html|vue)\b/g;
+const BROWSER_WRITE = /^mcp__.*browser.*(?:click|type|fill|select_option|press_key|drag|drop|file_upload|run_code|evaluate|handle_dialog)/i;
+// A server start changes what a spec runs against (a base/HEAD swap starts the other build); a stop alone (killing one's own hung
+// run) does not.
+const SERVER_START = new RegExp(STACK_WORK.source.replace(/\|\\bStop-Process\\b|\|\\btaskkill\\b/g, ''));
+function scriptWrites(c) {
+  if (!isShell(c)) return null;
+  // in a call that also runs the runner, only a write before the runner changes what it runs; readers (a grep for
+  // writeFileSync) are not writes
+  let text = c.text;
+  if (c.e2e) { const all = splitCmd(unbody(text)); const i = all.findIndex((g) => runSegs(doing(g)).length); text = i > 0 ? all.slice(0, i).join('\n') : ''; }
+  text = splitCmd(text).filter((s) => s.trim() && !READER.test(s)).join('\n');
+  if (!SCRIPT_WRITE.test(text)) return null;
+  const specs = specsIn(text); const code = (text.match(CODE_PATH) || []).filter(isCode);
+  return { specs, shared: code.length > 0 || specs.length === 0 };
+}
+
+/** Walk the calls once, tagging each with the shared code state and the version of every spec at that moment. A stack start or
+ *  stop changes the state too: the build or target the specs run against may have changed. */
 function walk(calls) {
   let state = 0; const ver = {};
   return calls.map((c) => {
     for (const s of specWrites(c)) ver[s] = (ver[s] || 0) + 1;
+    const w = scriptWrites(c);
+    if (w) { for (const s of w.specs) ver[s] = (ver[s] || 0) + 1; if (w.shared) state++; }
+    if (isShell(c) && !c.e2e && SERVER_START.test(c.run)) state++;
+    if (BROWSER_WRITE.test(c.name)) state++; // a click or a fill in the browser tool can change the data a spec reads
     if (EDIT_TOOLS.has(c.name) && isCode(c.file)) state++;
     else if (isShell(c) && (TREE_MOVE.test(c.run) || shellWrites(c).some(isCode))) state++;
     return { c, state, ver: { ...ver } };
@@ -150,7 +261,7 @@ export function specReruns(agents, opts = {}) {
     for (const s of c.specs) {
       runsBy.set(s, (runsBy.get(s) || 0) + 1);
       if (c.final) continue;
-      const key = `${s}|${state}|${ver[s] || 0}`;
+      const key = `${s}|${state}|${ver[s] || 0}|${c.sel ?? ''}`;
       const g = groups.get(key) || { spec: s, runs: [] };
       g.runs.push(c); groups.set(key, g);
     }
@@ -162,8 +273,31 @@ export function specReruns(agents, opts = {}) {
     const p = per.get(g.spec) || { spec: g.spec, runs: runsBy.get(g.spec), reruns: 0, at: at(g.runs[1]) };
     p.reruns += reruns; per.set(g.spec, p);
   }
+  // Real faults, read from the runs' output (a run whose output shows no counts is skipped):
+  // - green after a fail: the spec failed, then passed with nothing changed, and the pass was kept, though a fail then a pass
+  //   with no change is a flaky spec (ac-verify §1). A run of several specs fails for a spec its failed-test lines name.
+  // - same failure: after a change, the spec's next run (same selection) fails with the same first failed test and error, which
+  //   is a gap at once (qa.md, "the same failure twice after a named change"); past_same_failure: a third run kept going. Two
+  //   identical fails with nothing changed are a blind rerun, already counted in the reruns.
+  const failsFor = (c, s) => c.outcome?.status === 'fail' && (c.specs.length === 1 || c.outcome.failedSpecs.includes(s));
+  const green_after_fail = []; const same_failure = []; const past_same_failure = [];
+  for (const g of groups.values()) for (let i = 1; i < g.runs.length; i++) {
+    const prev = g.runs[i - 1]; const cur = g.runs[i];
+    if (failsFor(prev, g.spec) && cur.outcome?.status === 'pass' && cur.specs.length === 1) green_after_fail.push({ spec: g.spec, at: at(cur) });
+  }
+  const lastBy = new Map();
+  for (const { c, state, ver } of steps) {
+    if (!isE2e(c) || c.final || c.specs.length !== 1 || !c.outcome?.status) continue;
+    const k = `${c.specs[0]}|${c.sel ?? ''}`; const last = lastBy.get(k); const at_ = `${state}|${ver[c.specs[0]] || 0}`;
+    const sameSig = !!last && last.c.outcome.status === 'fail' && c.outcome.status === 'fail' && c.outcome.sig !== null && last.c.outcome.sig === c.outcome.sig;
+    const same = sameSig && last.at_ !== at_; // a blind rerun with the same failure keeps the streak but is not counted here
+    const streak = same ? last.streak + 1 : sameSig ? last.streak : 1;
+    if (same && streak === 2) same_failure.push({ spec: c.specs[0], at: at(c) });
+    if (same && streak === 3) past_same_failure.push({ spec: c.specs[0], at: at(c) });
+    lastBy.set(k, { c, streak, at_ });
+  }
   const specs = [...runsBy].map(([spec, runs]) => per.get(spec) || { spec, runs, reruns: 0, at: null }).sort((a, b) => b.reruns - a.reruns || b.runs - a.runs);
-  return { total: specs.reduce((s, x) => s + x.reruns, 0), specs };
+  return { total: specs.reduce((s, x) => s + x.reruns, 0), specs, green_after_fail, same_failure, past_same_failure };
 }
 
 const isProbeName = (spec) => spec.toLowerCase().replace(SPEC_EXT, '').split(/[^a-z0-9]+/).some((t) => PROBE_TOKENS.has(t));
@@ -319,6 +453,8 @@ export function formatSignals(s) {
   const r = s.spec_reruns; const p = s.probe_specs; const k = s.stack_login; const f = s.first_reads; const u = s.early_unit; const v = s.reviews;
   const lines = [
     `spec reruns at an unchanged state (outside the final batch): ${r.total}${r.specs.filter((x) => x.reruns).slice(0, 6).map((x) => `\n  ${x.spec} ran ${x.runs}x, ${x.reruns} rerun(s), first at ${x.at}`).join('')}`,
+    `green after a fail with nothing changed: ${r.green_after_fail.length}${r.green_after_fail.slice(0, 6).map((x) => `\n  ${x.spec} at ${x.at}`).join('')}`,
+    `same failure twice (a gap at once): ${r.same_failure.length}, kept running after it: ${r.past_same_failure.length}${r.past_same_failure.slice(0, 6).map((x) => `\n  ${x.spec} at ${x.at}`).join('')}`,
     `probe specs: ${p.specs.length}${p.specs.slice(0, 6).map((x) => `\n  ${x.spec} ran ${x.runs}x, written by ${x.by} at ${x.at}`).join('')}`,
     `stack/login work by an agent other than the first (${k.first ?? 'none'}): ${k.others.length}${k.others.map((x) => `\n  ${x.agent}: stack ${x.stack}, login ${x.login}, port checks ${x.ports}, first at ${x.at}`).join('')}`,
     `first reads not an area brief: ${f.flagged.length} of ${f.agents.length} tests agent(s)${f.agents.filter((x) => f.flagged.includes(x.agent)).slice(0, 6).map((x) => `\n  ${x.agent}: brief at call ${x.brief_at ?? 'never'}; first: ${x.first.join(' | ')}`).join('')}`,
@@ -350,11 +486,17 @@ export function digestSignals(s) {
   if (!s || !s.e2e) return undefined; // the digest carries them only when e2e ran
   return {
     spec_reruns: s.spec_reruns.total,
+    green_after_fail: s.spec_reruns.green_after_fail.length,
+    same_failure: s.spec_reruns.same_failure.length,
+    past_same_failure: s.spec_reruns.past_same_failure.length,
     spec_reruns_top: s.spec_reruns.specs.filter((x) => x.reruns).slice(0, 5).map((x) => `${x.spec} x${x.runs}`),
     probe_specs: s.probe_specs.specs.slice(0, 5).map((x) => `${x.spec} x${x.runs}`),
     stack_login_agents: s.stack_login.agents.length,
     stack_login_rediscovered: s.stack_login.others.map((x) => x.agent).slice(0, 5),
     first_reads_flagged: s.first_reads.flagged.slice(0, 5),
+    tests_agents: s.first_reads.agents.length,
+    first_reads_flagged_n: s.first_reads.flagged.length,
+    stack_login_others_n: s.stack_login.others.length,
     unit_runs_before_e2e: s.early_unit.runs,
     unit_runs_repeated: s.early_unit.repeats,
     review_rounds_after_e2e: s.reviews.after_first_e2e,

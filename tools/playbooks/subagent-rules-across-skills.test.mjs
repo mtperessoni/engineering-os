@@ -101,3 +101,15 @@ test('install check, wait bound and viewports come from the maps, and CI or equi
   assert.match(c, /the subject's CI ran the test and failed it, and a green CI status of the base commit ran it too/);
   assert.match(c, /an earlier run's result for the test stands as `shared\/ac-verify\.md` §3 says; at another base only a pass stands, which can only make the failure `introduced`/);
 });
+
+// 2026-12-11 run analysis: the kit's brief reached 2 of about 35 tests agents, two loop rules lived only in the QA layer, and a
+// continuation restarted a run its predecessor left in flight. brief-common is the file every executor brief reads first.
+test('brief-common: kit first, the loop rules and the in-flight hand-over reach every tests subagent', T, () => {
+  const common = read('_shared', 'brief-common.md');
+  assert.match(common, /\*\*Kit first\.\*\*[^\n]*first call before any spec, browser step or source read[^\n]*npm run brief/);
+  assert.match(common, /\*\*Test loops\.\*\*[^\n]*same failure after a named change is a gap at once[^\n]*never retried until green[^\n]*--repeat-each N` in one invocation, never N separate commands/);
+  assert.match(common, /--from-diff <base> --repo <app>/);
+  assert.match(common, /every run still in flight with its PID and output file\. A successor reads that output/);
+  const briefs = ['bug-resolution/assets/investigate-brief.md', 'bug-resolution/assets/fix-brief.md', 'feature-development/assets/build-brief.md', 'ticket-tester/assets/prove-brief.md', '_shared/qa-brief.md'];
+  for (const b of briefs) assert.match(read(...b.split('/')), /brief-common\.md/, b);
+});
