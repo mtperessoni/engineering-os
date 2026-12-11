@@ -23,9 +23,11 @@ Take the first row that fits. When its method cannot run here, take the next met
 | Crosses layers, owner of the change unknown | **e2e at the outermost layer** that shows it, with the network traffic captured | the expected behaviour; the capture feeds P2 |
 | Authorization (one role sees or does too much) | a test of the permission resolver with an identity that lacks the permission; a live probe with two identities only where the environment map enables it | the denial |
 | Visual regression after a known change | the same screen rendered at the change's parent and at the change, each in its own detached tree | parity with the parent or the linked frame |
-| Intermittent | any of the above, by default up to 5 runs, so the base gets a fair chance to show it without the loop running on | as above; record k/N; by default no red in 5 is not reproduced, and a run that expects a rarer failure says so on the record and runs more |
+| Intermittent | any of the above, by default up to 5 runs, so the base gets a fair chance to show it without the loop running on | as above; record k/N; no red in 5 is not reproduced. A failure expected rarer than 1 in 5 is not hunted by more runs: the run stops at the reproduction sheet with two options, more runs (with their count and minutes) or a test that forces the condition (§3, §6), and the owner chooses (plan 083 S3: a hunt by reloads cost about half of an audited run) |
 
 **Data and access.** The record each `PRE` names is found or created at G-PRE (§1), before the test is written. When the run cannot create it, or its identity lacks the ticket's tenant or role, that is a pre-flight question, and no other tenant, role, record or interception takes its place, because the test must perform the ticket as written (plan 056).
+
+**The reporter's steps, not a shortcut.** When the ticket reports steps in the UI, the test performs them on the environment of §1. A shortcut (opening the end screen by URL or query parameters, another app build, a local app in place of the reported environment) is used only with an owner answer, and `evidence/G1.md` names it: a shortcut skips the steps where the defect may sit, and an audited run threw away five attempts built on one (plan 083 S3).
 
 ### 2a. Exploring
 

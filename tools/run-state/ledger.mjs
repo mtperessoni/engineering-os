@@ -51,7 +51,7 @@ import { parse } from '../lib/yaml-subset.mjs';
 import { parseRunName, newRunName, previousRun, runsDir, locateVault } from '../lib/locate.mjs';
 import { resolveFor, locateCheckouts } from '../which-lite.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
-import { briefProblems, uncitedEvidence, g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
+import { briefProblems, refutedCitations, uncitedEvidence, g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { blockProblems, headProblems } from './verify.mjs';
 import { proofCheck, verdictOf } from './proof.mjs';
 import { runDefaults } from './defaults.mjs';
@@ -672,6 +672,13 @@ function uncitedWarning(run) {
   } catch { return null; }
 }
 
+/** Plan 083 S4 (R-ART-01): one warning per record that still cites a refuted evidence ID, unchanged since; never a fail. */
+function refutedWarnings(run) {
+  try {
+    return refutedCitations(run, readLedger(run).entries).map((x) => `warning: ${x.file} cites ${x.id}, refuted at ${x.refutedAt}, and is unchanged since: add its correction line citing ${x.id} (run contract §4)`);
+  } catch { return []; }
+}
+
 /** The books an append keeps (run contract §4, §6): the validate result, the uncited-evidence warning at hand-back and the
  *  budget line, as stdout lines, never an exit code. */
 export function booksLines(run) {
@@ -681,6 +688,7 @@ export function booksLines(run) {
   out.push(errs.length ? `validate: ${errs.length} problem(s)` : 'validate: valid', ...errs);
   const un = uncitedWarning(run);
   if (un) out.push(un);
+  out.push(...refutedWarnings(run));
   try {
     const state = parse(fs.readFileSync(path.join(run, STATE), 'utf8'));
     const b = budget(state, new Date(), { entries: readLedger(run).entries, session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID });
@@ -1413,6 +1421,7 @@ function main(argv) {
       console.log('valid');
       const un = uncitedWarning(path.resolve(run));
       if (un) console.log(un);
+      for (const w of refutedWarnings(path.resolve(run))) console.log(w);
       console.log('DoD H rows (from the ledger; read here, not copied into report.md):');
       for (const l of dodRows(path.resolve(run))) console.log(l);
       return 0;

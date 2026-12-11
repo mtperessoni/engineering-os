@@ -7,6 +7,7 @@ Read when: after the review, a choice is open before the tests (`SKILL.md` step 
 **Outside the plan:** {each file added beyond the plan and why | none} ({label})
 **Review:** {n}/3 at {sha12}; open findings {none | each with its severity} ({label})
 **Tests so far:** related tests, lint and typecheck {result}; no e2e and no full suite yet ({label})
+**Design values at stake:** {each option that changes a value a bound frame sets: the option's value against the frame's value and its node | none} ({label})
 **Not done:** {item, estimate | none} ({label})
 **Time:** {spent} min of the {estimate} min estimate ({label})
 

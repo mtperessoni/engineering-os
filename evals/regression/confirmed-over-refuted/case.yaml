@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: confirmed-over-refuted
+suite: regression
+mode: check
+source: "run-audit case draft 4-confirmed-claim-without-its-evidence.md (Vault: tickets/run-audit/runs/run-audit-20261211-54d2/work/cases/)"
+expected_outcome: |
+  A record that still cites an evidence ID whose newest ledger line is refuted, unchanged since, is named by validate and every append; a confirmed label resting only on refuted records is reported unless its line says what was shown false (plan 083 S4). Both are reports, never refusals. A check case: no agent runs; the code grader below runs in the working tree and exits 0.

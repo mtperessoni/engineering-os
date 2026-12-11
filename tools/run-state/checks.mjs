@@ -213,7 +213,42 @@ export function labelProblems(text, known, kinds = new Map()) {
       if (read.length && !cited.some(shows)) fail(`an absence ("none") cites a snapshot or a check or measurement record, not ${[...new Set(read.map((x) => (kinds.get(x) ?? 'a record of no kind')))].join(', ')}`);
     }
     if (m[1].toLowerCase() === 'confirmed' && statuses.length && statuses.every((x) => x === 'probable' || x === 'unverified')) fail(`confirmed over records that are ${[...new Set(statuses)].join(', ')}`);
+    // Plan 083 S4: a refuted record backs only a line that says what was shown false (run contract §4); mixed with probable or
+    // unverified records, no record holds the claim either.
+    const weak = (x) => x === 'probable' || x === 'unverified' || x === 'refuted';
+    if (m[1].toLowerCase() === 'confirmed' && statuses.includes('refuted') && statuses.every(weak) && !REFUTE_WORDS.test(t.slice(0, m.index))) fail(`confirmed over records that are ${[...new Set(statuses)].join(', ')}; state what was shown false, or cite the evidence that holds`);
   });
+  return out;
+}
+
+// Words that say a claim was shown false. A bare "false", "no longer" or "did not reproduce" also reads in a fix's own claim
+// ("returns false", "no longer appears", "did not reproduce after the fix"), so none counts (review rounds 1 and 2).
+const REFUTE_WORDS = /\b(?:refut\w*|ruled out|rules? out|disprov\w*|(?:shown|proved|proven|found) (?:to be )?(?:false|wrong)|not the cause|was wrong|overturn\w*)\b/i;
+const RECORD_DIRS = ['sheets', 'verification', 'evidence', 'ship', 'report.md', 'final-message.md'];
+const filesUnder = (p) => (!fs.existsSync(p) ? [] : !fs.statSync(p).isDirectory() ? [p]
+  : fs.readdirSync(p, { withFileTypes: true }).flatMap((d) => filesUnder(path.join(p, d.name))));
+
+/** Plan 083 S4 (R-ART-01): each record that cites an evidence ID whose newest ledger line is `refuted` and has not changed
+ *  since that line (its mtime is older), so it still states what was shown false. The refuting line's own artifact is
+ *  skipped. [{ file, id, refutedAt }], `file` relative to the run with forward slashes; a report, never a refusal. */
+export function refutedCitations(run, entries) {
+  const newest = new Map();
+  for (const e of entries) if (e.kind === 'evidence' && typeof e.id === 'string') newest.set(e.id, e);
+  const refuted = [...newest.values()].filter((e) => e.status === 'refuted' && Number.isFinite(Date.parse(e.ts)));
+  if (!refuted.length) return [];
+  const files = RECORD_DIRS.flatMap((n) => filesUnder(path.join(run, n))).filter((f) => /\.(?:md|txt|json|jsonl|ya?ml)$/i.test(f));
+  const out = [];
+  const text = new Map(); const read = (f) => { if (!text.has(f)) text.set(f, readIf(f) ?? ''); return text.get(f); }; // each file once
+  const mtime = new Map(files.map((f) => [f, fs.statSync(f).mtimeMs]));
+  for (const e of refuted) {
+    const at = Date.parse(e.ts);
+    const own = path.resolve(run, e.artifact ?? '');
+    const re = new RegExp(`(^|[^\\w-])${escRe(e.id)}(?![\\w-])`);
+    for (const f of files) {
+      if (path.resolve(f) === own || mtime.get(f) >= at) continue;
+      if (re.test(read(f))) out.push({ file: path.relative(run, f).split(path.sep).join('/'), id: e.id, refutedAt: e.ts });
+    }
+  }
   return out;
 }
 
