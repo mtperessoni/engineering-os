@@ -88,10 +88,16 @@ test('the browser tool runs set up the way the project specs are; only a secret 
   }
 });
 
-test('R-TEST-05 is one always-loaded line that points to the method, with its index row and counts', T, () => {
+// Plan 085 (D10): R-TEST-05 moved from the always-loaded rules to working-defaults §6; its ID stays valid through its alias.
+test('R-TEST-05 resolves to its working-defaults section, which points to the method, and the method points back', T, () => {
   const index = read('rules/index.md');
-  assert.match(index, /\| R-TEST-05 \| always \|/);
-  assert.match(index, /13 delivery rules/);
+  assert.match(index, /^R-TEST-05: moved to `docs\/standards\/working-defaults\.md` §6 /m);
+  assert.match(index, /\| R-TEST-05 \| working-defaults §6 \|/);
+  const section = read('docs/standards/working-defaults.md').split(/^## /m).find((s) => s.startsWith('6. ')) ?? '';
+  assert.match(section, /^Read when: /m);
+  assert.match(section, /\(\.\.\/\.\.\/playbooks\/_shared\/browser-testing\.md\)/);
+  assert.match(read('playbooks/_shared/browser-testing.md'), /working-defaults\.md#6-browser-checks/);
+  assert.doesNotMatch(`${read('rules/core.md')}\n${read('rules/delivery.md')}`, /^R-TEST-05:/m);
 });
 
 test('the kit fails fast: bounded actions and navigations, the evidence reporter before the scrub, a session project only on request', T, () => {

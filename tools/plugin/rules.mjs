@@ -7,12 +7,14 @@ import { parse } from '../lib/yaml-subset.mjs';
 const RULE_LINE = /^(R-[A-Z0-9]+-\d+): (.+)$/;
 const SOURCES = ['core.md', 'delivery.md', 'index.md']; // always-loaded first; index.md holds the rules loaded on their trigger
 
-/** The rule lines of a Markdown text: `ID: sentence`. A table row and a merged ID (`merged into`) are not rules. */
+/** The rule lines of a Markdown text: `ID: sentence`. A table row and a merged ID (`merged into`) are not rules. An ID moved
+ *  to the working defaults (`moved to`, plan 085) is, marked `moved`: the profile keeps or drops it like any rule, and a kept
+ *  one ships its line, which names the section the plugin's copy of the working defaults holds. */
 export function parseRules(text) {
   const out = [];
   for (const line of text.split(/\r?\n/)) {
     const m = RULE_LINE.exec(line);
-    if (m && !/^merged into /.test(m[2])) out.push({ id: m[1], line });
+    if (m && !/^merged into /.test(m[2])) out.push({ id: m[1], line, ...(/^moved to /.test(m[2]) ? { moved: true } : {}) });
   }
   return out;
 }
@@ -66,15 +68,23 @@ export function filterRules(rules, profile) {
   return rules.filter((r) => profile.rules.get(r.id)?.keep).map((r) => r.line);
 }
 
-/** The text of the generated rules file. */
-export function generateTeamRules(profile, rules) {
+/** A rule line with each Core-root path of a shipped doc (`docs/...`, not already under a root) read from the plugin root,
+ *  so a team session reads the plugin's copy, never its own repository's (plan 085 review). */
+export function pluginDocPaths(line, docs = []) {
+  let out = line;
+  for (const d of docs) out = out.replace(new RegExp(`(?<![\\w}/.-])${d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'g'), `\${CLAUDE_PLUGIN_ROOT}/${d}`);
+  return out;
+}
+
+/** The text of the generated rules file; `docs` are the Core docs the plugin ships, named from its root. */
+export function generateTeamRules(profile, rules, { docs = [] } = {}) {
   return [
     `<!-- generated from rules/*.md by tools/plugin/build.mjs through profiles/${profile.name}.yaml; never edit -->`,
     `# Engineering OS rules, profile ${profile.name}`,
     '',
     profile.preamble,
     '',
-    ...filterRules(rules, profile),
+    ...filterRules(rules, profile).map((l) => pluginDocPaths(l, docs)),
     '',
   ].join('\n');
 }

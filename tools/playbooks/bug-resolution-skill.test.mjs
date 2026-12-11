@@ -13,7 +13,8 @@ const bug = (...p) => read('playbooks', 'bug-resolution', ...p);
 const shared = (f) => read('playbooks', '_shared', f);
 // The run contract with its parts (plan 076 slice 6: §4d, the subagent records, lives in shared/subagents.md).
 const contractText = () => `${shared('run-contract.md')}\n${shared('subagents.md')}`;
-const rule = (id) => read('rules', 'delivery.md').split(/\r?\n/).find((l) => l.startsWith(`${id}:`)) ?? '';
+// The always-loaded rule lines (plan 085: R-TEST-02 merged into R-PROOF-01, in core.md).
+const rule = (id) => `${read('rules', 'core.md')}\n${read('rules', 'delivery.md')}`.split(/\r?\n/).find((l) => l.startsWith(`${id}:`)) ?? '';
 const frontmatter = (text) => text.split(/\r?\n---/)[0];
 
 test('a detached tree belongs to one run', T, () => {
@@ -40,7 +41,11 @@ test('missing data is found or created at G-PRE, never intercepted; verification
 });
 
 test('the full suite runs every time, once, at the shipping HEAD, through verify.mjs (plan 073 slice 3)', T, () => {
-  assert.doesNotMatch(rule('R-TEST-02'), /small fix/);
+  // Plan 085: R-TEST-02 moved to working-defaults §8, which carries the full suite once per delivery at the shipping HEAD.
+  const tests = read('docs', 'standards', 'working-defaults.md').split(/^## /m).find((s) => s.startsWith('8. ')) ?? '';
+  assert.match(tests, /The full suite runs once per delivery at the shipping HEAD/);
+  assert.doesNotMatch(tests, /small fix/);
+  assert.match(read('rules', 'index.md'), /^R-TEST-02: moved to `docs\/standards\/working-defaults\.md` §8 /m);
   const p6 = bug('references', 'phases', 'p6-verify.md');
   assert.match(p6, /The full suite runs every time/);
   assert.match(p6, /verify\.mjs suite/);
@@ -77,7 +82,7 @@ test('the verify block has a Build row from build_cmd, and failures compare by t
   assert.match(rec, /^\| Build \| \{build_cmd\} \|/m);
   assert.match(rec, /`<file> > <test name>`/);
   assert.match(shared('workspace.md'), /`verify\.mjs ids <test\|tsc\|lint> <output file>/);
-  assert.match(contractText(), /`build_cmd`: none; the build runs only when bound/);
+  assert.match(shared('run-setup.md'), /`build_cmd`: none; the build runs only when bound/); // contract §2d moved to run-setup.md (plan 085 S2a)
   assert.match(bug('references', 'phases', 'p6-verify.md'), /the related tests of step 18 \(every test that imports a touched file\)/);
 });
 
@@ -139,7 +144,7 @@ test('a blocker comes first, and every reader of the exits gives one answer', T,
   assert.match(bug('SKILL.md'), /`shared\/exceptions\.md`/);
   // Plan 076: the scheduled-job clause of R-ASK-01 lives with the rule's other exceptions in rules/index.md.
   assert.match(read('rules', 'index.md'), /A scheduled job has nobody to ask/);
-  assert.match(read('rules', 'index.md'), /21 defaults[\s\S]*28 pack/);
+  assert.match(read('rules', 'index.md'), /20 defaults[\s\S]*27 pack/);
 });
 
 test('no step still treats a rejected login as a test to fix', T, () => {

@@ -3,9 +3,9 @@
 name: "{{playbook-name}}"
 # tmpl: 1-64 chars, lowercase, digits, single hyphens, equal to the folder name.
 description: >-
-  Use when {{situations, artifacts and phrasings that ask for this outcome}}.
+  Use when {{situations, artifacts and phrasings that ask for this outcome}}, to produce {{what the run leaves}}.
   Do not use when {{near-miss}} ({{alternative}}).
-# tmpl: Triggers only: no phase, step or sequence words.
+# tmpl: What it produces, when to use it, when not (the nearest neighbour). It carries the whole trigger; no phase, step or sequence words.
 compatibility: "{{Needs shell and git.}}"
 # tmpl: CONDITIONAL. Capabilities the agent cannot assume. Otherwise delete.
 metadata:
@@ -25,7 +25,7 @@ metadata:
 
 # {{Playbook title}}
 
-<!-- tmpl: The five pieces of docs/standards/playbook-authoring/outcome-contract.md §1, in this order, before the phase table. Everything else is reference the run reads on demand. -->
+<!-- tmpl: The five pieces of docs/standards/playbook-authoring/outcome-contract.md §1, in this order, then Know-how and an optional Example. Everything else is reference the run reads on demand. The body stays well under about 5,000 tokens (a reported target); the success measure goes in evals/<name>/README.md, never here. -->
 
 {{Goal: where the run arrives, in one or two sentences.}} {{Why: the reason the owner wants it that way.}}
 
@@ -53,10 +53,13 @@ metadata:
 - **Ship:** {{the proof bars' verdict, review N/M, then each outward action on its own answer}}.
 - Ask at once when {{a blocker, or two readings that would change what is built or tested}}.
 
-## Phases
+## Know-how
 
-<!-- tmpl: One row per phase; the last column is what the main thread reads when the phase starts (tools/playbooks/phase.mjs prints it). Detail goes in references/, linked from where it is needed, with its condition. -->
+<!-- tmpl: One line per reference, each with its condition; never a bare list of topics. No step list: a short ordered checklist only where its order carries a validation. Phases, when the playbook has stops or handoffs, are headings (## S0, ## P<n>, ## Finish: the cockpit draws a run's lanes from them); numbered steps are not required. A playbook that keeps phase headings may add a phase table with a "Read on entry" column (tools/playbooks/phase.mjs prints it). -->
+- Read `shared/run-contract.md` at the start.
+- Read `references/{{name}}.md` when {{condition}}.
 
-| Phase | What it produces | Gate | Read on entry |
-|---|---|---|---|
-| {{P0 Start}} | {{run state, intake, scope line}} | {{none}} | {{shared/run-contract.md §intro}} |
+## Example
+
+<!-- tmpl: CONDITIONAL. One worked example of the run's hardest judgment, inline or in a reference. Otherwise delete. -->
+{{a case that counts beside one that does not}}

@@ -8,7 +8,7 @@
 
 | ID | Lesson | What it cost | Held by |
 |---|---|---|---|
-| EFF-01 | `SKILL.md` is an index with a "Read on entry" column; a phase's file is read when the phase starts | bug-resolution read 15.4k tokens at the start, 5.2k after; feature-development 15.9k, 3.4k after | `tools/playbooks/budget.test.mjs` |
+| EFF-01 | `SKILL.md` holds the contract and one know-how line per reference with its condition; a reference is read when its condition fires (a "Read on entry" column, where a playbook keeps phase headings, loads a phase's reads in one call) | bug-resolution read 15.4k tokens at the start, 5.2k after; feature-development 15.9k, 3.4k after | `tools/playbooks/budget.test.mjs` |
 | EFF-02 | Noisy work runs in one subagent that returns 15 lines: mapping, reproduction loops, writing and chasing e2e specs | The reproduction loop in the main thread cost about 15 % of a run (probable) | Review of the skill |
 | EFF-03 | Command output goes to a file; only the summary and the failures come back | A test run's output would stay in context and be re-read on every later call | [R-OPS-02] |
 | EFF-04 | Read only what a step needs from a ticket or host; a later check of the ticket reads its status and last update, never the whole of it | Audit of feature-development, not measured | Review of the skill |
@@ -64,9 +64,9 @@
 
 ## The debt
 
-`tools/playbooks/budget.test.mjs` fails on a skill that declares no reads, and on a reference or shared file that does not say when to read it. It reports each skill's start and pre-gate load against the targets of [context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets). The debt list is empty since plan 034, and a new skill declares its reads from its first version.
+`tools/playbooks/budget.test.mjs` fails on a skill that declares no reads (today it reads them from a "Read on entry" column), and on a reference or shared file that does not say when to read it. It reports each skill's start and pre-gate load against the targets of [context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets). The debt list is empty since plan 034, and a new skill declares its reads from its first version.
 
-A skill split into phase files keeps its `## S0` and `## P<n>` headings and a numbered line per step in `SKILL.md`: the cockpit draws a run's lanes from them (`tools/cockpit/sources/core.mjs`), and `tools/playbooks/split-skills.test.mjs` holds each step in its lane.
+Phases, when a playbook has stops or handoffs, are headings in `SKILL.md` (`## S0`, `## P<n>`, `## Finish`): the cockpit draws a run's lanes from them (`tools/cockpit/sources/core.mjs`). Numbered steps are not required; a playbook that keeps them keeps each in its lane (`tools/playbooks/split-skills.test.mjs`).
 
 ## Auditing a skill
 

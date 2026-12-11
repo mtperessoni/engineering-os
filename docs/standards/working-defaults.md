@@ -1,0 +1,71 @@
+# Working defaults
+
+> Load this when a section's "Read when" line below matches the step you are at; open only that section. Never imported: the always-loaded rules (`rules/core.md`, `rules/delivery.md`, `rules/bootstrap.md`) hold the limits and the run's contract, and these are the process defaults plan 085 moved out of them.
+
+Each section keeps the rule IDs it took over, so a citation such as `[R-AGT-02]` still resolves: [rules/index.md](../../rules/index.md) maps each ID here and keeps its override class. A playbook or a project's `overrides:` may set its own value where the class allows.
+
+- [1. Sizes, slices and progress](#1-sizes-slices-and-progress)
+- [2. Review rounds](#2-review-rounds)
+- [3. Subagents](#3-subagents)
+- [4. Context](#4-context)
+- [5. Run notes and kit memory](#5-run-notes-and-kit-memory)
+- [6. Browser checks](#6-browser-checks)
+- [7. Editing and one source](#7-editing-and-one-source)
+- [8. Tests](#8-tests)
+
+## 1. Sizes, slices and progress
+
+Read when: sizing or slicing work, writing its scope, or at a gate or a slice end. IDs: R-DEL-01, R-DEL-02, R-DEL-05, R-PROG-01.
+
+- **Sizes.** Size scales the process, never the proof. S is at most about 5 files or 30 minutes: one line of scope, no minutes estimate ([R-SCOPE-01]). M is one slice. L is more than one slice or crosses a store boundary: it gets a design review, then a short plan in `changes/NNN-<slug>/`. S and M write no plan files.
+- **Slices.** A delivery is one vertical slice of about 30 files or 2 hours; bigger work is cut into slices before any code, so each stop shows working software. One PR per delivery unless the owner chooses otherwise.
+- **Stops.** Stop and report at the end of each slice. Leftover work starts in a new session, worktree or subagent only on the owner's yes.
+- **Progress.** On work longer than one slice, every gate and slice end carries one progress line, done / left / ETA / spend, so the owner never has to ask; there is no timed report between stops.
+- **Past 1.5× the estimate.** In an unattended mode (`--hyper`, another autonomous mode, a scheduled job) it is a stop: report and wait for the owner, because nobody is watching the spend. Otherwise the progress line says so and the work goes on.
+
+## 2. Review rounds
+
+Read when: before handing back a delivery, and while its review's findings are fixed and rechecked. ID: R-REV-01 (its always-loaded line asks for the review; the rounds are here).
+
+One independent review per delivery over the combined diff ([R-REV-01], and P-REGRESSION of [R-PROOF-01]). Critical and High findings are fixed and rechecked; at most 5 rounds, or the playbook's lower cap; say `review: N/M`, M the cap that applies; stop and ask when a round is worse than the one before. What counts as worse, each playbook's cap and the Markdown-only case: [review-brief.md](../../playbooks/_shared/review-brief.md).
+
+## 3. Subagents
+
+Read when: dispatching, briefing or continuing a subagent. IDs: R-AGT-01, R-AGT-02; the model tiers are R-AGT-03 in [rules/index.md](../../rules/index.md#rules-loaded-on-their-trigger).
+
+- **When.** Use a subagent for isolation, when it keeps context the main thread should not carry: the final review, heavy reading, a phase its playbook hands over (each playbook names those phases and why, listed in [rules/index.md](../../rules/index.md#standing-approvals-and-exceptions)), or an independent slice in its own worktree.
+- **How many.** Independent subagents may run in parallel, within the project's `overrides:` width (at most 2 executors when it sets none; an approved orchestration wave, at most 3). Work that depends on another's result waits for it.
+- **Brief and return.** A subagent prompt carries goal, acceptance items, done condition and at most 5 paths; it returns at most 15 lines (done, files, tests, gaps), because the main thread reads every line.
+- **Ceiling.** A stuck agent is continued, never replaced; one at 60 calls by its own count is not stuck: it writes its state to a file and returns, and the main thread continues it by its ID while its context allows, its count restarting, else a fresh one continues from that file (and the kit, for a tests agent).
+
+## 4. Context
+
+Read when: a session grows long, or a size L phase ends. ID: R-CTX-01.
+
+Keep the context small, because every turn re-reads it: independent tool calls together, large files and diffs by range, a UI by its text snapshot before a screenshot. Size L runs one phase per session, its handoff (done, left, next step, open decisions) in the plan's log at each phase end or compaction. Past about 200k tokens, suggest /compact or a fresh session at the next slice end or topic change, with the handoff in the hand-back, never mid-task; context size never blocks the work.
+
+## 5. Run notes and kit memory
+
+Read when: a run proves a fact by execution, or a session that committed, opened a PR or posted on a ticket, PR or plan is about to end. ID: R-LEARN-01.
+
+A run writes no lessons, but a fact it proved by execution (a stack command, a login, a data recipe, a locator, a trap with the locator that worked) is kit memory, committed to the run's kit worktree when learned ([knowledge.md §11](../../playbooks/_shared/knowledge.md)), so no later agent discovers it again. A session that committed, opened a PR or posted on a ticket, PR or plan ends with its run note, so the next session knows what is left: `node "$EOS_CORE/tools/run-log/log.mjs" note`, its flags and when to write it in [knowledge-lifecycle §2](../architecture/knowledge-lifecycle.md#2-the-learning-gate).
+
+## 6. Browser checks
+
+Read when: a step checks a screen or writes a browser spec. ID: R-TEST-05.
+
+In the main thread and every subagent, reach a screen live in the browser tool (headless, signed in from a saved login file) before writing its spec, and take each new locator from the code the tool printed or a recipe, never guessed from the source, because guessed selectors made half the spec runs red (plan 071). Every report of browser work says `browser: used` or why not. The method: [browser-testing.md](../../playbooks/_shared/browser-testing.md).
+
+## 7. Editing and one source
+
+Read when: editing files, or writing a doc, a rule, a skill or a tool. IDs: R-EDIT-01, R-SSOT-01.
+
+- **Editing.** Move code by script, never by retyping, because retyping drops or alters lines; edit Markdown and HTML directly, never through a script, because a script edit of prose breaks its wording.
+- **One source.** Write each fact once, in its canonical place; reference it, never copy it, because a copy drifts from its source; never edit a generated file.
+
+## 8. Tests
+
+Read when: changing behaviour, writing a test, or handing back a slice. IDs: R-TEST-01, R-TEST-02; the proof a change ships on is [R-PROOF-01].
+
+- **Failing test first.** A behaviour change comes with a test that fails without it: write the failing test first (feature-development writes its e2e specs after its review, as its playbook says). Unit tests run offline, with fakes and a per-test timeout.
+- **When tests run.** Before handing back, run the slice's tests and the tests that import touched files. The full suite runs once per delivery at the shipping HEAD, in the background, against a recorded baseline.

@@ -24,6 +24,27 @@ export const EXCLUDED_TOOLS = ['cockpit', 'alerts', 'baseline', 'bootstrap', 'cr
  *  with run-log and eval); the import check below fails the build when a shipped tool needs any other excluded file. */
 export const SHARED_FROM_EXCLUDED = ['cockpit/prices.mjs', 'cockpit/progress.mjs', 'cockpit/sources/vault.mjs'];
 const IMPORT = /(?:from\s+|import\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
+/** Core documents shipped at the same path, `$EOS_CORE` rewritten like a skill's text (plan 085: the moved rules live there). */
+export const SHIPPED_DOCS = ['docs/standards/working-defaults.md'];
+
+/** A copied Markdown file's relative links, outside code: one that already resolves in the plugin stays; one whose Core
+ *  target ships points at the plugin's copy (the same skill's first); any other keeps its words and loses the link, so no
+ *  shipped link is dead. `rel` is the file in the plugin, `from` its Core path, `byCore` Core path -> plugin paths,
+ *  `shipped` every plugin path. */
+export function relinkMarkdown(text, { rel, from, byCore, shipped }) {
+  const pdir = path.posix.dirname(rel);
+  const isShipped = (p) => shipped.has(p) || [...shipped].some((s) => s.startsWith(`${p.replace(/\/$/, '')}/`));
+  return text.replace(/(```[\s\S]*?```|`[^`\n]*`)|(!?)\[([^\]\n]*)\]\(((?!https?:|mailto:|#)[^)\s#]+)(#[^)\s]*)?\)/g, (all, code, bang, label, target, frag = '') => {
+    if (code) return code;
+    if (isShipped(path.posix.normalize(path.posix.join(pdir, target)))) return all;
+    const goal = path.posix.normalize(path.posix.join(path.posix.dirname(from), target));
+    const cands = byCore.get(goal);
+    if (!cands) return bang ? all : label;
+    const skill = /^skills\/[^/]+\//.exec(rel)?.[0];
+    const to = cands.find((c) => skill && c.startsWith(skill)) ?? cands[0];
+    return `${bang}[${label}](${path.posix.relative(pdir, to)}${frag})`;
+  });
+}
 const TEXT_REWRITE = /\.(md|ya?ml|txt)$/;
 const SCRIPT = /\.(mjs|cjs|js|sh|ps1|bat|ts)$/;
 const TEST_PART = new Set(['fixtures', 'fixture', 'test', 'tests', '__tests__', 'node_modules']);
@@ -177,8 +198,8 @@ export function build({ core = CORE, dist = path.join(core, 'dist') } = {}) {
   const problems = checkProfile(profile, rules);
   if (problems.length) throw new Error(`profiles/team.yaml: ${problems.join('; ')}`);
 
-  const files = []; // { rel, buf } under dist/plugin
-  const add = (rel, buf) => files.push({ rel, buf: Buffer.isBuffer(buf) ? buf : Buffer.from(buf, 'utf8') });
+  const files = []; // { rel, buf, from } under dist/plugin; `from` is the Core path a copied file came from
+  const add = (rel, buf, from = null) => files.push({ rel, from, buf: Buffer.isBuffer(buf) ? buf : Buffer.from(buf, 'utf8') });
 
   // The agent types the plugin ships; their names are namespaced (`eos:<name>`) wherever a skill or agent text dispatches them.
   const agentFiles = fs.existsSync(path.join(core, 'agents')) ? fs.readdirSync(path.join(core, 'agents')).filter((f) => f.endsWith('.md')).sort() : [];
@@ -193,8 +214,14 @@ export function build({ core = CORE, dist = path.join(core, 'dist') } = {}) {
   for (const name of names) {
     for (const [rel, buf] of expected(path.join(pbRoot, name))) {
       const text = rewrite(rel, buf, types, name, [...profile.excludePlaybooks.keys()]);
-      add(`skills/${name}/${rel}`, rel === 'SKILL.md' ? forceManualInvocation(text) : text);
+      const from = rel.startsWith('shared/') ? `playbooks/_shared/${rel.slice('shared/'.length)}` : `playbooks/${name}/${rel}`;
+      add(`skills/${name}/${rel}`, rel === 'SKILL.md' ? forceManualInvocation(text) : text, from);
     }
+  }
+
+  // Core documents the shipped text reads at `${CLAUDE_PLUGIN_ROOT}/<path>` (plan 085: the working defaults the rules moved to).
+  for (const rel of SHIPPED_DOCS) {
+    if (fs.existsSync(path.join(core, rel))) add(rel, rewrite(rel, fs.readFileSync(path.join(core, rel)), types), rel);
   }
 
   // Agents: the name key stays; the body's dispatches of the other types are namespaced like the skills'.
@@ -203,16 +230,24 @@ export function build({ core = CORE, dist = path.join(core, 'dist') } = {}) {
     const text = fs.readFileSync(path.join(core, 'agents', f), 'utf8');
     const end = text.search(/\r?\n---/);
     const split = end < 0 ? text.length : end;
-    add(`agents/${f}`, text.slice(0, split) + namespaceAgents(text.slice(split), types));
+    add(`agents/${f}`, text.slice(0, split) + namespaceAgents(text.slice(split), types), `agents/${f}`);
     agents.push({ file: `agents/${f}`, tools: fmValue(text, 'tools'), model: fmValue(text, 'model') });
   }
 
   // Runtime tools.
   const tools = runtimeTools(core);
-  for (const [rel, src] of tools) add(`tools/${rel}`, fs.readFileSync(src));
+  for (const [rel, src] of tools) add(`tools/${rel}`, fs.readFileSync(src), `tools/${rel}`);
+
+  // Relative links of the copied Markdown point at the plugin's copy of their Core target, or lose the link when it does not ship.
+  const byCore = new Map();
+  for (const f of files) if (f.from) byCore.set(f.from, [...(byCore.get(f.from) ?? []), f.rel]);
+  const shipped = new Set(files.map((f) => f.rel));
+  for (const f of files) {
+    if (f.from && /\.md$/.test(f.rel)) f.buf = Buffer.from(relinkMarkdown(f.buf.toString('utf8'), { rel: f.rel, from: f.from, byCore, shipped }), 'utf8');
+  }
 
   // Rules, hooks, manifest.
-  add('rules/team.md', generateTeamRules(profile, rules));
+  add('rules/team.md', generateTeamRules(profile, rules, { docs: SHIPPED_DOCS.filter((d) => fs.existsSync(path.join(core, d))) }));
   const hooks = hooksJson();
   add('hooks/hooks.json', `${JSON.stringify(hooks, null, 2)}\n`);
   add('.claude-plugin/plugin.json', `${JSON.stringify({

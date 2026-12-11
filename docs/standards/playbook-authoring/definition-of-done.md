@@ -8,8 +8,8 @@ Judged at review until a lint row runs them ([eval-types §1](../evaluation/eval
 
 | ID | Check |
 |---|---|
-| PB-DOD-07 | No harness tool names or harness syntax in `SKILL.md`, phase files or assets; harness notes only in `references/harness-notes.md` |
-| PB-DOD-08 | `SKILL.md` opens with the five pieces of [outcome-contract §1](outcome-contract.md#1-the-contract): goal and why, Done when, hard limits, gotchas, stops |
+| PB-DOD-07 | No harness tool names or harness syntax in `SKILL.md`, references or assets; harness notes only in `references/harness-notes.md` |
+| PB-DOD-08 | The shape of [outcome-contract §1](outcome-contract.md#1-the-contract): a frontmatter `description` that says what the playbook produces, when to use it and when not; a `SKILL.md` body that opens with the five pieces (goal and why, Done when, hard limits, gotchas, stops), then know-how lines each with its condition and an optional example; no step list unless its order carries a validation (phases, when the playbook has stops or handoffs, are headings; numbered steps are not required); the body well under about 5,000 tokens (a reported target); the success measure in `evals/<name>/README.md`, not in run text |
 | PB-DOD-11 | A playbook that changes or tests code holds P-AC, P-DESIGN and P-REGRESSION in its Done when, each with the tool that refuses its gate ([outcome-contract §2](outcome-contract.md#2-the-proof-bars)) |
 | PB-DOD-13 | `G-SCOPE` passes before the first repository edit and first dispatch, alone or folded into the go-ahead sheet ([gates-and-evidence.md §3](gates-and-evidence.md#3-standard-gates)), or the playbook says it never edits or dispatches |
 | PB-DOD-23 | The playbook's eval cases cover its outcomes: each proof bar, each owner stop, each hard limit, graded on what the run produced ([outcome-contract §6](outcome-contract.md#6-how-a-playbook-is-tested)); an uncovered outcome is listed as a limitation |
@@ -27,7 +27,7 @@ Each rule of [rules/index.md](../../../rules/index.md) that a playbook implement
 | R-SCOPE-01 | `G-SCOPE`, on its own or folded into the go-ahead sheet (GT-04, GP-06), before the first repository edit |
 | R-SCOPE-03, R-DEL-03 | Out of scope on the go-ahead; `X-SCOPE` |
 | R-EVID-01 | Claims labelled confirmed or probable in what the owner reads ([gates-and-evidence §6](gates-and-evidence.md#6-claims-confirmed-or-probable)) |
-| R-OUT-01 | `· outward` steps behind the ship stop, approved in the acting session (GT-03) |
+| R-OUT-01 | `· outward` actions behind the ship stop, approved in the acting session (GT-03) |
 | R-GIT-01, R-OPS-01, R-DOCK-01 | Hard limits held by the guard hook `tools/hooks/guard.mjs`, registered per profile by `tools/hooks/install-hooks.mjs`; H-1 |
 | R-SAFE-01 | `X-SAFETY`; GE-03 |
 | R-TEST-01..R-TEST-03, R-OPS-02 | The P-REGRESSION proof: red at the base, green at the shipping HEAD, the suite against the base; a test is never loosened to pass; `X-REPEAT` |

@@ -27,25 +27,25 @@ rules:
   R-SAFE-01: keep
   R-LANG-01: keep
   R-ACCT-01: "drop: it reads the owner's user-level account map and is enforced by account-guard, a hook the plugin does not ship; a team keeps its own identities"
-  R-TEST-01: keep
-  R-SSOT-01: keep
   R-PROJ-01: keep
-  R-LEARN-01: keep
-  R-PROG-01: keep
+  R-REV-01: keep
+  R-TEST-03: keep
+  R-TOOL-01: "drop: rtk is the owner's token proxy; a team does not require it, and a developer who runs it keeps its own hook"
+  R-OPS-02: keep
+  # Moved to docs/standards/working-defaults.md by plan 085; the plugin ships that file, and a kept line names its section.
   R-DEL-01: keep
   R-DEL-02: keep
-  R-DEL-03: keep
   R-DEL-05: keep
-  R-REV-01: keep
+  R-PROG-01: keep
   R-AGT-01: keep
   R-AGT-02: keep
   R-CTX-01: keep
-  R-TEST-02: keep
-  R-TEST-03: keep
+  R-LEARN-01: keep
   R-TEST-05: keep
-  R-TOOL-01: "drop: rtk is the owner's token proxy; a team does not require it, and a developer who runs it keeps its own hook"
   R-EDIT-01: keep
-  R-OPS-02: keep
+  R-SSOT-01: keep
+  R-TEST-01: keep
+  R-TEST-02: keep
   R-DEL-04: keep
   R-DEL-06: keep
   R-AGT-03: keep

@@ -41,6 +41,8 @@ test('its contract names the three proof bars, and no rule exempts it from the f
   for (const bar of ['P-AC', 'P-DESIGN', 'P-REGRESSION']) assert.match(done, new RegExp(`\\*\\*${bar}`), `${bar} in Done when`);
   assert.match(done, /full_suite/);
   for (const heading of ['Done when', 'Hard limits', 'Gotchas', 'Stops']) assert.match(skill(), new RegExp(`^## ${heading}\\r?$`, 'm'));
-  const rules = ['index.md', 'delivery.md'].map((f) => fs.readFileSync(path.join(CORE, 'rules', f), 'utf8')).join('\n');
+  // Plan 085: the full-suite clause lives in R-PROOF-01 (core.md), the process defaults in working-defaults.md.
+  const rules = [...['index.md', 'core.md', 'delivery.md'].map((f) => path.join('rules', f)), path.join('docs', 'standards', 'working-defaults.md')]
+    .map((f) => fs.readFileSync(path.join(CORE, f), 'utf8')).join('\n');
   assert.doesNotMatch(rules, /pr-feedback[^\n]*(full suite only|own scope)/);
 });
