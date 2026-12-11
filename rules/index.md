@@ -1,6 +1,12 @@
 # Rules index
 
-Never imported. The always-loaded files are `bootstrap.md`, `core.md` and `delivery.md`, which the owner's global instructions import in every session, one line per rule (`ID: sentence`) with its intent and reason; everything else about a rule is here: the standing approvals and exceptions the rules point to, the detail plan 076 moved out of them, the text of the rules that load only on their trigger, and the IDs that were merged. The override classes, sets and enforcement were approved with the rule pack (OD-2, ADR-0012 A-D4); the 2026-11-06 cleanup of `changes/002-playbooks-v0.3/rules-changes.md` merged, moved and rewrote rules without changing any class; plan 076 (2026-12-09) cut the always-loaded text to intent and reason, added R-PROOF-01, and moved R-ART-01, R-ART-02 and R-TOOL-01 to the rules loaded on their trigger, without changing any class; R-PROOF-01, R-ART-01 and R-ART-02 (which had no row) carry a class proposed by plan 076, for the owner to confirm.
+Never imported. The always-loaded files are `bootstrap.md`, `core.md` and `delivery.md`, which the owner's global instructions import in every session, one line per rule (`ID: sentence`) with its intent and reason; everything else about a rule is here: the standing approvals and exceptions the rules point to, the detail plan 076 moved out of them, the text of the rules that load only on their trigger, and the IDs that were merged. The override classes, sets and enforcement were approved with the rule pack (OD-2, ADR-0012 A-D4); the 2026-11-06 cleanup of `changes/002-playbooks-v0.3/rules-changes.md` merged, moved and rewrote rules without changing any class; plan 076 (2026-12-09) cut the always-loaded text to intent and reason, added R-PROOF-01, and moved R-ART-01, R-ART-02 and R-TOOL-01 to the rules loaded on their trigger, without changing any class; R-PROOF-01, R-ART-01 and R-ART-02 (which had no row) carry a class proposed by plan 076, for the owner to confirm; plan 085 (2026-12-11, D10) kept in them only the limits and the run's contract, merged R-DEL-03 (a default) into R-SCOPE-03 (a default), cut R-REV-01 to its one line, and moved the process defaults, R-TEST-01 and R-TEST-02 among them, to [working-defaults.md](../docs/standards/working-defaults.md) ([Moved to the working defaults](#moved-to-the-working-defaults)); each moved ID keeps its row and its class there, so no class changed.
+
+- [core.md](#coremd) and [delivery.md](#deliverymd): the always-loaded rules
+- [Standing approvals and exceptions](#standing-approvals-and-exceptions)
+- [Rules loaded on their trigger](#rules-loaded-on-their-trigger)
+- [Merged IDs](#merged-ids)
+- [Moved to the working defaults](#moved-to-the-working-defaults) and [Counts](#counts)
 
 **Columns.** Trigger: `always`, a path glob, a `step:` name or a `skill:` name. Class: `invariant` (`override: never`) or `default` (`override: project`), defined in [project-isolation §5](../docs/architecture/project-isolation.md#5-when-projects-differ--the-variance-model). Set: `generic` (the architecture depends on it) or `pack` (the owner's working rules). Enforcement: a hook, a tool check or a permission rule, or `advisory`. Added: 2026-11-06 for every row unless its Origin says otherwise. The Kit column (the obsolete `ai-starter-kit` catalog) was dropped by plan 076.
 
@@ -12,9 +18,9 @@ Never imported. The always-loaded files are `bootstrap.md`, `core.md` and `deliv
 
 | ID | Trigger | Class | Set | Enforcement | Origin |
 |---|---|---|---|---|---|
-| R-SCOPE-01 | always | invariant | pack | advisory (the go-ahead sheet of each playbook enforces it for that playbook only) | global instructions, "Scope and slicing"; text changed by OD-10; absorbed R-SCOPE-02 on 2026-11-06; autonomous-mode clause on 2026-11-07 ([ADR-0014](../docs/decisions/ADR-0014-autonomous-bug-runs.md)); `--hyper` named as one on 2026-11-10 ([ADR-0015](../docs/decisions/ADR-0015-hyper-mode.md)); standing approvals moved to [Standing approvals and exceptions](#standing-approvals-and-exceptions) by plan 076 |
+| R-SCOPE-01 | always | invariant | pack | advisory (the go-ahead sheet of each playbook enforces it for that playbook only) | global instructions, "Scope and slicing"; text changed by OD-10; absorbed R-SCOPE-02 on 2026-11-06; autonomous-mode clause on 2026-11-07 ([ADR-0014](../docs/decisions/ADR-0014-autonomous-bug-runs.md)); `--hyper` named as one on 2026-11-10 ([ADR-0015](../docs/decisions/ADR-0015-hyper-mode.md)); standing approvals moved to [Standing approvals and exceptions](#standing-approvals-and-exceptions) by plan 076; scaled by size (one line for S, no minutes estimate) by plan 085 (D5, D10), 2026-12-11 |
 | R-PROOF-01 | always | invariant | generic | partial: `checks.mjs g4` (bug-resolution's reproduction green at HEAD, the verify block at each tree's HEAD), `verify.mjs suite` against the base, and `checks.mjs outward`, which refuses a hyper push or PR while an AC row is not confirmed at HEAD or a design row is open or missing (plan 076 slice 2); the rest advisory until plan 076 slice 5 | owner request 2026-12-09, [plan 076](../changes/076-outcome-contracts/plan.md): the three proof bars of [outcome-contract §2](../docs/standards/playbook-authoring/outcome-contract.md#2-the-proof-bars), stated in no always-loaded rule before (audit F-02); P-DESIGN measured on the bound frames, at the states and widths they show, by plan 079 (decision 4), 2026-12-10 |
-| R-SCOPE-03 | always | default | pack | advisory | memory feedback |
+| R-SCOPE-03 | always | default | pack | advisory | memory feedback; absorbed R-DEL-03 (defects first) by plan 085 (D10), 2026-12-11 |
 | R-ASK-01 | always | default | pack | advisory | memory feedback; `--hyper` clause on 2026-11-10 ([ADR-0015](../docs/decisions/ADR-0015-hyper-mode.md)), moved to [Standing approvals and exceptions](#standing-approvals-and-exceptions) by plan 076 |
 | R-EVID-01 | always | invariant | generic | advisory | P6; history |
 | R-OUT-01 | always | invariant | generic | partial: user-level `ask` rules for git push, the Bitbucket API and six Jira write tools, and those `tools/hooks/install-hooks.mjs` adds per profile (`gh pr` create, merge, review, edit and comment; `gh api` with a method or body flag; ClickUp, Confluence and Drive-share writes; plan 078 decision 3), which still prompt in bypass mode (a host call a Node script makes, such as `_shared/host-github.md`'s, is seen by none of them); `checks.mjs outward` refuses an outward action with no owner answer, and `ledger.mjs validate` fails its `side_effect` line | global instructions, "Editing"; text changed by OD-12, by plan 021 D1 (a scheduled job's `publishes: true`) and by plan 042 (`--hyper`: push and PR only, [ADR-0015](../docs/decisions/ADR-0015-hyper-mode.md)); exceptions moved below by plan 076 |
@@ -24,29 +30,15 @@ Never imported. The always-loaded files are `bootstrap.md`, `core.md` and `deliv
 | R-SAFE-01 | always | invariant | generic | advisory | global instructions, "Docs and review" |
 | R-ACCT-01 | always | invariant | pack | partial: `tools/hooks/account-guard.mjs` (PreToolUse, user level, on the user-level map, never a tracked file) blocks commits, pushes, MCP calls and writes that cross contexts or carry a forbidden address, and a claude.ai connector in a context that is not its Claude login's; the login itself is never judged (owner 2026-11-15); the identity itself comes from `~/.gitconfig` includes by remote, with the owner's personal address as the default outside the map (owner decision 2026-11-08). It does not see commands hidden in quotes, and a commit made outside Claude has only the git identity | owner request 2026-11-08: an audit found one work identity on another context's remotes and a forbidden address in a tracked agent memory |
 | R-LANG-01 | always | default | pack | advisory | memory feedback |
-| R-TEST-01 | always | default | pack | advisory | global instructions, "Tests" |
-| R-SSOT-01 | always | invariant | generic | advisory | P2 |
 | R-PROJ-01 | always | invariant | generic | advisory: no path-scoped Read or Edit permission rule was found in the user settings on 2026-11-06 (project settings not checked); the resolver's exit 1 or 2 stops a playbook at S0 | P5 |
-| R-LEARN-01 | step: delivery or playbook run end; a session's hand-back after a commit, PR or post on a subject | default | generic | advisory (G-LEARN in playbooks) | knowledge-lifecycle §2; absorbed the bootstrap "Learning gate" paragraph on 2026-11-06; the run note (`tools/run-log`, plan 007) added 2026-11-07, beside the session digest the SessionEnd hook writes; extended to any session that changes a subject by plan 035, 2026-11-09; lessons moved to the run audit by plan 056 (D2), 2026-11-18; the note's flags and semantics moved to [knowledge-lifecycle §2](../docs/architecture/knowledge-lifecycle.md#2-the-learning-gate) by plan 076; a fact proved by execution is kit memory, written when learned, by plan 079 (decision 7), 2026-12-10 |
-| R-PROG-01 | always | default | pack | advisory | history: "what is left?" pings |
 
 ## delivery.md
 
 | ID | Trigger | Class | Set | Enforcement | Origin |
 |---|---|---|---|---|---|
-| R-DEL-01 | step: slicing | default | pack | advisory | global instructions; history (owner asked for a single PR) |
-| R-DEL-02 | step: slice end | invariant | pack | advisory | global instructions, "Executing" |
-| R-DEL-03 | step: audit or review findings | default | pack | advisory | global instructions, "Scope and slicing" |
-| R-DEL-05 | step: sizing | default | pack | advisory | global instructions, "Scope and slicing" |
-| R-REV-01 | step: review | invariant | pack | advisory | global instructions, "Docs and review"; the worse-round arithmetic, the playbook caps and the Markdown-only case moved to [review-brief.md](../playbooks/_shared/review-brief.md) by plan 076 |
-| R-AGT-01 | step: subagent dispatch | default | pack | advisory | global instructions, "Executing"; the per-playbook phase list moved below by plan 076 |
-| R-AGT-02 | step: subagent dispatch | default | pack | advisory | global instructions, "Executing"; at the ceiling the main thread continues the same agent by its ID while its context allows, by plan 079 (decision 6), 2026-12-10 |
-| R-CTX-01 | always (tool calls); step: size L phase end, or a slice end or topic change past ~200k context | default | pack | advisory; the cockpit's ALR-CONTEXT shows the 200k point; the harness auto-compacts near ~390k as the net (user settings `autoCompactWindow`); batching, the 200k hand-off and the net added 2026-11-07 (plan 006 log) | global instructions, "Executing" |
-| R-TEST-02 | step: handing back a slice | default | pack | advisory; `verify.mjs suite` runs the full suite against the base | global instructions, "Tests" |
+| R-REV-01 | always | invariant | pack | advisory | global instructions, "Docs and review"; the worse-round arithmetic, the playbook caps and the Markdown-only case moved to [review-brief.md](../playbooks/_shared/review-brief.md) by plan 076; cut to one line by plan 085, its round cap and worse-round stop in [working-defaults §2](../docs/standards/working-defaults.md#2-review-rounds) |
 | R-TEST-03 | step: test edit | invariant | pack | advisory | global instructions, "Tests" |
-| R-TEST-05 | always | default | pack | partial: the testing agents' own isolated, headless browser server (`agents/eos-*.md`, `tools/browser/mcp-server.mjs`), `config-check`'s browser-mcp check, and the kit's `npm run check` (no fixed sleep, network idle or element ref); the rest advisory | owner request 2026-12-03, [plan 071](../changes/071-explore-then-codify/plan.md): in 64 runs e2e was about half the busy time, spec runs half red, and the browser tool ran in 2. Its measured gain is checked by plan 071 slice 6 ([EFF-29]); the method moved to [browser-testing.md](../playbooks/_shared/browser-testing.md) by plan 076 |
-| R-EDIT-01 | step: file edit | default | pack | advisory | global instructions, "Editing" |
-| R-OPS-02 | step: long, background or test command | invariant | pack | advisory | global instructions, "Executing"; absorbed R-TEST-04 on 2026-11-06 |
+| R-OPS-02 | step: long, background or test command | invariant | pack | advisory | global instructions, "Executing"; absorbed R-TEST-04 on 2026-11-06; cut to one line by plan 085 |
 
 ## Standing approvals and exceptions
 
@@ -58,7 +50,7 @@ The always-loaded rules state the intent; the standing approvals and exceptions 
 - **R-OPS-01.** `alert-resolution` also stops another session's leftover by PID, through its tool, once the proof passes.
 - **R-PROJ-01.** `alert-resolution` covers this machine's projects for processes, worktrees and the run records their alerts name, and edits no tracked file.
 - **R-ACCT-01.** Any of the owner's Claude logins may run any context; the tools a session uses (git, MCP, connectors) are the context's (owner, 2026-11-15).
-- **R-AGT-01, the phases each playbook hands over** (one subagent at a time; each playbook says where): `bug-resolution` its reproduction, its diagnosis and its fix through final verification, plus the fidelity judge (read-only, at G1); `feature-development` its map, plan draft, build and e2e; `ticket-tester` its plan, proof and fix; the agent that wrote a run's browser specs, continued by its ID for the Kit retro at Finish (`playbooks/_shared/dod.md` §1); a wave of an approved orchestration plan (`playbooks/product/references/orchestration.md`): tasks with disjoint `owns` and finished `depends_on`, each in its own worktree, on the model tier the plan names, the owner's yes on the plan sheet being the yes for the wave.
+- **R-AGT-01, the phases each playbook hands over** (each playbook says where; independent ones may run in parallel within the project's `overrides:` width, [working-defaults §3](../docs/standards/working-defaults.md#3-subagents)): `bug-resolution` its reproduction, its diagnosis and its fix through final verification, plus the fidelity judge (read-only, at G1); `feature-development` its map, plan draft, build and e2e; `ticket-tester` its plan, proof and fix; the agent that wrote a run's browser specs, continued by its ID for the Kit retro at Finish (`playbooks/_shared/dod.md` §1); a wave of an approved orchestration plan (`playbooks/product/references/orchestration.md`): tasks with disjoint `owns` and finished `depends_on`, each in its own worktree, on the model tier the plan names, the owner's yes on the plan sheet being the yes for the wave.
 
 ## Rules loaded on their trigger
 
@@ -88,7 +80,42 @@ A merged ID is never reused; a citation of it resolves to the rule named here.
 
 R-SCOPE-02: merged into R-SCOPE-01 on 2026-11-06 (the numbered decision sheet).
 R-TEST-04: merged into R-OPS-02 on 2026-11-06 (output to a file, only failures and the summary in context).
+R-DEL-03: merged into R-SCOPE-03 on 2026-12-11 by plan 085 (defects first: the smallest fix with its test, restructuring separate). Origin: global instructions, "Scope and slicing".
+
+## Moved to the working defaults
+
+Plan 085 (D10, 2026-12-11) moved these process defaults out of the always-loaded files into [working-defaults.md](../docs/standards/working-defaults.md), read when a section's "Read when" line matches. Each ID stays valid: its line here names its section, and its row keeps its class, set, enforcement and origin; its trigger is the section's "Read when" line. A moved ID is never reused.
+
+R-DEL-01: moved to `docs/standards/working-defaults.md` §1 (slices of about 30 files or 2 hours, one PR per delivery).
+R-DEL-02: moved to `docs/standards/working-defaults.md` §1 (a stop at each slice end; past 1.5× the estimate a stop in an unattended mode, a progress line otherwise, D5).
+R-DEL-05: moved to `docs/standards/working-defaults.md` §1 (sizes S, M and L; S has no minutes estimate, D5).
+R-PROG-01: moved to `docs/standards/working-defaults.md` §1 (a progress line at each gate and slice end; no 15-minute report, D5).
+R-AGT-01: moved to `docs/standards/working-defaults.md` §3 (subagents for isolation, in parallel when independent within the `overrides:` width, D5).
+R-AGT-02: moved to `docs/standards/working-defaults.md` §3 (the brief, the 15-line return, the 60-call ceiling).
+R-CTX-01: moved to `docs/standards/working-defaults.md` §4 (context kept small; the 200k hand-off).
+R-LEARN-01: moved to `docs/standards/working-defaults.md` §5 (kit memory when learned; the run note).
+R-TEST-05: moved to `docs/standards/working-defaults.md` §6 (explore live before the spec; locators from the tool's code; the method in `playbooks/_shared/browser-testing.md`).
+R-EDIT-01: moved to `docs/standards/working-defaults.md` §7 (code moved by script, prose edited directly).
+R-SSOT-01: moved to `docs/standards/working-defaults.md` §7 (each fact once; never edit a generated file).
+R-TEST-01: moved to `docs/standards/working-defaults.md` §8 (the failing test first; unit tests offline, with fakes and a per-test timeout).
+R-TEST-02: moved to `docs/standards/working-defaults.md` §8 (the related tests before each hand-back; the full suite once per delivery at the shipping HEAD, against a recorded baseline).
+
+| ID | Trigger | Class | Set | Enforcement | Origin |
+|---|---|---|---|---|---|
+| R-DEL-01 | working-defaults §1 | default | pack | advisory | global instructions; history (owner asked for a single PR) |
+| R-DEL-02 | working-defaults §1 | invariant | pack | advisory | global instructions, "Executing"; the 1.5× stop kept only in unattended modes, a progress line otherwise, by plan 085 (D5) |
+| R-DEL-05 | working-defaults §1 | default | pack | advisory | global instructions, "Scope and slicing"; no minutes estimate for S by plan 085 (D5) |
+| R-PROG-01 | working-defaults §1 | default | pack | advisory | history: "what is left?" pings; the 15-minute report retired by plan 085 (D5) |
+| R-AGT-01 | working-defaults §3 | default | pack | advisory | global instructions, "Executing"; the per-playbook phase list moved to [Standing approvals and exceptions](#standing-approvals-and-exceptions) by plan 076; "one subagent at a time" retired by plan 085 (D5) |
+| R-AGT-02 | working-defaults §3 | default | pack | advisory | global instructions, "Executing"; at the ceiling the main thread continues the same agent by its ID while its context allows, by plan 079 (decision 6), 2026-12-10 |
+| R-CTX-01 | working-defaults §4 | default | pack | advisory; the cockpit's ALR-CONTEXT shows the 200k point; the harness auto-compacts near ~390k as the net (user settings `autoCompactWindow`); batching, the 200k hand-off and the net added 2026-11-07 (plan 006 log) | global instructions, "Executing" |
+| R-LEARN-01 | working-defaults §5 | default | generic | advisory (G-LEARN in playbooks) | knowledge-lifecycle §2; absorbed the bootstrap "Learning gate" paragraph on 2026-11-06; the run note (`tools/run-log`, plan 007) added 2026-11-07, beside the session digest the SessionEnd hook writes; extended to any session that changes a subject by plan 035, 2026-11-09; lessons moved to the run audit by plan 056 (D2), 2026-11-18; the note's flags and semantics moved to [knowledge-lifecycle §2](../docs/architecture/knowledge-lifecycle.md#2-the-learning-gate) by plan 076; a fact proved by execution is kit memory, written when learned, by plan 079 (decision 7), 2026-12-10 |
+| R-TEST-05 | working-defaults §6 | default | pack | partial: the testing agents' own isolated, headless browser server (`agents/eos-*.md`, `tools/browser/mcp-server.mjs`), `config-check`'s browser-mcp check, and the kit's `npm run check` (no fixed sleep, network idle or element ref); the rest advisory | owner request 2026-12-03, [plan 071](../changes/071-explore-then-codify/plan.md): in 64 runs e2e was about half the busy time, spec runs half red, and the browser tool ran in 2. Its measured gain is checked by plan 071 slice 6 ([EFF-29]); the method moved to [browser-testing.md](../playbooks/_shared/browser-testing.md) by plan 076 |
+| R-EDIT-01 | working-defaults §7 | default | pack | advisory | global instructions, "Editing" |
+| R-SSOT-01 | working-defaults §7 | invariant | generic | advisory | P2 |
+| R-TEST-01 | working-defaults §8 | default | pack | advisory | global instructions, "Tests" |
+| R-TEST-02 | working-defaults §8 | default | pack | advisory; `verify.mjs suite` runs the full suite against the base | global instructions, "Tests" |
 
 ## Counts
 
-17 core rules, 13 delivery rules, 7 rules loaded on their trigger, 2 merged IDs. 16 invariants (R-SCOPE-01, R-PROOF-01, R-EVID-01, R-OUT-01, R-GIT-01, R-OPS-01, R-OPS-02, R-OPS-03, R-SAFE-01, R-SSOT-01, R-PROJ-01, R-ACCT-01, R-ART-01, R-TEST-03, R-DEL-02, R-REV-01), 21 defaults. 9 generic (R-SSOT-01, R-PROJ-01, R-EVID-01, R-SAFE-01, R-OUT-01, R-LEARN-01, R-PROOF-01, R-ART-01, R-ART-02), 28 pack. Five invariants have a partial non-prompt enforcement (R-PROOF-01, R-OUT-01, R-OPS-03, R-ACCT-01, R-ART-01); the other eleven are advisory, which OD-2 accepted.
+13 core rules, 3 delivery rules, 7 rules loaded on their trigger, 13 moved to the working defaults, 3 merged IDs. 16 invariants (R-SCOPE-01, R-PROOF-01, R-EVID-01, R-OUT-01, R-GIT-01, R-OPS-01, R-OPS-02, R-OPS-03, R-SAFE-01, R-SSOT-01, R-PROJ-01, R-ACCT-01, R-ART-01, R-TEST-03, R-DEL-02, R-REV-01), 20 defaults. 9 generic (R-SSOT-01, R-PROJ-01, R-EVID-01, R-SAFE-01, R-OUT-01, R-LEARN-01, R-PROOF-01, R-ART-01, R-ART-02), 27 pack. Five invariants have a partial non-prompt enforcement (R-PROOF-01, R-OUT-01, R-OPS-03, R-ACCT-01, R-ART-01); the other eleven are advisory, which OD-2 accepted.

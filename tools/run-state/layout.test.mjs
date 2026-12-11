@@ -13,7 +13,8 @@ test('the closed statuses are one list, kept in layout.mjs and re-exported by le
 });
 
 const T = { timeout: 20000 };
-const CONTRACT = path.resolve(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'run-contract.md');
+// The Layout bullet of contract §4e lives in run-records.md (plan 085 S2a).
+const CONTRACT = path.resolve(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'run-records.md');
 const made = [];
 after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
 const runDir = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-layout-')); made.push(d); return d; };

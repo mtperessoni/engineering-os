@@ -1,7 +1,7 @@
 # Subagent records
 
 Read when: the run dispatches its first subagent, waits on one, or one returns cut off or is gone.
-Part of the run contract: §4d. The rest of the contract is `shared/run-contract.md`; its §4b holds the records every step keeps.
+Part of the run contract: §4d. The rest of the contract is `shared/run-contract.md`; the records every step keeps are its §4 and `shared/run-records.md`.
 
 ### 4d. Subagent records
 

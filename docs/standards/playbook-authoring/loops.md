@@ -17,7 +17,7 @@ Start with the simplest kind that removes a wait. Move a loop down the table onl
 
 ## 2. The five parts of every loop
 
-Every loop states all five, in its step or its phase file. A loop that misses one is a review finding.
+Every loop states all five, where the playbook describes it (its contract, a gotcha or its know-how). A loop that misses one is a review finding.
 
 - **LP-01 Goal a command decides.** The loop ends when an exit code, a gate check (`ledger.mjs`, `checks.mjs`), a host read-back or the independent checker of LP-04 says so, never when the author judges its own work done. A goal that needs judgment ("the screen looks right") is a human gate, not a loop.
 - **LP-02 A cap.** The loop names its limit from `exceptions.md` §3 or a tighter one, and the exit it takes there (`X-REPEAT`, `X-BUDGET`, a question). A re-ask, a redraft or a round that can repeat on the owner's answer is a loop too and needs a cap.

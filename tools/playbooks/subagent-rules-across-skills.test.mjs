@@ -70,7 +70,7 @@ test('every browser runs headless unless the owner asks to watch: in the rule an
 
 // Plan 074 slice 1: runs queue only on a single-holder resource; widths are project-overridable defaults.
 test('several runs go side by side and queue only for a single-holder resource', T, () => {
-  const c = read('_shared', 'run-contract.md');
+  const c = read('_shared', 'run-setup.md'); // contract §1a moved to run-setup.md (plan 085 S2a)
   // Review 1/1: local stacks, builds and suites still never overlap across the session's runs.
   assert.match(c, /a local stack, a local build and a full suite never overlap the way `shared\/workspace\.md` §3 item 6 forbids, two local stacks never bind one port, and at most two local stacks run at once unless the environment map names another number/);
   assert.match(read('_shared', 'workspace.md'), /while a full suite of any run of the session is running/);

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseRules, readRules, loadProfile, checkProfile, filterRules, generateTeamRules } from './rules.mjs';
+import { parseRules, readRules, loadProfile, checkProfile, filterRules, generateTeamRules, pluginDocPaths } from './rules.mjs';
 
 const T = { timeout: 5000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -16,13 +16,22 @@ const SOURCE = [
   '',
   '| R-AAA-01 | table row, not a rule line |',
   'R-OLD-09: merged into R-BBB-02.',
+  'R-MOV-08: moved to working-defaults §1 (a process default read on demand).',
   'R-CCC-03: Third rule.',
 ].join('\n');
 
 test('parseRules takes the ID and the line of each rule line and skips table rows and merged IDs', T, () => {
-  const rules = parseRules(SOURCE);
+  const rules = parseRules(SOURCE).filter((r) => !r.moved);
   assert.deepEqual(rules.map((r) => r.id), ['R-AAA-01', 'R-BBB-02', 'R-CCC-03']);
   assert.equal(rules[0].line, 'R-AAA-01: First rule, with `code` and a : colon.');
+});
+
+// Plan 085 review: an ID moved to docs/standards/working-defaults.md is an alias line the profile must still classify.
+test('parseRules marks a moved ID, and checkProfile requires the profile to classify it', T, () => {
+  const moved = parseRules(SOURCE).filter((r) => r.moved);
+  assert.deepEqual(moved.map((r) => r.id), ['R-MOV-08']);
+  const p = loadProfile('profile: t\nrules:\n  R-AAA-01: keep\n  R-BBB-02: keep\n  R-CCC-03: keep\n');
+  assert.match(checkProfile(p, parseRules(SOURCE)).join('\n'), /R-MOV-08.*not classified/);
 });
 
 test('loadProfile reads keep and drop with its reason; a value that is neither fails', T, () => {
@@ -51,12 +60,20 @@ test('the real team profile leaves out alert-resolution, housekeeping and cron',
 });
 
 test('checkProfile reports a rule the profile does not list and a profile ID no rule has', T, () => {
-  const rules = parseRules(SOURCE);
+  const rules = parseRules(SOURCE).filter((r) => !r.moved);
   const p = loadProfile('profile: t\npreamble: "x"\nrules:\n  R-AAA-01: keep\n  R-BBB-02: "drop: why"\n  R-ZZZ-99: keep\n');
   const problems = checkProfile(p, rules);
   assert.equal(problems.length, 2);
   assert.match(problems.join('\n'), /R-CCC-03.*not classified/);
   assert.match(problems.join('\n'), /R-ZZZ-99.*no rule/);
+});
+
+test('pluginDocPaths names a shipped doc from the plugin root, once, and leaves other and rooted paths alone', T, () => {
+  const d = ['docs/standards/wd.md'];
+  assert.equal(pluginDocPaths('R-X-01: see `docs/standards/wd.md` §1.', d), 'R-X-01: see `${CLAUDE_PLUGIN_ROOT}/docs/standards/wd.md` §1.');
+  assert.equal(pluginDocPaths('a `$EOS_CORE/docs/standards/wd.md` b `docs/other.md` c `x/docs/standards/wd.md`', d), 'a `$EOS_CORE/docs/standards/wd.md` b `docs/other.md` c `x/docs/standards/wd.md`');
+  const p = loadProfile('profile: t\nrules:\n  R-AAA-01: keep\n');
+  assert.match(generateTeamRules(p, [{ id: 'R-AAA-01', line: 'R-AAA-01: `docs/standards/wd.md`' }], { docs: d }), /^R-AAA-01: `\$\{CLAUDE_PLUGIN_ROOT\}\/docs\/standards\/wd\.md`$/m);
 });
 
 test('filterRules keeps the listed rule lines byte for byte and in source order', T, () => {
@@ -78,7 +95,9 @@ test('generateTeamRules marks itself generated, prints the preamble, then only k
 
 test('the real team profile classifies every rule of rules/*.md, every drop has a reason, and the output is a subset of the source', T, () => {
   const rules = readRules(path.join(CORE, 'rules'));
+  // Plan 085: 16 always-loaded rules, 7 loaded on their trigger and 13 moved to the working defaults; merged IDs are no rules.
   assert.ok(rules.length >= 30, `found ${rules.length} rules`);
+  assert.ok(rules.find((r) => r.id === 'R-AGT-02')?.moved, 'a moved ID is classified as a moved rule');
   const profile = loadProfile(fs.readFileSync(path.join(CORE, 'profiles', 'team.yaml'), 'utf8'));
   assert.deepEqual(checkProfile(profile, rules), []);
   const dropped = [...profile.rules].filter(([, v]) => !v.keep);

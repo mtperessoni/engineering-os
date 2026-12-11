@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { build, isSemver, EXCLUDED_TOOLS } from './build.mjs';
+import { build, isSemver, EXCLUDED_TOOLS, relinkMarkdown } from './build.mjs';
 
 const T = { timeout: 60000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -54,11 +54,14 @@ test('the owner-only playbooks of the profile are not skills, and no remaining s
   for (const n of OWNER_ONLY) assert.ok(!skills.includes(n), `${n} must not ship`);
   // The Vault sync and the term-list derive are the owner's tools: the plugin's copy of the text no longer names them (see the
   // mode-aware test below), so every tool a skill names must ship.
+  // Plan 085 review: any shipped text's `${CLAUDE_PLUGIN_ROOT}/tools/…` or `…/docs/…` path, of any extension, must ship
+  // (the working defaults the rules moved to are read there).
   const lacking = [];
   for (const f of walk(P)) {
-    if (!f.startsWith('skills/') || !/\.md$/.test(f)) continue;
-    for (const m of read(f).matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/(tools\/[A-Za-z0-9_./-]+?\.mjs)/g)) if (!fs.existsSync(path.join(P, m[1]))) lacking.push(`${f}: ${m[1]}`);
+    if (!/\.md$/.test(f)) continue;
+    for (const m of read(f).matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/((?:tools|docs)\/[A-Za-z0-9_./-]*[A-Za-z0-9_])/g)) if (!fs.existsSync(path.join(P, m[1]))) lacking.push(`${f}: ${m[1]}`);
   }
+  assert.deepEqual([...new Set(lacking.map((l) => l.replace(/^[^:]+: /, '')))], []);
   assert.deepEqual(lacking, []);
   for (const dir of ['alerts', 'housekeeping', 'cron', 'vault']) assert.ok(!fs.existsSync(path.join(P, 'tools', dir)), `tools/${dir}`);
 });
@@ -234,6 +237,33 @@ test('tools carry the runtime tools and none of the tests, fixtures, cockpit or 
   assert.ok(!files.includes('plugin/build.mjs') && !files.includes('plugin/rules.mjs'), 'the build tooling stays in Core');
 });
 
+test('relinkMarkdown keeps a link that resolves, points one at the shipped copy, unlinks the rest, and skips code', T, () => {
+  const byCore = new Map([['docs/standards/wd.md', ['docs/standards/wd.md']], ['playbooks/_shared/b.md', ['skills/a/shared/b.md', 'skills/z/shared/b.md']]]);
+  const shipped = new Set(['docs/standards/wd.md', 'skills/a/shared/b.md', 'skills/z/shared/b.md', 'skills/z/shared/c.md']);
+  const text = '[c](c.md) [wd](../../docs/standards/wd.md#6-x) [gone](../../docs/decisions/A.md) `[k](../../x.md)`';
+  assert.equal(relinkMarkdown(text, { rel: 'skills/z/shared/b.md', from: 'playbooks/_shared/b.md', byCore, shipped }),
+    '[c](c.md) [wd](../../../docs/standards/wd.md#6-x) gone `[k](../../x.md)`');
+  assert.equal(relinkMarkdown('[b](../../playbooks/_shared/b.md)', { rel: 'docs/standards/wd.md', from: 'docs/standards/wd.md', byCore, shipped }),
+    '[b](../../skills/a/shared/b.md)');
+});
+
+// Plan 085 review: a relative Markdown link in a shipped text resolves inside the plugin; one whose Core target does not
+// ship is unlinked (its text stays), and one to a shipped Core doc points at the plugin's copy.
+test('every relative link of a shipped Markdown file resolves inside the plugin, the working defaults included', T, () => {
+  const dead = [];
+  for (const f of walk(P)) {
+    if (!/\.md$/.test(f)) continue;
+    const text = read(f).replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+    for (const m of text.matchAll(/\]\(((?!https?:|mailto:|#)[^)\s#]+)(?:#[^)\s]*)?\)/g)) {
+      if (!fs.existsSync(path.resolve(P, path.dirname(f), m[1]))) dead.push(`${f} -> ${m[1]}`);
+    }
+  }
+  assert.deepEqual(dead, []);
+  assert.ok(fs.existsSync(path.join(P, 'docs', 'standards', 'working-defaults.md')), 'the working defaults ship');
+  assert.match(read('skills/bug-resolution/shared/browser-testing.md'), /\]\(\.\.\/\.\.\/\.\.\/docs\/standards\/working-defaults\.md#6-browser-checks\)/);
+  assert.match(read('rules/team.md'), /^R-AGT-02: moved to `\$\{CLAUDE_PLUGIN_ROOT\}\/docs\/standards\/working-defaults\.md` §3 /m);
+});
+
 test('every relative import of a shipped script resolves inside the plugin', T, () => {
   const missing = [];
   for (const f of walk(path.join(P, 'tools'))) {
@@ -262,7 +292,14 @@ test('rules/team.md is generated from the profile and the SessionStart script pr
   assert.doesNotMatch(text, /^R-TOOL-01:/m);
   const { execFileSync } = await import('node:child_process');
   const out = execFileSync(process.execPath, [path.join(P, 'tools', 'plugin', 'print-rules.mjs')], { encoding: 'utf8', timeout: 10000, windowsHide: true });
-  assert.equal(out, text);
+  // Plan 085 review 2: a rule line names a shipped doc through the plugin root, which the hook prints as the plugin's own
+  // folder, so a team session never reads the developer's repository for it.
+  assert.doesNotMatch(text, /(?<!\/)docs\/standards\/working-defaults\.md/, 'no bare path in team.md');
+  assert.match(text, /^R-SCOPE-01:[^\n]*`\$\{CLAUDE_PLUGIN_ROOT\}\/docs\/standards\/working-defaults\.md` §1/m);
+  assert.match(text, /^R-AGT-02: moved to `\$\{CLAUDE_PLUGIN_ROOT\}\/docs\/standards\/working-defaults\.md` §3 /m);
+  const abs = P.replace(/\\/g, '/');
+  assert.equal(out, text.split('${CLAUDE_PLUGIN_ROOT}').join(abs));
+  assert.ok(fs.existsSync(path.join(P, 'docs', 'standards', 'working-defaults.md')));
 });
 
 test('INVENTORY.md lists each hook command and each script the plugin can execute, with its hash', T, () => {

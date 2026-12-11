@@ -28,7 +28,7 @@ export const SCOPE = [
 // Each rule restated in other words: its fingerprint, and the file or files it lives in.
 export const RULES = [
   { id: 'ceiling', rule: 'subagent ceiling, as a count ([R-AGT-02], contract §4b)', re: /\b60 calls by (?:your|its) (?:own )?count\b|\breach 60 calls\b/i,
-    canonical: ['rules/delivery.md', 'playbooks/_shared/run-contract.md'] },
+    canonical: ['docs/standards/working-defaults.md', 'playbooks/_shared/run-contract.md'] },
   { id: 'no-new-red', rule: 'a changed regression test needs no new red only when no executed line changes', re: /changes? no executed line/i,
     canonical: ['playbooks/bug-resolution/assets/fix-brief.md'] },
   { id: 'main-checkout-recheck', rule: 'main checkouts snapshot (E-S5) and its recheck at each hand-back', re: /main checkouts?[^.]{0,40}\b(?:as (?:recorded )?in|against) E-S5|recheck(?:ed)? (?:each|the) main checkouts?/i,

@@ -84,5 +84,5 @@
 | BP-26 | R | Develop with two instances: one helps write and refine the skill, a fresh one with the skill loaded runs real tasks; bring what it missed back to the first, and gather teammates' use | Our evals run the skill in a fresh session; the final review goes to a separate agent ([R-AGT-01]) | [Develop Skills iteratively with Claude](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices#develop-skills-iteratively-with-claude) |
 
 [R-OUT-01]: ../../../rules/core.md
-[R-TEST-01]: ../../../rules/core.md
+[R-TEST-01]: ../../../rules/index.md#moved-to-the-working-defaults
 [R-AGT-01]: ../../../rules/delivery.md

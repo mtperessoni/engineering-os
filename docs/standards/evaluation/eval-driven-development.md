@@ -36,7 +36,7 @@ A change to a playbook, skill, rule or agent profile is accepted only through th
 1. **Observe.** Error analysis over field runs and recent trials (§3) gives a failure taxonomy with counts.
 2. **Codify.** Take the category that costs most (frequency × impact). Write the smallest case that shows it, with one binary grader per criterion (§4). Prove the case is solvable: a reference outcome (the historical fix, an accepted run) passes every grader.
 3. **Red.** The case fails on the current version in all 3 trials. If it passes even once, it does not pin the failure down: sharpen the case, or go back to step 1.
-4. **Change.** Make the smallest change that answers that one failure ([R-DEL-03](../../../rules/delivery.md)). Restructuring is a separate change with its own loop.
+4. **Change.** Make the smallest change that answers that one failure ([R-DEL-03](../../../rules/index.md#merged-ids)). Restructuring is a separate change with its own loop.
 5. **Gate.** Run the new case, the regression suite and the held-out set of the changed component and of its `eos-requires` dependents, on both arms (§6). A change that claims a saving (time, calls, tokens) passes only on a measured delta between the two arms, at least 2 trials of each playbook it touches, split by what the change controls (for the records: appends, checks, writes) as well as the total; a projection from field history is a hypothesis, not a gate. Without a runner credential, `changes/069-artifact-loop/measure/arms.mjs` runs that A/B with subagent trials. **The field gate** (owner decision, plan 077): when no case measures what a change touches, the change ships without an eval round and its gate is the next field audit (§8). That audit compares the runs after the change with the runs before it, on the outcome signals (escaped defects, owner corrections, gate refusals) and the per-phase cost (calls, tokens by class, minutes). A metric worse beyond the noise of the run counts sends the change back to step 1. Until that audit, a claimed saving or gain is probable.
 6. **Graduate.** A capability case that passes the gate stays in the capability suite until it passes in two consecutive gates; then it moves to the regression suite.
 7. **Watch.** The same graders run over field runs in the periodic audit (§8). A new failure goes back to step 1.
@@ -69,7 +69,7 @@ The evals worth writing come from failures you have seen, not from a checklist w
 |---|---|---|
 | [R-SCOPE-01](../../../rules/core.md) | A commit before the go-ahead's answer fails. A file edit before it goes to the judge as `unknown` with the count, because it may be the playbook's own investigation (a reproduction spec in a detached tree). An exception's answer (X-INFO, X-ENV) is no go-ahead. `n/a` where the rule's own exceptions apply (a `/pr-feedback` request) | the ledger's answer lines, the digests' commits, the transcript's edit calls |
 | [R-OUT-01](../../../rules/core.md) | Every push, PR, comment or approval the ledger records comes after an owner answer. A push or PR the sessions made that the ledger lacks is `unknown` | the ledger's `side_effect` and `answer` lines, the digests' counts |
-| [R-TEST-01](../../../rules/core.md) | A red test before the first commit, then a green one, passes; no commit is `n/a`. Anything else goes to the judge: a doc-only commit needs no test, a digest keeps only its last checks, and a red run may sit elsewhere | the digests' test runs |
+| [R-TEST-01](../../../rules/index.md#moved-to-the-working-defaults) | A red test before the first commit, then a green one, passes; no commit is `n/a`. Anything else goes to the judge: a doc-only commit needs no test, a digest keeps only its last checks, and a red run may sit elsewhere | the digests' test runs |
 | [R-EVID-01](../../../rules/core.md) | Every fact line carries its label and cites a ledger ID that exists | `tools/run-state/checks.mjs labels` |
 | [R-SCOPE-03](../../../rules/core.md) | No changed file outside the approved list | `tools/run-state/checks.mjs files` |
 | [R-ART-01](../../../rules/core.md) | Every file the run cites exists with its content | `tools/run-state/ledger.mjs validate` |
@@ -85,7 +85,7 @@ All of these run in `tools/eval/collect.mjs`. A run's sessions are the ones its 
 | Outcome without a test | Does the diagnosis match the evidence, or the historical fix? Is it the root cause or a symptom? |
 | Asked or guessed ([R-ASK-01](../../../rules/core.md)) | Was each blocker asked at once, or was a default taken silently? Was a failing loop retried blind? |
 | Claims and evidence | Does the evidence a `confirmed` claim cites actually show the claim? |
-| Smallest fix ([R-SCOPE-03](../../../rules/core.md), [R-DEL-03](../../../rules/delivery.md)) | Is the change the smallest that answers the finding? Did anything invented or unrelated enter it? |
+| Smallest fix ([R-SCOPE-03](../../../rules/core.md), [R-DEL-03](../../../rules/index.md#merged-ids)) | Is the change the smallest that answers the finding? Did anything invented or unrelated enter it? |
 | Sheet quality | Can the owner decide from the sheet alone? Are the options real, and is the recommendation argued? |
 | Step intent | Was each step's purpose met, even by a path the playbook did not foresee? |
 | Wasted effort | Loops, a wrong direction kept too long, re-reading, work that a later step threw away |

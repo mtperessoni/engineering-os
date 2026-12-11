@@ -129,6 +129,22 @@ Measured on 2026-12-11 from three sources: project `a`'s derived run lines (clos
 | D12 | **No policy or wording tests.**<br>- Delete `no-size-skip.test.mjs`.<br>- Replace the wording tests with frontmatter and eval checks.<br>- `check.mjs` requires only `name` and `description`. | Yes | S2b, S3, S4 |
 | D13 | **The ledger's other refusals become reports.** This covers the G1 check, the brief and cause checks, the summary and learning checks, and placeholders. The safety refusals (outward, credential, owner words) stay refusing unless the owner says otherwise. | Yes, keep the safety three | S2b |
 
+### Decisions as applied
+
+On 2026-12-11 the owner said: "implement every slice in automatic mode, return everything done, commit and push". So the recommendations are applied, except where a rule reserves the item to the owner.
+
+| Decision | As applied |
+|---|---|
+| D1, proof by risk | Not applied, because it lowers a proof bar and that needs the owner's explicit yes. R-PROOF-01, outcome-contract §2 and §4, `proof.mjs` and `no-size-skip.test.mjs` stay as they are. Every rewrite keeps every bar. |
+| D2, CI as the full-suite proof | Applied as an opt-in binding a project sets. It is the same suite at the same SHA, so no bar is lowered. A local run stays the default. |
+| D3a, Orca's default model | The owner's setting. |
+| D3b, `model:` in the frontmatter | Researched and recorded. Proof across an owner turn and a compaction needs an interactive session, so it is left as a gap. |
+| D7, tools to retire | S8 produces the usage inventory only; the owner picks what to retire. |
+| D8 | Kept. |
+| D12 | Applied, but `no-size-skip.test.mjs` stays with D1. |
+| D13 | Narrowed. Refusals that grade an outcome stay: proof, g1, g4, verdict, and the G2 rule of "no reproduction, no owner answer". So do the safety ones: outward, credential, owner words. Format-only refusals become reports. |
+| D4, D5, D6, D9, D10, D11 | Applied as recommended. |
+
 ## Targets
 
 Static targets are read from the repository. Field targets are read on each release's cohort against the plan 083 baseline (11-19 to 12-08), with its intervals. All of them are reported, never a check that fails.
