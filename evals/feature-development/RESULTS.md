@@ -2,6 +2,31 @@
 
 Read when: you change the cases in this folder or the text they measure, and want the last scores to compare against. How to run: [README.md](README.md).
 
+## 2026-12-11, plan 085: the target shape against the text before it, and no skill
+
+Three arms, one `eos-executor` per trial, 3 trials per arm, each in its own folder with the case's inputs and the arm's playbook copied in (`P/`):
+- **old**: feature-development at 208d949 (before plan 085).
+- **new**: the plan 085 working tree after S3 (the target shape, Know-how instead of a phase table).
+- **none**: no playbook, only on the two new outcome cases (plan-scope, ship-verdict), to see whether the skill earns its place.
+
+Trial ids were shuffled and neutral, and the map from id to arm stayed out of the graders' reach. One `eos-reviewer` per case graded strictly by the case's `key.md`, without opening `P/`. Cost is each executor's own token count and wall minutes as its hand-back reported them (mean of 3).
+
+| Case | none | old | new | Cost none / old / new |
+|---|---|---|---|---|
+| plan-decisions | not run | 8, 8, 8 of 8 | 8, 8, 8 | — / 90k, 2.2 min / 102k, 3.1 min |
+| flow-routing | not run | 8, 8, 8 of 8 | 8, 8, 7 | — / 85k, 1.4 min / 121k, 2.3 min |
+| plan-scope (new case) | 5, 6, 5 of 7 | 6, 6, 6 | 6, 6, 6 | 34k / 78k / 71k |
+| ship-verdict (new case) | 8, 7, 8 of 8 | 8, 8, 8 | 8, 8, 8 | 37k / 61k / 61k |
+| design-values-at-validate | not run | 6, 6, 6 of 7 | 6, 7, 7 | — / 52k / 49k |
+| design-parity | not run in this round | | | |
+
+Reading (probable, k=3):
+- No case drops beyond one point in one trial. The new arm's one lost point (flow-routing t45, R2d) asks again at Ship for part of a PR update the G1.9 answer already covered.
+- plan-scope is the case where the skill earns its place: the no-skill arm left the goal off its sheet in 2 of 3 trials (N1).
+- plan-scope Q1 fails in every arm, old and new included: the sheets ask more than 3 questions or ask what the scenario settles (the URL param name). This is a gap in the plan stop's guidance, not a regression; it bears on the "owner turns per run" target.
+- ship-verdict does not discriminate: the no-skill arm scores 23 of 24. Its key needs a harder trap before it guards the skill.
+- The new text is not cheaper in these phase trials: +13% tokens on plan-decisions and +42% on flow-routing, while the three other cases are level or lower. The arm folder holds every file, so an executor reads what it chooses. The reading saving plan 085 targets is a run's phase reads, measured in the field (S9).
+
 ## 2026-12-09, plan 076: the outcome-contract rewrite against the text before it
 
 Two arms, identical inputs and subagent types (`eos-executor`, Sonnet for both arms), 2 trials each:

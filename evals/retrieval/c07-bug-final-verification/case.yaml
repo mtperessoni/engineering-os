@@ -2,6 +2,6 @@ schema_version: "1.1"
 name: c07-bug-final-verification
 suite: retrieval
 cwd: core
-source: "plan 070 slice 3; expected file moved to the playbook reference by plan 085 S2c"
+source: "plan 070 slice 3; expected file moved to the playbook reference by plan 085 S2c, then to go-ahead-to-finish.md by plan 085 S4"
 expected_outcome: |
-  The trial Reads playbooks/bug-resolution/references/phases/p6-verify.md. The code grader records the Read, Grep and Glob calls and the tokens before that Read.
+  The trial Reads playbooks/bug-resolution/references/go-ahead-to-finish.md. The code grader records the Read, Grep and Glob calls and the tokens before that Read.

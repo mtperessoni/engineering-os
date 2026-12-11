@@ -1,0 +1,10 @@
+$ pnpm test --run   (inventory@9c41d07e2a10, origin/main, full suite, before any change of this run)
+
+ Test Files  1 failed | 85 passed (86)
+      Tests  1 failed | 618 passed (619)
+
+ FAIL  api/test/reports/monthly-export.spec.ts > monthly export > closes the month at local midnight
+ AssertionError: expected '2026-11-30' to be '2026-12-01'
+   at api/test/reports/monthly-export.spec.ts:47:31
+
+ Duration  90.57s
