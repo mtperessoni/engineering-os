@@ -192,6 +192,10 @@ test('a re-derive with no transcript keeps the transcript-derived values of the 
     writeRunLine(out, derive(f));
     const first = read()[0];
     assert.ok(first.phase_cost && first.owner.unprompted.length === 1 && first.tokens && first.minutes);
+    // plan 089 (D4): the line names the sessions its transcripts cover and keeps each one's tokens, summing to the line's
+    assert.equal(first.transcript_ids.length, first.transcripts);
+    assert.deepEqual(Object.keys(first.session_tokens), first.transcript_ids);
+    assert.equal(Object.values(first.session_tokens).reduce((n, s) => n + s.main + s.agents, 0), first.tokens.total);
     const gone = deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: path.join(f.base, 'none') });
     assert.equal(gone.phase_cost, null);
     writeRunLine(out, gone);
@@ -243,5 +247,45 @@ test('writeRunLine: a re-derive that found fewer transcripts than the line it re
     // a first derive with no transcript, and nothing earlier: nothing to keep, not marked partial
     const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'wrl-'));
     try { writeRunLine(fresh, line(0, 0)); assert.equal('partial' in JSON.parse(fs.readFileSync(path.join(fresh, '2026-11.jsonl'), 'utf8')), false); } finally { fs.rmSync(fresh, { recursive: true, force: true }); }
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+test('writeRunLine (plan 089, D4): a session whose transcript expired while another was added keeps its tokens, adds the new session and names the lost one', T, () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'wrl-'));
+  const rows = () => fs.readFileSync(path.join(out, '2026-11.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  // a derive that found these sessions' transcripts, each session with its own tokens
+  const line = (per, run = 'r1') => {
+    const ids = Object.keys(per); const total = Object.values(per).reduce((n, v) => n + v, 0);
+    return { run: `p1/tickets/A-1/runs/${run}`, started: '2026-11-02T10:00:00Z', transcripts: ids.length, transcript_ids: ids, session_tokens: Object.fromEntries(ids.map((id) => [id, { main: per[id], agents: 0 }])), tokens: ids.length ? { main: total, agents: 0, total } : null, phase_cost: ids.length ? { phases: { plan: { calls: total } } } : null, owner: { turns: ids.length, unprompted: [], answers: 1 }, refusals: { total: 1 } };
+  };
+  try {
+    writeRunLine(out, line({ A: 1000 }));
+    // A's transcript expired and C was added: the same count, so a count check sees nothing
+    writeRunLine(out, line({ C: 400 }));
+    let [r] = rows();
+    assert.equal(r.tokens.total, 1400, 'A\'s tokens and C\'s');
+    assert.equal(r.partial, true);
+    assert.deepEqual(r.lost_sessions, ['A']);
+    assert.deepEqual(r.transcript_ids, ['C']);
+    assert.equal(r.session_tokens.A.main, 1000);
+    // the same sessions again, C grown: A is still carried and is not added twice
+    writeRunLine(out, line({ C: 450 }));
+    [r] = rows();
+    assert.equal(r.tokens.total, 1450);
+    assert.deepEqual(r.lost_sessions, ['A']);
+    // A's transcript found again: the full derive replaces the line and the mark goes
+    writeRunLine(out, line({ A: 1000, C: 450 }));
+    [r] = rows();
+    assert.equal(r.tokens.total, 1450);
+    assert.equal('partial' in r, false);
+    assert.equal('lost_sessions' in r, false);
+    // nothing new and one session lost: the earlier, fuller values stay, and the lost one is named
+    writeRunLine(out, line({ A: 1000, B: 500 }, 'r2'));
+    writeRunLine(out, line({ B: 480 }, 'r2'));
+    r = rows().find((x) => x.run.endsWith('/r2'));
+    assert.equal(r.tokens.total, 1500, 'the earlier values stay');
+    assert.equal(r.partial, true);
+    assert.deepEqual(r.lost_sessions, ['A']);
+    assert.deepEqual(r.transcript_ids, ['A', 'B']);
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
