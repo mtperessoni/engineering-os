@@ -8,7 +8,7 @@
 
 ## 1. Gates
 
-A **gate** is a transition something later depends on: an owner decision, or an outcome a tool can check. Anything else is the model's own check and is not recorded as a gate. A playbook names each gate once, in its contract (Done when or Stops), with its type, what passes it and what refuses it (one line, as `playbooks/_shared/gates.md` shows). Gate IDs: `G<n>` or `G-<NAME>` for playbook gates; `G-SCOPE`, `G-SLICE`, `G-DOD` for the standard gates (§3).
+A **gate** is a transition something later depends on: an owner decision, or an outcome a tool can check. Anything else is the model's own check and is not recorded as a gate. A playbook names each gate once, in its contract (Done when or Stops), with its type, what passes it and what refuses it; a reference writes it in the form `playbooks/_shared/gates.md` §5 states (the outcome, the check that grades it, what a fail does). Gate IDs: `G<n>` or `G-<NAME>` for playbook gates; `G-SCOPE`, `G-SLICE`, `G-DOD` for the standard gates (§3).
 
 ## 2. Gate types
 

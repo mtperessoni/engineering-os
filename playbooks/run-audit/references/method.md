@@ -24,7 +24,7 @@ Read when: the Know-how of `SKILL.md` points at a section below. A section says,
   - **The first failure**: the last gate passed before the first failed gate, step taken back or deviation.
   - **Per playbook**: medians, contract failures and unknowns, the first-failure matrix.
 
-`G1.1 · check · pass: collect.json exists with one entry per run folder of the period, and the script exited 0 · on fail: the X-DEP exit (shared/exceptions.md); the sheet says the code pass did not run, and no judge runs · record: E-P1`
+**G1.1 (check).** Passes when `collect.json` holds one entry per run folder of the period and `collect.mjs` exited 0. Graded by the script's exit and its output. On a fail, the `X-DEP` exit (`shared/exceptions.md`): the sheet says the code pass did not run, and no judge runs. Record: `E-P1`.
 
 ## 3. Judges
 
@@ -34,7 +34,7 @@ The judges grade what code cannot: judgment, intent, quality (standard §4, §5)
 - **Dispatch.** By default one `eos-reviewer` per run, so its context holds that run's transcripts and its verdict lines fit its return, within the parallel width the project's `overrides:` sets. Each brief, written to `subagents/judge-<n>-brief.md` before the dispatch, names `references/judge-rubric.md`, `<run>/evidence/collect.json`, the run folder, the transcripts folder `collect.mjs` read and the Core checkout (`$EOS_CORE`, to read the playbook at the run's commit), and asks for only the verdict lines of the rubric's §3 and its closing line.
 - **Returns.** A judge's lines go unchanged to `subagents/judge-<n>-verdicts.jsonl` (contract §4b), then the `step` line with `agent` (its ID), `brief` and `closing`: the verdict file and the step line are the whole record. When every judge is back, the verdict lines counted by `v` and the `fail` lines' run, criterion and note go to `evidence/p2-summary.txt`.
 
-`G2.1 · evidence · pass: every run of work/judged.txt has a line for each J criterion, a U line for each contract unknown it has in collect.json, and its first and good notes, or is under Not checked with the reason · on fail: the missing runs go to Not checked · record: E-P2, evidence/p2-summary.txt`
+**G2.1 (evidence).** Passes when every run of `work/judged.txt` has a line for each J criterion, a U line for each contract unknown it has in `collect.json`, and its `first` and `good` notes, or is under Not checked with the reason. Graded by the run's reading of the verdict files and `evidence/p2-summary.txt`. On a fail, the missing runs go to Not checked. Record: `E-P2`, `evidence/p2-summary.txt`.
 
 ## 4. Error analysis and the sheet
 
@@ -46,7 +46,7 @@ The judges grade what code cannot: judgment, intent, quality (standard §4, §5)
 - **The sheet.** `assets/findings-sheet.md` filled into `sheets/findings.md`. Every Facts line, scorecard row and finding line ends with its label (contract §7): code facts are confirmed with E-P1; a judge's verdict is probable with E-P2, the judges being advisory until calibrated; a category count is confirmed with E-P3, a count over records. The R-SCOPE-01 and R-OUT-01 checks the judges left `unknown` are one Facts line, their count and where they are, not a list. An owner check, when asked, is answered pass or fail (standard §4), and a fail joins the findings.
 - **Calibration sample**, only when asked (standard §7): 20 pairs of run and criterion, for one or two criteria, those furthest from blocking in `calibrate.mjs` (fewest blind labels first), drawn from judged pairs no finding cites and from playbooks with at least 3 judged runs, because a finding or a small scorecard rate shows the verdict. Half come from runs with a contract `unknown` or a first failure, half from the rest; a pair's weight is its stratum's pairs divided by the pairs drawn from it, so the rates hold over all runs, and a stratum with fewer pairs gives what it has. The seed and the weights go on the step line. Each pair shows the run's path as `collect.json` prints it and the criterion's question, never the verdict. `checks.mjs labels` runs on what is printed.
 
-`G3.1 · human · pass: the owner answered each finding A, B or C, and each owner check or sample pair the owner asked for · on fail: an unanswered finding stays B (watch) and an unanswered owner check stays unknown; both are listed in the report, and nothing is drafted for them · record: E-G3.1, the answer lines`
+**G3.1 (human).** Passes when the owner answered each finding A, B or C, and each owner check or sample pair the owner asked for. Graded by the owner's answers. On a fail, an unanswered finding stays B (watch) and an unanswered owner check stays unknown; both are listed in the report, and nothing is drafted for them. Record: `E-G3.1`, the answer lines.
 
 ## 5. Finish
 

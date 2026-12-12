@@ -5,7 +5,7 @@ Part of the run contract: §5. The rest of the contract is `shared/run-contract.
 
 ## 5. Gates
 
-`G<id> · <check | evidence | human> · pass: <predicate over evidence and the run state> · on fail: <step, exit or Finish> · record: <evidence ID and file>`
+A reference writes each gate as a paragraph opening with its ID and type (check, evidence or human) in bold, **G1 (evidence).**, then: what passes it, the outcome in one or two sentences; what grades it, by name (a tool, the owner's answer, or a named record; the tool's `--help` and refusal message hold its flags); what a fail does, in one clause; and its record (evidence ID, files). No delimiter syntax is required.
 
 - Each evaluation appends one `gate` line. A human gate passes only on the owner's own answer in this session; an outward action only on the answer in the session that acts ([R-OUT-01]). An open item blocks only the steps that depend on it.
 - **Human gates**: evaluation standing answers and the outward count are §5a, in `shared/sheets.md`; read it before the first human gate.

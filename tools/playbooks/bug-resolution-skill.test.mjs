@@ -87,10 +87,19 @@ test('the phase headings carry the gates the tools read', T, () => {
   assert.match(read('tools', 'cockpit', 'progress.mjs'), /'bug-resolution': \{ G1: 'reproduced', 'G-REPRO': 'reproduced', G2: 'approved', G4: 'verified', G5: 'shipped' \}/);
 });
 
-test('every gate has its pass rule in a reference', T, () => {
-  const r = refs();
-  for (const g of ['G-PRE', 'G1', 'G-REPRO', 'G-HANDOFF', 'G2', 'G4', 'G5']) assert.match(r, new RegExp(`^\`${g} · (human|evidence) · pass:`, 'm'), g);
-  assert.match(r, /G1 · evidence · pass:[^\n]*checks\.mjs g1 <run> exits 0/);
+// Plan 086 S8: a gate is written as its outcome and the check that grades it (shared/gates.md §5), in no fixed grammar;
+// the guard is that each gate the contract names is defined in a reference, with its type and its grader.
+const gateIds = (text) => new Set([...text.matchAll(/\bG(?:-[A-Z]+|\d+(?:\.\d+)?)\b/g)].map((m) => m[0]));
+const gateParagraph = (text, id) => text.split(/\r?\n/).find((l) => l.trimStart().startsWith(`**${id} (`)) ?? '';
+
+test('every gate a phase heading or Stops line names is defined in a reference with its type and the check that grades it', T, () => {
+  const s = bug('SKILL.md');
+  const named = gateIds(`${[...s.matchAll(/^## P\d.*$/gm)].map((m) => m[0]).join('\n')}\n${section(s, 'Stops')}`);
+  for (const g of ['G-PRE', 'G1', 'G-REPRO', 'G-HANDOFF', 'G2', 'G4', 'G5']) assert.ok(named.has(g), `${g} is named by a phase heading or the Stops`);
+  const r = `${refs()}\n${shared('dod.md')}`;
+  for (const g of named) assert.match(gateParagraph(r, g), new RegExp(`^\\s*\\*\\*${g.replace('.', '\\.')} \\((human|evidence|check)\\)\\.\\*\\*[^\\n]*Graded by `), `${g}: a reference paragraph with its type and its grader`);
+  const graders = (g) => gateParagraph(r, g).split('Graded by ')[1] ?? '';
+  for (const [g, checks] of [['G1', ['`checks.mjs g1`', '`ledger.mjs` refuses']], ['G4', ['`checks.mjs g4`', '`checks.mjs proof`', '`ledger.mjs` refuses']], ['G2', ['`ledger.mjs` refuses']]]) for (const c of checks) assert.ok(graders(g).includes(c), `${g} is graded by ${c}`);
 });
 
 test('every Know-how read exists, and every link and cited reference or asset resolves', T, () => {

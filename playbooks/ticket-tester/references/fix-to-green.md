@@ -23,7 +23,7 @@ Fill `assets/fix-sheet.md` into `sheets/fix.md`, short enough to answer at a gla
 
 The sheet also names the **regression guard** (§5), its estimate, and `Done when:` (the items of [R-SCOPE-01]). The answer is recorded verbatim; a blanket "go" is A with every recommended option.
 
-`G-FIX · human · pass: item 1 A, or B with its changes applied, reprinted and answered A; one option per finding; every offered item answered · on fail: item 1 C ends P6, the findings go to Next, and Finish runs · record: E-G-FIX, sheets/fix.md, the answer lines`
+**G-FIX (human).** Passes when the owner approved the fix sheet: item 1 A (or B, applied, reprinted and answered A), one option per finding, and every offered item answered. Graded by the owner's answers. On a fail, item 1 C ends P6, the findings go to Next, and Finish runs. Record: `E-G-FIX`, `sheets/fix.md`, the answer lines.
 
 On pass: write `approved-files.txt` (contract §2c), put the fix sheet's estimate on the G-FIX pass line as `state: {fix_estimate_min: <n>}` (its own key: `estimate_min` stays the run's scope estimate, beside its total elapsed time, contract §6a): `ledger.mjs append` moves `stop_at_min` from that estimate, as contract §6a says, and prints it on the `budget:` line. Never write `stop_at_min` by hand.
 
@@ -52,7 +52,7 @@ A fix is green only when the whole ticket is re-proved at the commit that would 
 - **Design parity**: the parity specs of the screens whose files the fix changed, rerun at the fix HEAD.
 - **The verdict**, recomputed by `checks.mjs verdict` (`references/checks-and-proofs.md` §5); each fixed finding is `fixed`, `still failing` or `not re-tested` (§7), written in `evidence/fix/round-<n>/green.md`.
 
-`G-GREEN · evidence · pass: every finding the fix sheet took is fixed; no new finding; every full-suite failure at the fix HEAD in the baseline; build, lint and typecheck green or each failure in the baseline; every row confirmed at the fix HEAD or not run as a default the final sheet shows; one HEAD for all of it, the one the last review round read with no open Critical or High (checks.mjs review) · on fail: the next round (**Rounds**): step 25 with the delta, a new finding shown and needing its A at G-FIX; after the second round, X-REPEAT and the final sheet with what is still open · record: E-G-GREEN, evidence/fix/round-<n>/green.md, verification/ac-matrix.md`
+**G-GREEN (evidence).** Passes when the whole ticket is green at one fix HEAD, the one the last review round read with no open Critical or High: every finding the fix sheet took is fixed and there is no new finding; build, lint and typecheck green or each failure in the baseline; every full-suite failure at the fix HEAD in the baseline; every row confirmed at the fix HEAD, or not run as a default the final sheet shows. Graded by `checks.mjs review` for the review at that HEAD and the run's reading of the round's records. On a fail, the next round (**Rounds**): step 25 with the delta, a new finding shown and needing its A at G-FIX; after the second round, `X-REPEAT` and the final sheet with what is still open. Record: `E-G-GREEN`, `evidence/fix/round-<n>/green.md`, `verification/ac-matrix.md`.
 
 On pass, or at the round limit: steps 21 to 24 again, the final sheet for the fix HEAD (§6).
 

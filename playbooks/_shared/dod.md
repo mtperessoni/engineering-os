@@ -15,7 +15,7 @@ The tail of a run (the report, the label fixes, the final-message draft, the run
 
 ## 2. G-DOD
 
-`G-DOD · evidence · pass: every DOD-n of the playbook has an evidence ID in the ledger, and H-1 to H-5 hold · on fail: complete the item, or list it under Not done with outcome partial · record: E-G-DOD, the DoD table in report.md`
+**G-DOD (evidence).** Passes when every DOD-n of the playbook has an evidence ID in the ledger and H-1 to H-5 hold. Graded by `ledger.mjs validate` for H-1 to H-5 and the run's DoD table for the rest. On a fail, complete the item, or list it under Not done with outcome `partial`. Record: `E-G-DOD`, the DoD table in `report.md`.
 
 | ID | Run-hygiene item |
 |---|---|
@@ -48,7 +48,7 @@ Defaults, side effects and time are told once, in `final-message.md` (§5), neve
 
 ## 4. G-LEARN
 
-`G-LEARN · evidence · pass: the note's candidate is chosen: one line with its evidence ID when a gate failed, a deviation was taken, the owner corrected the run or the Kit retro found a gap in Core's kit, else none · on fail: choose it · record: E-G-LEARN`
+**G-LEARN (evidence).** Passes when the run note's candidate is chosen: one line with its evidence ID when a gate failed, a deviation was taken, the owner corrected the run or the Kit retro found a gap in Core's kit, else none. Graded by the run's reading of its ledger. On a fail, choose it. Record: `E-G-LEARN`.
 
 A run writes no lessons and no `learning` entry ([R-LEARN-01]): `run-audit` reads the ledger's fails, exits and deviations itself. A fact the run proved by execution is kit memory instead, already committed to the run's kit worktree when it was learned (`shared/knowledge.md` §11), which the Kit retro merges. Under an evaluation override (`shared/resume.md` §5) the candidate goes to `<run>/learning-inbox.md`, which the gate cites.
 
