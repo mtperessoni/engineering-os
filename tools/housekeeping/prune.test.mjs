@@ -243,7 +243,7 @@ function tree(root, rel, mtime, files = ['notes.md']) {
 function machine() {
   const temp = vault(); const home = vault(); const core = vault();
   fs.mkdirSync(path.join(home, '.claude', 'sessions'), { recursive: true });
-  for (const d of ['changes', 'docs', 'playbooks']) fs.mkdirSync(path.join(core, d));
+  for (const d of ['changes', 'docs', 'playbooks', 'evals']) fs.mkdirSync(path.join(core, d));
   return { temp, home, core, env: {} }; // env: {}, so no CLAUDE_CONFIG_DIR of this machine's session reaches the scan
 }
 const liveSession = (home, id) => put(home, `.claude/sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: id }));
@@ -286,16 +286,34 @@ test('C4: the session registry is read from the harness config folder too; a reg
   tree(m.temp, 'claude/proj-a/live-session', ago(20));
   put(m.home, '.claude/sessions/4242.key', 'secret'); // this machine's ~/.claude/sessions: .key files only
   assert.deepEqual(of(scan({ vault: v, now: NOW, ...m }), 'scratchpad'), [], 'a registry with no .json file proves no session gone');
-  const cfg = vault(); // an Orca profile: <profile>/home/sessions/<pid>.json
+  const cfg = path.join(vault(), 'profA'); // an Orca profile (nested in its own root, so no sibling is this machine's): <profile>/home/sessions/<pid>.json
   put(cfg, `home/sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: 'live-session' }));
   const env = { CLAUDE_CONFIG_DIR: cfg };
   assert.deepEqual(of(scan({ vault: v, now: NOW, ...m, env }), 'scratchpad'), ['claude/proj-a/old-session']);
-  const cfg2 = vault(); // a config folder keeping them under sessions/ directly
+  const cfg2 = path.join(vault(), 'profA'); // a config folder keeping them under sessions/ directly
+  fs.mkdirSync(cfg2, { recursive: true });
   put(cfg2, `sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: 'live-session' }));
   assert.deepEqual(of(scan({ vault: v, now: NOW, ...m, env: { CLAUDE_CONFIG_DIR: cfg2 } }), 'scratchpad'), ['claude/proj-a/old-session']);
   const home2 = vault(); // <home>/sessions
   put(home2, `sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: 'live-session' }));
   assert.deepEqual(of(scan({ vault: v, now: NOW, ...m, home: home2 }), 'scratchpad'), ['claude/proj-a/old-session']);
+});
+
+test('C4: a live session of a sibling profile (<root>/profB/home/sessions) keeps its scratchpad out (review of plan 086)', T, () => {
+  const v = vault(); const m = machine();
+  tree(m.temp, 'claude/proj-a/old-session', ago(10));
+  tree(m.temp, 'claude/proj-a/sibling-live', ago(10));
+  tree(m.temp, 'claude/proj-a/own-live', ago(10));
+  const root = vault(); // mimics <claude-profiles>: profA is this session's, profB a sibling, both with a home/ folder
+  put(root, `profA/home/sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: 'own-live' }));
+  put(root, `profB/home/sessions/${process.pid + 1}.json`, JSON.stringify({ pid: process.pid, sessionId: 'sibling-live' }));
+  put(root, `profC/sessions/${process.pid + 2}.json`, JSON.stringify({ pid: DEAD, sessionId: 'dead-one' }));
+  fs.mkdirSync(path.join(root, 'profD')); // a sibling with no sessions folder: skipped, no failure
+  put(root, 'not-a-folder.txt', 'x');
+  const env = { CLAUDE_CONFIG_DIR: path.join(root, 'profA', 'home') };
+  assert.deepEqual(of(scan({ vault: v, now: NOW, ...m, env }), 'scratchpad'), ['claude/proj-a/old-session']);
+  const env2 = { CLAUDE_CONFIG_DIR: path.join(root, 'profA') }; // the config folder without its home/ part
+  assert.deepEqual(of(scan({ vault: v, now: NOW, ...m, env: env2 }), 'scratchpad'), ['claude/proj-a/old-session']);
 });
 
 test('C4: no session registry at all: no scratchpad is a candidate', T, () => {
@@ -396,6 +414,15 @@ test('C6: a folder older than 30 days that nothing cites is listed; a younger or
   assert.ok(!exists(v, 'metrics/evals/core/old-uncited'));
   for (const kept of ['young', 'cited-by-vault']) assert.ok(exists(v, `metrics/evals/core/${kept}/benchmark.json`), kept);
   assert.ok(exists(v, 'metrics/evals/skill/cited-by-core/benchmark.json'));
+});
+
+test('C6: a folder cited only by a file under Core evals/ is listed under cited, never as an entry', T, () => {
+  const v = vault(); const m = machine();
+  tree(v, 'metrics/evals/core/cited-by-evals', ago(40), ['benchmark.json']);
+  put(m.core, 'evals/cron/RESULTS.md', 'numbers in the cited-by-evals folder');
+  const map = scan({ vault: v, now: NOW, ...m });
+  assert.deepEqual(of(map, 'evaldir'), []);
+  assert.deepEqual(map.cited.map((c) => [c.path, c.citedBy]), [['metrics/evals/core/cited-by-evals', ['core:evals/cron/RESULTS.md']]]);
 });
 
 test('C6: a folder cited after the scan is skipped at apply', T, () => {

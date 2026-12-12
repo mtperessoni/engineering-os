@@ -9,7 +9,8 @@
 // the `temp` and `home` they are given, so a test never reaches the real ones):
 //   scratchpad (C4) a session folder <temp>/claude/<project>/<session>/ with nothing newer than 7 days, whose session is
 //                  not live (<pid>.json files with a live PID, read from CLAUDE_CONFIG_DIR/sessions, CLAUDE_CONFIG_DIR/home/sessions,
-//                  ~/.claude/sessions and ~/sessions); no candidate when no .json registry file is found or one is unreadable
+//                  ~/.claude/sessions and ~/sessions, and those of the sibling profiles beside the config folder, read only);
+//                  no candidate when no .json registry file is found or one is unreadable
 //   mcp        (C4) a browser tool output folder <temp>/eos/mcp/<pid>/ with nothing newer than a day, its PID not alive
 // A C4 or C6 folder holding a link is never a candidate (a delete could reach through it).
 // Classes in the Vault:
@@ -246,7 +247,19 @@ const treeSize = (dir) => files(dir).reduce((s, f) => s + (statOf(path.join(dir,
 function sessionDirs(home, env) {
   const dirs = [];
   const cfg = env?.CLAUDE_CONFIG_DIR;
-  if (cfg) dirs.push(path.join(cfg, 'sessions'), path.join(cfg, 'home', 'sessions'));
+  if (cfg) {
+    dirs.push(path.join(cfg, 'sessions'), path.join(cfg, 'home', 'sessions'));
+    // Profiles sit side by side (<root>/<id>/home, or <root>/<id>): a live session of a sibling profile is read too (read only).
+    const own = path.resolve(cfg);
+    const profile = path.basename(own) === 'home' ? path.dirname(own) : own;
+    const root = path.dirname(profile);
+    for (const e of list(root)) {
+      if (!e.isDirectory()) continue;
+      const sib = path.join(root, e.name);
+      if (sib === profile) continue;
+      dirs.push(path.join(sib, 'sessions'), path.join(sib, 'home', 'sessions'));
+    }
+  }
   dirs.push(path.join(home, '.claude', 'sessions'), path.join(home, 'sessions'));
   return dirs;
 }
@@ -297,7 +310,7 @@ function tempItems({ temp, home, now, env }) {
   return items;
 }
 
-const CITE_DIRS = ['changes', 'docs', 'playbooks'];
+const CITE_DIRS = ['changes', 'docs', 'playbooks', 'evals']; // evals/: a RESULTS.md can cite a Vault eval folder
 /** C6: eval folders with nothing newer than 30 days; cited ones apart, with the files that name them. A file that cannot
  *  be read counts as citing every folder: it cannot be shown not to. */
 function evalDirItems({ vault, core, now }) {
