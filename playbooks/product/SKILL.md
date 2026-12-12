@@ -36,6 +36,7 @@ Each stage ends with its hand-back table and the next stage named, and:
 - Nothing is written to `docs/product/` but `intake.md` before G1.9 is answered, because the baseline wrote 24 files before any choice of where to start; no executor is dispatched before G3.1 is answered. Prose only; a plan checker proposed.
 - Two tasks of one wave never own the same path, a worker never changes a frozen contract, and a task is `done` only on its acceptance command's evidence (`references/orchestration.md` §2, §3), because parallel writers overwrite each other and an executor's "done" is a claim. Prose only; a `PLAN-NNN.yaml` checker proposed.
 - Worktrees are kept as `shared/workspace.md` §2a step 5 says, because a task branch may hold unmerged work. `tools/hooks/guard.mjs` holds a forced removal; prose only otherwise.
+- The e2e of each wave's flows runs headless, its config with `headless: true` outright, never a variable that defaults to a window ([R-OPS-03], `shared/browser-testing.md` §3); a window only when the owner asks to watch in the session. Prose only.
 - The Define and Design documents stay uncommitted unless the owner asks, because the owner edits them before approving; the build commits only to its own integration and task branches. Prose only; a push or PR is held by the [R-OUT-01] ask rules.
 
 ## Gotchas
