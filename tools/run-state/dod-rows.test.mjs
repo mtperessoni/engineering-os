@@ -55,6 +55,61 @@ test('validate prints the rows after a valid run', T, () => {
   assert.match(r.stdout, /\| H-1 \| No process of the ledger left running \(processes only[^|]*\| validate \(ledger\.jsonl\) \| yes \|/);
 });
 
+// Plan 086 S13 (D2): a size-S run closes at light depth: no closer, no E-Finish-snap, report.md and final-message.md written
+// by the main thread in the one append that carries G-DOD, G-LEARN and the close. The tools judge the outcome, not the writer.
+const lightRun = ({ report = true, stopped = true } = {}) => {
+  const run = path.join(path.dirname(runDir()), 'bug-resolution-20261212-ab12'); fs.mkdirSync(run);
+  put(run, 'state.yaml', 'playbook: bug-resolution\nsubject: x-1\nrun: bug-resolution-20261212-ab12\nprevious: ~\nstatus: active\nnext: G-DOD\nroute: S\nstarted: 2026-12-12T10:00:00Z\nupdated: 2026-12-12T10:00:00Z\nprogress: ~\nelapsed_min: 3\nstop_at_min: ~\nlayout: 2\nrepos: {}\nhandoff:\n  resume_at: ~\n  open: []\n');
+  put(run, 'intake.md', '# x-1\n\n- AC-1: the cart keeps its rows\n'); put(run, 'ledger.jsonl', '');
+  const batch = [
+    'evidence {"id":"E-S9","claim":"regression test green at the fix","status":"confirmed","artifact":"intake.md"}',
+    'process {"pid":41,"command":"npm run dev","event":"started"}',
+    ...(stopped ? ['process {"pid":41,"command":"npm run dev","event":"stopped"}'] : []),
+    ...(report ? ['file report.md <<<END', '# Report', '', '## Outcome', '', 'done: the cart keeps its rows (confirmed, E-S9)', '', '## Not done', '', 'none (confirmed, E-S9)', '', '## Next', '', '1. Merge the PR (recommended)', 'END'] : []),
+    'gate {"id":"G-DOD","result":"pass","evidence":"E-G-DOD: report.md DoD table","next":"G-LEARN","progress":"x-1 · Finish"}',
+    'file final-message.md <<<END', '**Fixed:** the cart keeps its rows (confirmed, E-S9)', 'END',
+    'gate {"id":"G-LEARN","result":"pass","evidence":"E-G-LEARN: none","next":"END","progress":"x-1 · closed","state":{"status":"done"}}',
+  ].join('\n') + '\n';
+  const r = spawnSync(process.execPath, [CLI, 'append', run, '--batch', '-'], { input: batch, encoding: 'utf8', windowsHide: true, timeout: 15000 });
+  return { run, r };
+};
+
+test('an S run closes valid without a closer and without E-Finish-snap, in one append (plan 086 S13, dod.md section 1)', T, async () => {
+  const { validateRun } = await import('./ledger.mjs');
+  const { run, r } = lightRun();
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /validate: valid/);
+  assert.deepEqual(validateRun(run), []);
+  assert.ok(!fs.existsSync(path.join(run, 'subagents')), 'no closer brief or closer report');
+  assert.ok(!fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8').includes('E-Finish-snap'), 'no Finish snapshot');
+  assert.match(fs.readFileSync(path.join(run, 'state.yaml'), 'utf8'), /^status: "done"$/m);
+  assert.deepEqual(dodRows(run).filter((x) => /\| no: /.test(x)), [], 'every H row the ledger decides is met');
+});
+
+test('at any depth a missing report.md or a process left up still fails (plan 086 S13)', T, async () => {
+  const { validateRun } = await import('./ledger.mjs');
+  const noReport = lightRun({ report: false }).run;
+  const errs = validateRun(noReport).join('\n');
+  assert.match(errs, /gate G-DOD passes citing report\.md, which does not exist under the run/);
+  assert.match(errs, /report\.md: a closed run holds every core file/);
+  assert.match(dodRows(noReport)[4], /\| no: report\.md missing \|$/);
+  const up = lightRun({ stopped: false }).run;
+  assert.match(dodRows(up)[0], /\| no: pid 41 still up \|$/);
+});
+
+test('dod.md keeps every proof and safety item whole at light depth (plan 086 S13: the light path lists differences only)', T, () => {
+  const dod = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'dod.md'), 'utf8');
+  const light = dod.split('**Depth.**')[1]?.split('\n1. **Stop**')[0] ?? '';
+  assert.match(light, /size-S run/);
+  for (const keep of ['the proof bars', 'the go-ahead and ship stops', 'every owner answer', 'the `side_effect` lines', 'the independent review', 'the labels', 'the Kit retro, steps 1, 2 and 6', 'H-1 to H-5', 'a `validate` that passes']) assert.ok(light.includes(keep), `the light path keeps ${keep}`);
+  // The light path lists exactly the three differences dod.md names, and none of them drops the review, the Kit retro, `validate` or the proof check.
+  const bullets = light.split('\n').filter((l) => /^- /.test(l));
+  assert.equal(bullets.length, 3, `the light path lists three differences, found ${bullets.length}`);
+  assert.deepEqual(bullets.map((b) => /^- (no closer|no `E-Finish-snap`|G-LEARN folded)/.exec(b)?.[1]), ['no closer', 'no `E-Finish-snap`', 'G-LEARN folded']);
+  assert.ok(bullets[0].includes('after running `validate` and the proof check'), 'without a closer, the main thread still runs validate and the proof check');
+  for (const b of bullets) assert.doesNotMatch(b, /(no|skip|without)[^.]*\b(review|Kit retro|validate|proof check)/i, `a light-path bullet drops a proof step: ${b.slice(0, 60)}`);
+});
+
 test('validate says the H rows are read from its output, not pasted into report.md (dod.md section 2)', { timeout: 20000 }, () => {
   const src = fs.readFileSync(path.join(import.meta.dirname, 'ledger.mjs'), 'utf8');
   assert.match(src, /DoD H rows \(from the ledger; read here, not copied into report\.md\):/);

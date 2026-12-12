@@ -1,8 +1,8 @@
 # PR host: GitHub through the gh CLI
 
-Read when: `pr_host` is `github` and the run is about to make its first PR-host call, a read included.
+Read when: `pr_host` is `github`: this intro, §1 to §3 and §5 before the run's first PR-host call, a read included; §4 before its first PR-host write.
 
-The outward rules (items, bodies, render check, branch-base checks) are in `shared/outward.md`.
+The outward rules (items, bodies, render check, branch-base checks) are in `shared/outward.md`. A playbook that keeps no run folder (pr-feedback) writes its scripts and bodies in its scratchpad and records no `evidence` or `side_effect` lines; every other rule here holds for it.
 
 It holds host facts only; owner, repository, base branch and route come from the project (`repos.<key>.remote`, the bindings, EP-pr). In the installed skill this file is `shared/host-github.md`; in Core it is `$EOS_CORE/playbooks/_shared/host-github.md`.
 
@@ -27,6 +27,7 @@ A line marked **(verify on the first field run)** follows the gh manual and GitH
 - **PR**: `gh pr view <n> --repo <R> --json number,url,state,isDraft,title,body,baseRefName,baseRefOid,headRefName,headRefOid,headRepositoryOwner,mergeable,reviewDecision,reviewRequests` → `state` (`OPEN`, `CLOSED`, `MERGED`). `CLOSED` (closed without a merge) is GitHub's declined: read `shared/merged-subject.md`, as for `MERGED`. `headRefOid` and `baseRefOid` are full SHAs: compare them exactly. `headRepositoryOwner` differing from `<owner>` means a fork: fetch the head with `git fetch origin pull/<n>/head` (verify on the first field run).
 - **PRs of a source branch**: `gh pr list --repo <R> --head <branch> --state open --json number,url,baseRefName,headRefName,headRefOid`. `--head` matches the branch name only; keep the rows whose `headRepositoryOwner` is `<owner>` when a fork could carry the same name (verify on the first field run).
 - **Files**: `gh api --paginate --slurp repos/<R>/pulls/<n>/files?per_page=100` → `filename`, `status`, `additions`, `deletions`, `previous_filename` (the API stops at 3000 files). The diff itself is built locally with `git diff <base>...<head>` after a fetch, never from the API.
+- **Never `gh pr checkout`** in any step, a read included: it switches the branch of the current folder, a shared tree; read code at the pinned head with `git show` and `git grep`, and build in a worktree.
 - **Build status**: `gh pr checks <n> --repo <R> --json name,state,bucket` (`bucket`: `pass`, `fail`, `pending`, `skipping`, `cancel`) (verify on the first field run).
 - **Comments** come in three kinds; read all three:
   - Conversation comments: `gh api --paginate --slurp repos/<R>/issues/<n>/comments?per_page=100` → `id`, `body`, `created_at`, `user.type`. They have no thread and no resolved state.
@@ -47,7 +48,7 @@ Each write follows `shared/outward.md` §5 (its answer, its `side_effect` line w
 - **Approve**: `gh pr review <n> --repo <R> --approve` (add `--body-file` for a body). **Request changes**: `gh pr review <n> --repo <R> --request-changes --body-file <file>` (a body is required). **Comment review**: `--comment --body-file <file>`. Never on a PR the owner wrote (GitHub refuses it with 422; comment only), never as a side effect of another item. Re-read the reviews (§3): the owner's newest review has the intended `state`. A different earlier verdict is not withdrawn by a new comment; withdrawing an approval is a dismissal, `gh api repos/<R>/pulls/<n>/reviews/<id>/dismissals --method PUT --input <json>` with `{"message": <rendered text>, "event": "DISMISS"}`, which needs maintainer rights on a protected base (verify on the first field run): its own item.
 - **Re-request review**: `gh pr edit <n> --repo <R> --add-reviewer <handle>[,<handle>]` with the handles from `handoff.reviewers`. It takes no body: render no file for it; a note to the reviewers is its own summary-comment item. Then re-read: `gh pr view <n> --repo <R> --json reviewRequests` lists them (verify on the first field run for a reviewer who already reviewed).
 - **Description update**: `gh pr edit <n> --repo <R> --body-file <rendered body>`; re-read `body` (§3).
-- **Never**: merge (`gh pr merge`), close, reopen, mark ready, change the base (`gh pr edit --base`), delete a branch, enable auto-merge, or `gh pr checkout` (it switches the branch of the current folder, a shared tree). Prose only: the calls run from a Node script (§2), which the [R-OUT-01] `ask` rules for `gh pr merge` and `gh pr edit` do not see (`rules/index.md`). A wrong base found at read-back is reported; its fix (`gh pr edit <n> --base <pr_base>`, verify on the first field run) is a new item for the owner.
+- **Never**: merge (`gh pr merge`), close, reopen, mark ready, change the base (`gh pr edit --base`), delete a branch or enable auto-merge. Prose only: the calls run from a Node script (§2), which the [R-OUT-01] `ask` rules for `gh pr merge` and `gh pr edit` do not see (`rules/index.md`). A wrong base found at read-back is reported; its fix (`gh pr edit <n> --base <pr_base>`, verify on the first field run) is a new item for the owner.
 
 ## 5. Known traps
 

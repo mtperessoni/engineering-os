@@ -1,17 +1,17 @@
 # Layout: design parity by values
 
-Read when: P4 runs (step 20), on a front-end surface with a design source. Without one, `verification/design-parity.md` says `User-facing UI: no` or `Design source: none`, and this file is not needed.
+Read when: P4 runs, on a front-end surface with a design source. Without one, `verification/design-parity.md` says `User-facing UI: no` or `Design source: none`, and this file is not needed. Either way, the base batch follows (`references/checks-and-proofs.md` §2).
 
-The tester measures and lists differences; only the owner decides whether one is acceptable. How the values are read, measured and compared, the tolerance included, is `shared/design-parity.md` §1 and §3; this file adds what a tester records.
+The tester measures and lists differences; only the owner decides whether one is acceptable, so the run accepts no difference. How the values are read, measured and compared, the tolerance included, is `shared/design-parity.md` §1 and §3; this file adds what a tester records.
 
 ## 1. The source
 
-- The values come from the design spec step 11 wrote (`work/layout/design-spec.md`, `shared/design-parity.md` §1); the frame image, from the connector's export or the one the go-ahead obtained, is in `work/layout/frames/` and serves structure and order only.
+- The values come from the design spec the plan wrote (`work/layout/design-spec.md`, `references/test-plan.md` §4, `shared/design-parity.md` §1); the frame image, from the connector's export or the one the go-ahead obtained, is in `work/layout/frames/` and serves structure and order only.
 - Record the source's version (a frame's id and last-modified time). Modified after the ticket's last update: a fact on the final sheet, because the frame may not be the one the ticket meant.
 
 ## 2. What is measured
 
-- Each touched screen in each state and at each breakpoint its bound frames show; a state no frame shows as `shared/design-parity.md` §1 says. No breakpoint given: the viewports `conventions.md` names for the product, else 1440 pixels wide, and 390 only when the screen has a mobile surface (`references/checks-and-proofs.md` §2), listed as defaults.
+- Each touched screen in each state and at each breakpoint its bound frames show; a state no frame shows as `shared/design-parity.md` §1 says. No breakpoint given: the viewports `conventions.md` names for the product, else 1440 pixels wide, and 390 only when the screen has a mobile surface (`references/checks-and-proofs.md` §2), listed as defaults. A re-test compares the screens `references/test-plan.md` §7 names.
 - Use the data the frame shows where the seeds allow, so a different list length or a longer name does not hide or invent a difference.
 - States (hover, disabled, empty, error, loading) are reached as `shared/design-parity.md` §3 step 1 says, and held until their values are read: a state that resolves before the read is measured as `not covered`, never as the settled screen.
 - The measurement is a parity spec per screen, as `shared/design-parity.md` §3 says, run through `verify.mjs checks --e2e` at the tested SHA so `checks.mjs design` finds it stamped; its captures go to `work/layout/captures/<screen>-<state>-<width>.png`, with an `artifact` line for each one the sheet cites.

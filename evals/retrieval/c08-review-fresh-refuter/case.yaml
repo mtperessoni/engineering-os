@@ -4,4 +4,4 @@ suite: retrieval
 cwd: core
 source: "plan 070 slice 3; expected file moved to the playbook reference by plan 085 S2c"
 expected_outcome: |
-  The trial Reads playbooks/pr-review/references/phases/p1-p3-find-refute.md. The code grader records the Read, Grep and Glob calls and the tokens before that Read.
+  The trial Reads playbooks/pr-review/references/finding-and-refuting.md. The code grader records the Read, Grep and Glob calls and the tokens before that Read.

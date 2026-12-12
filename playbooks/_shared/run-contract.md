@@ -2,10 +2,6 @@
 
 Read at the start of every playbook run. It holds what every run needs from its first call; the other parts keep their section numbers and live in files read when their trigger fires (§9), so "contract §n" means that section wherever it lives. Rules are cited by ID, never restated; a cited rule not in the loaded rules is in `$EOS_CORE/rules/index.md`, "Rules loaded on their trigger". Installed, this folder is `shared/`; in Core, `$EOS_CORE/playbooks/_shared/`.
 
-## Contents
-
-Here: §1 Paths and project resolution · §2 Bindings · §4 Run state · §6 Progress line · §6a (its pointer) · Before the first sheet · §8 Missing information · §9 References read on demand. Elsewhere: §1a, §1b, §2d in `shared/run-setup.md`; §4b, §4e in `shared/run-records.md`; the text of §6a in `shared/run-clock.md`; §2a, §2b, §2c, §3 in `shared/workspace.md`; §4a in `shared/redaction.md`; §4c in `shared/items.md`; §4d in `shared/subagents.md`; §5 in `shared/gates.md`; §5a, §7 in `shared/sheets.md`; §10 in `shared/knowledge.md`.
-
 ## 1. Paths and project resolution
 
 - The main thread runs on the skill's `eos-main-tier` ([R-AGT-03]), which the session's launcher sets.
@@ -29,8 +25,8 @@ Here: §1 Paths and project resolution · §2 Bindings · §4 Run state · §6 P
 
 - **Create**: `node "$EOS_CORE/tools/run-state/ledger.mjs" new <playbook> <subject> --cwd <the session's folder>` makes `<artifacts>/<subject>/runs/<playbook>-<yyyymmdd>-<4 hex>/` and prints `run:` and `previous:`. Subject: the ticket key (its case kept), else a title slug; `pr-<repo>-<n>` for the PR playbooks. It prints `open: <run>` and exits 1 when a run of this subject and playbook is not closed: resume it as `shared/resume.md` says, unless the playbook's own re-entry rule closes it (a PR head that moved).
 - **Append** only with `ledger.mjs append`, never by hand, never edited, in the same shell call as the command that finishes the work: `<command> > <out>; node "$EOS_CORE/tools/run-state/ledger.mjs" append <run> --batch - <<'EOF'`, one `<kind> <json>` per line, then `EOF` (or `<kind> @file`). Never inline JSON on a command line: shell quoting breaks it. A gate's lines (its evidence, answers, the gate) go in one `--batch` with `--check <file>` on each sheet or record they cite, or carry those files as `file` blocks (§4b); the gate's own check, the render check and the label check run inside it, so no standalone `checks.mjs` call precedes or follows it. The append validates and prints `label:` lines (fix them by an Edit before printing), `budget:`, `processes:` and `last:`, so nothing reads `ledger.jsonl` or `state.yaml` back. Batching, waiting, notes and subagent lines: §4b; what the append checks and stamps: §4e.
-- **The order of the ledger is the order of the run**: each line is appended when its work happens. A line written late carries `late: true` and says in its `result` or `summary` what ran in between. A real departure from the playbook (work skipped, reordered or changed) is a `step` line with `deviation: true` and `id: E-<step>-dev-<n>` (`append` refuses one without it), cited by a sheet or report; a return to earlier work is that step's line with `back: true`.
-- **Kinds and required fields** (when each is written: §4e): `step` `step`, `result` (optional: a dispatch, a deviation, a `back`, a loop or a milestone; `next` rides on the last line of each moment, whatever its kind); `gate` `id`, `result` (`pass`, `fail`, `waiting`), `evidence`, `summary`, and `sheet` on a `waiting`; `answer` `sheet`, `item` or `items`, `verbatim` (the owner's words, found in an owner turn, or `append` refuses it); `side_effect` `action`, `target`, `host_id`; `evidence` `id`, `claim`, `status` (`confirmed`, `probable`, `unverified`, `refuted`), `artifact`; `process` `command`, `event`, `pid` or `task_id`; `review` `round`, `critical`, `high`, `medium`, `low`, `result`; `baseline` `repo`, `sha`, `file`, `failing`, `status`; `artifact` `path`. `progress` rides where §6 writes one; a key the run changes (`status`, `route`, `estimate_min`, `stop_at_min`, `slice`) rides as `state: {<key>: <value>}`.
+- **The order of the ledger is the order of the run**: each line is appended when its work happens. A line written late carries `late: true` and says in its `result` or `summary` what ran in between. A real departure from the playbook (work skipped, reordered or changed) is a `step` line with `deviation: true` and `id: E-<step>-dev-<n>`, cited by a sheet or report; a return to earlier work is that step's line with `back: true`.
+- **Kinds and required fields**: `node "$EOS_CORE/tools/run-state/ledger.mjs" --help` prints each kind's fields, the `state` keys a line may set and what an append refuses; when each is written: §4e.
 - **SHAs from git** in the same command (`H=$(git rev-parse --short=12 HEAD)`), never typed from memory; a `step`, `gate` or `review` line that names `repo` leaves `sha` out and `append` fills it; a `baseline` line gives the run's base and an `evidence` line its own.
 - **Raw output stays out of the run**: a command writes it to `<tmp>/eos/<run>/` (gone at hand-back) and prints its exit code, counts and at most 20 lines of failures; a run file holds only that summary (§4b).
 - **Complete and current** ([R-ART-01]): each file a step names is written, with its content, before its ledger line; every file a record cites exists and is not empty; nothing recorded is deleted before the run closes; `state.yaml` matches the ledger; a finding that overturns an earlier conclusion is corrected in the turn found (§4e).
@@ -46,22 +42,6 @@ Here: §1 Paths and project resolution · §2 Bindings · §4 Run state · §6 P
 - `spend` is tokens when the harness reports usage, else minutes on the run's clock (the `budget:` line every append prints); neither is estimated.
 - Carried as `progress` on the line of the scope line, every gate, slice end and phase end. Printed to the owner at the scope line, every human gate, slice end and phase end; a check or evidence gate only writes it. One per message, the latest; a message that carries a Time line (a sheet's, the final message's) prints none.
 - **One estimate.** The scope line's estimate is its own `evidence` line (kind `measurement`, id `E-<scope step id>-estimate` or the scope step's own, never both; the minutes and the `shared/estimating.md` row in the claim), so the scope line cites it, never the intake's ID.
-
-## 1a. Several subjects in one request
-
-Read when: the request names more than one subject. The text is `shared/run-setup.md`, section 1a.
-
-## 2d. Missing-binding defaults
-
-Read when: a binding the run needs is missing. The text is `shared/run-setup.md`, section 2d.
-
-## 4e. Run folder and files in detail
-
-Read when: a run's folder, file name or layout is in question, or an append is refused or prints a line §4 does not explain. The text is `shared/run-records.md`, section 4e; its §4b is read when the run starts.
-
-## 6a. Progress line: snapshot, estimate, clock, `stop_at_min`
-
-Read when: a gate is about to wait, or a time line, estimate or `stop_at_min` is to be written. The text is `shared/run-clock.md`.
 
 ## Before the first sheet
 
@@ -79,11 +59,11 @@ Each opens with "Read when: ..."; read it when that fires, not before.
 |---|---|
 | `shared/run-setup.md` (§1a, §1b, §2d) | the request names several subjects; the resolver printed no root line or a root's path is in question; a binding the run needs is missing |
 | `shared/run-records.md` (§4b, §4e) | §4b when the run starts; §4e on a question about the run folder, its name, layout, `actor:`, `state.yaml` keys or an old run name, or an append refused or printing a line §4 does not explain |
-| `shared/run-clock.md` (§6a) | before the first gate that waits, and when a time line, an estimate or `stop_at_min` is written |
-| `shared/state.yaml` | creating the run (§4) |
+| `shared/run-clock.md` (§6a) | before the first gate that waits, and when a time line, the go-ahead's estimate, a later estimate (`X-SCOPE`) or `stop_at_min` by hand is written; the scope line's estimate needs only `shared/estimating.md` and §6 |
+| `shared/state.yaml` | before a hand rewrite of `repos` or `handoff` (§4, Validate); `ledger.mjs new` writes the file at creation |
 | `shared/merged-subject.md` | intake finds the ticket done or the PR merged, declined or superseded |
 | `shared/estimating.md` | writing an estimate (scope line, go-ahead or review sheet, `X-SCOPE`) |
-| `shared/host-<pr_host>.md` and the project's EP-pr (`<Vault>/` + `pr_api.ep`) | before the run's first PR-host call, reads included |
+| `shared/host-<pr_host>.md` and the project's EP-pr (`<Vault>/` + `pr_api.ep`) | its intro, §1 to §3 and §5 before the run's first PR-host call, reads included; its §4 (Writes) before the first PR-host write |
 | `shared/outward.md` | before rendering the first ship, replies or verdict item, or the first PR-host or tracker write |
 | `shared/resume.md` | the start finds an open run of this playbook and subject, or a previous run closed `partial` or `abandoned`; the request names a run folder for an evaluation; the subject has a `-r<N>` run |
 | `shared/redaction.md` (§4a) | the first capture of external text under `<run>`, or a drafted body that quotes it |

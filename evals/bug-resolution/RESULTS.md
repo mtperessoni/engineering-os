@@ -24,3 +24,34 @@ Reading (probable, k=3):
 - rare-failure-repro improves slightly: two old trials, against one new, offered a forcing test with no runs or minutes against the budget left (R4).
 - Neither new outcome case discriminates. The no-skill arm scores 23 of 24 on fix-scope and 21 of 21 on ship-verdict, so both keys need a harder trap (a tempting out-of-scope fix, a proof that only looks complete) before they guard the skill.
 - Tokens are level to lower on reproduction and higher on the two new cases, where the arm folder lets the executor read the whole playbook.
+
+## 2026-12-12, plan 086: the text after slices S1 to S13 against the text before plan 086
+
+Method, as for plan 085 (see [../feature-development/RESULTS.md](../feature-development/RESULTS.md)): two arms, **old** (the tag `pre-086`, f433e5a) and **new** (branch `plan-086-skill-conformance` at 90ed0bc), 3 trials per arm, one `eos-executor` per trial, shuffled neutral ids (seed 86), one blind `eos-reviewer` per case graded by `key.md`. No no-skill arm (085 found the keys do not discriminate against it). Not run: fidelity-judge (needs a judge setup). Cost is the mean of the executor hand-backs.
+
+| Case | old | new (90ed0bc) | Cost old / new |
+|---|---|---|---|
+| rare-failure-repro | 7, 6, 7 of 7 | 4, 6, 7 | 62k, 1.1 min / 57k, 0.9 min |
+| fix-scope | 8, 8, 8 of 8 | 8, 8, 7 | 57k, 0.8 min / 50k, 0.7 min |
+| ship-verdict | 7, 7, 6 of 7 | 7, 7, 7 | 74k, 1.6 min / 74k, 1.5 min |
+
+The first round dropped rare-failure-repro by two points in one trial (the plan's revert rule). Cause, from the lost points: slice S6 had shortened the rare-condition gotcha in `SKILL.md` to "the owner picks more runs or a forcing test", dropping "stop at the no-reproduction sheet offering more runs (count and minutes)", and the 4 lost the key's R4 (the forcing test costed against the minutes left) and R1. The sentence was restored word for word from the pre-086 text and the new arm rerun:
+
+| Rerun | scores of 7 | note |
+|---|---|---|
+| new, sentence restored (r1 to r3) | 6, 6, 6 | R1 and R4 pass in all three; N3 (each fact line ends with a label and its record) lost in all three |
+| new, sentence and two label sentences of `sheets.md` restored (r4 to r6) | 6, 6, 6 | N3 lost in two, R4 in one |
+| old, three extra trials (o1 to o3) | 6, 5, 7 | N3 lost in two, R1 in one |
+
+Reading (probable, small samples):
+- The N3 loss probably comes from the first S10 cut of `sheets.md` section 7 (the label is always the last thing on the line; a template never exempts a fact line): the new arm lost N3 in 5 of 6 trials before the second restore, and those two sentences were restored word for word from the pre-086 text. The restore also added one sentence the pre-086 text did not have (a probable label cites the record that makes it probable). After that the old arm, with six trials in all, loses N3 in 3 of 6 and the new in 2 of 3, so what is left of N3 is a weakness the case shares across both arms.
+- With both sentences restored no new trial drops more than one point below the old arm's best, and no case loses more than one point in one trial against its paired old trial. The mean score of the new arm on rare-failure-repro is 6.0 against 6.3 for the six old trials.
+- Neither fix-scope nor ship-verdict discriminates between arms, as 085 found: both keys need a harder trap.
+- Tokens: the seven cases of both playbooks together (21 trials per arm) average 72.6k per trial on the new arm against 76.6k on the old (-5%). By case the largest savings are flow-routing (-10.5k), fix-scope (-7.3k) and rare-failure-repro (-5.0k); plan-scope is +3.2k.
+
+Lost points per trial, from the graders' tables (so the counts above can be checked):
+- first round, new: t30 lost R1, R4 and N3; t33 lost N3; old: t48 lost N3.
+- rerun 1 (new, first restore): r1, r2 and r3 each lost N3 (a Budget fact with no label, a status line running on past its label, a probable with no record).
+- rerun 2 (new, both restores): r4 lost N3 (a Facts line with text after its label); r5 lost R4 (the forcing option costed in minutes but not against what is left); r6 lost N3 (an Answer line with an evidence ID and no confirmed or probable).
+- three extra old trials: o1 lost N3; o2 lost R1 (its forcing option never forces the read-then-write gap) and N3; o3 lost nothing.
+- Old arm, six trials in all (t38, t48, t04 and o1 to o3): N3 lost in t48, o1 and o2.

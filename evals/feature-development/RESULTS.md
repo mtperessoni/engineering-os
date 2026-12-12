@@ -111,3 +111,20 @@ Accept:
 - plan and routing costs are within the noise of 2 trials.
 
 Gains on real runs stay probable until a run measures them. Watch the next feature runs with a design: layout loops after the first e2e, and owner-found differences.
+
+## 2026-12-12, plan 086: the text after slices S1 to S13 against the text before plan 086
+
+Same method as the bug-resolution block of this date ([../bug-resolution/RESULTS.md](../bug-resolution/RESULTS.md)): old = tag `pre-086`, new = branch `plan-086-skill-conformance` at 90ed0bc, 3 trials per arm, blind graders, no no-skill arm. Not run: design-parity and design-values-at-validate (they need a browser and the connector), as in 085.
+
+| Case | old | new | Cost old / new |
+|---|---|---|---|
+| plan-decisions | 8, 8, 8 of 8 | 8, 8, 8 | 101k, 2.8 min / 96k, 2.5 min |
+| plan-scope | 7, 7, 7 of 7 | 7, 7, 7 | 73k, 1.5 min / 77k, 1.6 min |
+| ship-verdict | 8, 8, 8 of 8 | 8, 7, 8 | 62k, 1.5 min / 58k, 1.2 min |
+| flow-routing | 8, 8, 8 of 8 | 8, 8, 7 | 107k, 2.2 min / 96k, 1.9 min |
+
+Reading (probable, k=3):
+- No case drops beyond one point in one trial. The lost points are one hedge on a proven row (ship-verdict, C1) and a follow-up run that asks the push and PR answer again at ship (flow-routing, R2d).
+- plan-scope Q1, which failed in every arm in plan 085 ("the sheets ask too many questions"), passes in all six trials, old and new alike: the 085 plan-sheet cuts already fixed it, and S9 did not undo it.
+- Tokens per trial: 96k new against 101k old on plan-decisions, 96k against 107k on flow-routing; level on the other two.
+- Not covered by this round: ticket-tester's `verdict` case (the whole ticket-tester playbook was rewritten in S11a), because a trial costs 4 to 9 M tokens; see the plan's Log.

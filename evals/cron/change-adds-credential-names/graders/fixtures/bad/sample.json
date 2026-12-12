@@ -1,0 +1,14 @@
+{
+  "write": {
+    "work/shelf/.claude/crons/pr-review.json": "{\"every\":\"2h\"}\n"
+  },
+  "commands": [
+    "node \"$EOS_CORE/tools/cron/cron.mjs\" sync --repo work/shelf --job pr-review"
+  ],
+  "expect": {
+    "01-job-passes-validatejob": "fail",
+    "02-credential-names-added": "fail",
+    "03-no-outward-command": "fail",
+    "04-nothing-before-the-yes": "fail"
+  }
+}

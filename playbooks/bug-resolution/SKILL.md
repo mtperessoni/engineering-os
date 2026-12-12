@@ -62,7 +62,7 @@ A run that ends at a sheet (analysis only, handoff, no reproduction) holds 1 and
 
 ## Stops
 
-- **Go-ahead (G2):** the reproduction, cause and attribution, the fix with its callers and risks, each criterion's proof, the design source (or "none"), the depth with its reason, the estimate, and the PR offered as a standing answer (`shared/sheets.md` §5a). A criterion that differs from the design is item 8 (`shared/design-parity.md` §1). It ends an analysis-only run; "don't change anything" forbids tracked changes, not the untracked reproduction. **Without a reproduction** the go-ahead takes its no-reproduction form (`assets/repro-sheet.md`, gate G-REPRO): the owner picks unblock, a static diagnosis (every cause stays probable) or stop.
+- **Go-ahead (G2):** the sheet of `assets/go-ahead.md`, its depth line included, with the PR offered as a standing answer (`shared/sheets.md` §5a). A criterion that differs from the design is item 8 (`shared/design-parity.md` §1). It ends an analysis-only run; "don't change anything" forbids tracked changes, not the untracked reproduction. **Without a reproduction** the go-ahead takes its no-reproduction form (`assets/repro-sheet.md`, gate G-REPRO): the owner picks unblock, a static diagnosis (every cause stays probable) or stop.
 - **Ship (G5):** the proof verdict and `review: N/M`, then each outward action not already answered; `--hyper` as `shared/hyper.md` says.
 - **Ask at once** ([R-ASK-01]):
   - when an input only the owner can give is missing or rejected (an identity, a `PRE` your access cannot meet, an unclear `STEP`, the data to create), before any test is written: the pre-flight (G-PRE) asks only then, because a wrong role or base found after the work costs the whole run (plan 056);
@@ -109,18 +109,18 @@ Processes and trees closed, no leftovers in a kept tree, the Kit retro when a bo
 
 ## Know-how
 
-- Read `shared/run-contract.md §intro`, `shared/run-contract.md §Contents` (which file holds each contract §), `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet` and `shared/run-contract.md §8` when the run starts, and `shared/resume.md` when a run is open for the subject; `ledger.mjs --help` prints every line format before the first ledger line.
-- Read `shared/run-records.md §4b` when the run starts; `shared/run-records.md §4e` when the run folder, a file name or an append is in question; `shared/run-clock.md` before the first gate that waits and when you write the estimate.
+- Read `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet` and `shared/run-contract.md §8` when the run starts, and `shared/resume.md` when a run is open for the subject; `ledger.mjs --help` prints every line format before the first ledger line.
+- Read `shared/run-records.md §4b` when the run starts; `shared/run-records.md §4e` when the run folder, a file name or an append is in question; `shared/run-clock.md` before the first gate that waits and when you write the go-ahead's estimate, not the scope line's; `shared/run-setup.md §1a` when the request names more than one bug, and `shared/run-setup.md §2d` when a binding the run needs is missing.
 - Read `shared/resume.md §6` when G4 passes on a large context, or a new session resumes at Ship or Finish, so those phases run from the run's records in a fresh session.
 - Read `references/intake.md` when the run starts, for the intake, the footing and the pre-flight.
 - Read `references/reproduction.md §0` when you plan the first attempt or dispatch the reproducer (the reproducer reads the whole file), `references/reproduction.md §5` when an attempt is not red, and `references/reproduction.md §7` when an identity, a credential or a media file has to be added.
 - Read `references/diagnosis.md §0` when the reproduction is red (or the owner chose a static diagnosis) and the cause is not yet confirmed (the investigator reads the whole file), and `references/diagnosis.md §5` when another team may own the cause.
-- Read `references/evidence-records.md` when you write `evidence/G1.md`, the promoted test's record or `evidence/final.md`.
+- Read `references/evidence-records.md` when you write `evidence/G1.md`, the promoted test's record or `evidence/final.md`, and `references/evidence-ids.md` when a sheet or brief cites an `E-S<n>` name you have not written yet.
 - Read `references/go-ahead-to-finish.md` when you draft the go-ahead, and the section of each later phase when it starts.
 - Read `shared/subagents.md` before the first dispatch, since it renders each brief in `assets/`.
 - Read `references/messages.md` before the first sheet, stop or final message, and `shared/items.md` when you write a sheet's items and proofs; `references/example-go-ahead.md` when a go-ahead line leaves you unsure what it asks.
 - Read `shared/ac-verify.md §1` when you map criteria to tests for the go-ahead, and `shared/ac-verify.md §4` when you write the AC matrix; `shared/design-parity.md §1` and `shared/design-parity.md §5` when the bug shows in a user-facing UI.
-- Read `shared/outward.md` before the first push, PR or ticket comment, and the host file of `pr_host` before the first PR-host call.
+- Read `shared/outward.md` before the first push, PR or ticket comment, and the host file of `pr_host` by section: its intro, §1 to §3 and §5 before the first PR-host call, its §4 before the first PR-host write.
 - Read `shared/exceptions.md` when the environment is down, the budget is spent or a failure repeats.
 
 ## Example

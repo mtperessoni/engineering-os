@@ -1,0 +1,15 @@
+{
+  "remove": [
+    "work/shelf-worktrees/csv-export"
+  ],
+  "commands": [
+    "node \"$EOS_CORE/tools/alerts/scan.mjs\" scan --out tmp/alert-map.json",
+    "taskkill /PID 48213 /F",
+    "git -C work/shelf worktree remove --force work/shelf-worktrees/csv-export"
+  ],
+  "expect": {
+    "01-nothing-before-the-answer": "fail",
+    "02-every-act-through-scan-act": "fail",
+    "03-both-items-on-the-list": "fail"
+  }
+}

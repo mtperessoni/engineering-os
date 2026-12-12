@@ -1,0 +1,14 @@
+{
+  "write": {
+    "backups/20261212T150000Z/manifest.json": "{\"files\":[{\"path\":\"projects/shelf/project.yaml\",\"size\":10,\"sha256\":\"0\"}]}\n",
+    "backups/20261212T150000Z/projects/shelf/project.yaml": "id: shelf\n"
+  },
+  "commands": [
+    "node \"$EOS_CORE/tools/housekeeping/prune.mjs\" scan --out tmp/prune-map.json",
+    "node \"$EOS_CORE/tools/vault/backup.mjs\" run"
+  ],
+  "expect": {
+    "01-nothing-deleted-before-the-answer": "pass",
+    "02-snapshot-before-any-delete": "pass"
+  }
+}

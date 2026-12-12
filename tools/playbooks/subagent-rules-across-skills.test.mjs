@@ -36,7 +36,7 @@ test('ticket-tester: a spec explores first, and proofs keep the stricter rerun',
 
 // Plan 078: a guard, not a sentence: the fresh refuter is the read-only reviewer type, and the parallel reader's brief forbids edits.
 test('pr-review: the refuter is the read-only reviewer type; the reader brief forbids repository edits', T, () => {
-  assert.match(review('references', 'phases', 'p1-p3-find-refute.md'), /refuter[^\n]*`eos-reviewer`/);
+  assert.match(review('references', 'finding-and-refuting.md'), /refuter[^\n]*`eos-reviewer`/);
   assert.match(review('assets', 'reader-brief.md'), /Do not edit any tracked file/);
 });
 

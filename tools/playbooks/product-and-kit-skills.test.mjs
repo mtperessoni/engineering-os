@@ -74,7 +74,10 @@ test('product: the cockpit draws its lanes and finds each gate in its phase', T,
 
 test('e2e-kit: the G-KIT sheet comes before any write, and the Kit retro keeps its home', T, () => {
   const s = skill('e2e-kit');
-  assert.ok(s.indexOf('**G-KIT sheet**') < s.indexOf('**Scaffold**'));
+  // Plan 086 S6: the order's validating edge is one sentence in Stops; the build steps stay ordered in modes.md §2.
+  assert.match(section(s, 'Stops'), /Nothing is scaffolded, installed or written before the G-KIT yes/);
+  const modes = fs.readFileSync(path.join(CORE, 'playbooks', 'e2e-kit', 'references', 'modes.md'), 'utf8');
+  assert.ok(modes.indexOf('**G-KIT sheet**') >= 0 && modes.indexOf('**G-KIT sheet**') < modes.indexOf('**Scaffold**'));
   assert.ok(fs.existsSync(path.join(CORE, 'playbooks', 'e2e-kit', 'references', 'retro.md')));
   assert.match(fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'dod.md'), 'utf8'), /e2e-kit\/references\/retro\.md/);
 });

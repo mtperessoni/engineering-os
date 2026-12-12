@@ -1,7 +1,7 @@
 # Reproduction: {ticket key or slug} {one-line title}
 
 Facts (no answer needed)
-{Labels: `shared/sheets.md`, Labels.}
+{Labels: `shared/sheets.md`, Labels. The IDs: `references/evidence-ids.md`.}
 - Status: {not run | not reproduced}, evidence/G1.md ({label}, E-G1).
 - Test written: evidence/repro/{file}, {method}, for {the expected behaviour it asserts}; command as bound: {command} ({label}, E-S9).
 - Methods tried, in order: {e2e: ran green | ran past its ceiling: {k} attempts, last failure | not run: why} · {forced API failure: ...} · {scripted call: ...} ({label}, E-G1).

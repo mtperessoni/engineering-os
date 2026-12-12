@@ -879,6 +879,15 @@ test('a batch writes the run files its lines cite in the same call, checked as -
   assert.match(cli('--help').stdout, /a block "file <path under the run> <<<END"/, '--help prints the file block format');
 });
 
+test('--help names the state keys a line may set, the ones append refuses others for (plan 086 S7: --help is their home)', T, () => {
+  const help = cli('--help').stdout;
+  const line = help.split('\n').find((l) => /state is an object of the keys a line may set/.test(l)) ?? '';
+  for (const k of ['status', 'route', 'estimate_min', 'fix_estimate_min', 'stop_at_min', 'slice']) assert.match(line, new RegExp(`\\b${k}\\b`), `--help names the state key ${k}`);
+  assert.match(line, /active\|waiting-human/, '--help names the status values');
+  assert.match(line, /any other key is refused/);
+  assert.match(checkEntry('step', { step: 'S1', result: 'r', state: { owner: 'x' } }).join('\n'), /state: owner is not a key a line may set/, 'the tool refuses what --help says it refuses');
+});
+
 test('a batch file block outside the run, on a tool-owned file or with a credential refuses the call, nothing written', T, () => {
   for (const [rel, body] of [['../out.md', 'x'], ['ledger.jsonl', 'x'], ['state.yaml', 'x'], ['sheets/s.md', 'Authorization: Bearer abcdefghijklmnop1234']]) {
     const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);

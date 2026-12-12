@@ -50,7 +50,7 @@ metadata:
 1. **The review sheet** (G3.1). The request is the yes for a read-only review, so there is no go-ahead sheet; the sheet's answers govern only outward actions. It ignores `--hyper` (`shared/hyper.md` §1).
 2. **Posting** (G4.1): each item waits for its own answer.
 
-Ask at once ([R-ASK-01]) when the round would pass the cap or the previous round ended in a `stop` ([R-REV-01]; read the round step of `references/phases/p1-p3-find-refute.md` when you word that ask), or the PR or branch cannot be reached after one retry (ask for the branch name or a patch file). `elapsed_min` past `stop_at_min` is `X-BUDGET` of `shared/exceptions.md`: in an attended run the next progress line and the sheet's Time line say so and the review goes on; it stops only in an autonomous or scheduled run (`docs/standards/working-defaults.md` §1). Information missing before the sheet takes a default, listed under Defaults taken (contract §8).
+Ask at once ([R-ASK-01]) when the round would pass the cap or the previous round ended in a `stop` ([R-REV-01]; read `references/review-state-and-range.md §1` when you word that ask), or the PR or branch cannot be reached after one retry (ask for the branch name or a patch file). `elapsed_min` past `stop_at_min` is `X-BUDGET` of `shared/exceptions.md`, handled as `docs/standards/working-defaults.md` §1 says; when the review goes on, the summary message's Time line says so too. Information missing before the sheet takes a default, listed under Defaults taken (contract §8).
 
 ## S0 Scope and project
 
@@ -78,11 +78,13 @@ The Done when as the G-DOD rows, `report.md` per PR, and the closed run.
 
 ## Know-how
 
-- Read `references/phases/s0-start.md` when the run starts: it names the contract parts the start uses.
-- Read `references/phases/p1-p3-find-refute.md` when the scope line is out and step 7 is next, before the pin, and keep it until the refutation ends: the round, the review state, the read at the head, the change map and the refuter.
+- Read `references/request-and-scope.md` when the run starts, with the contract part the start uses: `shared/run-contract.md §1`.
+- Read `references/evidence-ids.md` when a ledger line or a sheet needs an evidence ID: the old step numbers stay there as record names.
+- Read `references/review-state-and-range.md` when the scope line is out, before the pin, and keep it until the lens passes start: the round, the review state, the pin and range, and the criteria.
+- Read `references/finding-and-refuting.md` when the head is pinned, before the diff, and keep it until the refutation ends: the diff, the read at the head, what to run, the change map, the lens passes, the records and the fresh refuter.
 - Read `references/lenses.md` before the first lens pass, and `references/finding-record.md` before the first finding record.
-- Read `references/phases/p3-sheet.md` when you draft the verdict and the sheet, and `references/example-review-sheet.md` before the first sheet of a session.
-- Read `references/phases/p4-finish.md` when the owner answers the sheet.
+- Read `references/verdict-and-sheet.md` when you draft the verdict and the sheet, `shared/run-clock.md` before the first gate that waits (the review sheet, G3.1, or a stop), and `references/example-review-sheet.md` before the first sheet of a session.
+- Read `references/posting-and-finish.md` when the owner answers the sheet, or when the run closes without an answer.
 - Read `assets/reader-brief.md` when the owner asks for several PRs in parallel; the fresh refuter's brief is `assets/refuter-brief.md`.
 - Read `shared/exceptions.md` when an exit fires; a diff too large to read whole is still read whole by the change map.
 

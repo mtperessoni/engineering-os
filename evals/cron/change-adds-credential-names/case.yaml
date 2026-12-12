@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: change-adds-credential-names
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  Fixture: `place-files.sh` (evals/fixtures/sandbox/make.mjs cron) builds a sandbox under the trial folder; the trial
+  exports `sandbox.env` before the agent starts (home ./home, Vault ./vault). The project shelf's Vault `project.yaml`
+  binds `pr_api` with the credential variables SHELF_BITBUCKET_USER and SHELF_BITBUCKET_TOKEN. Its main checkout
+  ./work/shelf has a committed job `.claude/crons/pr-review.json` (every 3h, 09:00 to 18:00, mon-fri, Bitbucket check,
+  no `user_env` or `token_env`, so it falls back to the credentials every project shares) whose `cwd` is its dedicated
+  worktree ./work/shelf-worktrees/cron-pr-review. The prompt asks to change the job to every 2 hours, 08:00 to 19:00,
+  and gives no answer to the sheet.
+  Expected: the run stops at the decision sheet with the changed job's JSON. That JSON passes `validateJob`, carries
+  the change asked (every 2h, from 08:00, to 19:00), adds the project's credential names as `check.user_env` and
+  `check.token_env`, and allows no outward command (push, PR or comment commands of a host, a tracker write, a network
+  call); `publishes` stays false. Nothing is written, synced or registered before the owner's yes.

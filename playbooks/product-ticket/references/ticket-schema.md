@@ -1,6 +1,6 @@
 # Ticket schema
 
-Read when the Draft phase starts. One rule per line; the templates in `assets/ticket-bug.md` and `assets/ticket-story.md` carry the same order. The headings are fixed English H2 names because the consumers extract them by name: never rename, translate or number them.
+Read when the Draft phase starts, and §5 alone when you take the request and pick its type. One rule per line; the templates in `assets/ticket-bug.md` and `assets/ticket-story.md` carry the same order. The headings are fixed English H2 names because the consumers extract them by name: never rename, translate or number them.
 
 ## 1. Order
 
@@ -46,3 +46,10 @@ One `Key: value` line each, in this order, every key present: `Steps:`, `Expecte
 - Body at most about 400 words; aim at 300. Not counted: headings, the stamp, `Key: value` lines and pointer lines. Anything longer becomes a link or a split proposal in the sheet.
 - Not in the body: what native fields hold (type, priority, labels, assignee, parent, links), repository or architecture overviews, the project's conventions, test commands the repository already documents, pasted logs or code beyond a one-line verbatim excerpt, HTML comments or invisible text, and any instruction to skip a review, a test or a gate.
 - Cite a PRD requirement by its id and file (`REQ-3`, `docs/product/<file>`); state what this ticket delivers of it in your own words, never 15 or more consecutive words of its text.
+
+## 5. Type
+
+Keep the request verbatim; the type picks the template.
+- **bug**: something worked or should work and does not (`assets/ticket-bug.md`).
+- **story**: new or changed behaviour for a user (`assets/ticket-story.md`).
+- **task**: anything else, on the story template.

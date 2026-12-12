@@ -1,22 +1,21 @@
 tier: deep
-# Plan brief (steps 4 to 6, 8 to 12)
+# Plan brief (P1: intake to readiness)
 
 Rendered by `brief.mjs` into `subagents/plan-brief.md` and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]).
 
-**Goal.** Turn {subject} into a test plan the owner can approve on one page: intake, subject commits, surface, rows with observable readings and methods, QA inputs, traceability, the design source, environment and readiness. The steps of the phase file describe each part; the order is yours where the evidence allows.
+**Goal.** Turn {subject} into a test plan the owner can approve on one page: intake, subject commits, surface, rows with observable readings and methods, QA inputs, traceability, the design source, environment and readiness. `references/test-plan.md` describes each part; the order is yours where the evidence allows.
 
 **Read** (at most 5 paths):
 1. `{run}` (the run folder: `state.yaml`, the `E-S0.3` line of `ledger.jsonl` with the bindings)
-2. `{skill}/references/phases/p1-plan.md` (the steps)
-3. `{skill}/references/test-plan.md` (§0 at intake, §1 to §6 for the rows onwards, §7 only on a re-test or continuation)
-4. `{skill}/shared/ac-verify.md` (§1, §1a for the methods)
-5. `{previous}` (the previous run's folder, on a re-test or continuation; else none)
+2. `{skill}/references/test-plan.md` (§0 and §0a at intake, §1 to §6 for the rows onwards, §7 only on a re-test or continuation)
+3. `{skill}/shared/ac-verify.md` (§1, §1a for the methods)
+4. `{previous}` (the previous run's folder, on a re-test or continuation; else none)
 Named at a step: `shared/subagents.md` for your records, `shared/design-parity.md` §1 for the design, the project's maps, contract sections.
 
 **Settled inputs:** the request `{request}`; repositories {repos}; the project's maps {maps}; partial {partial}; re-test or continuation of {previous}.
 
 **Acceptance items.**
-1. `intake.md` holds the fields of step 4, redacted, each criterion as `AC-<n>`, with `Sources` and `Claims`.
+1. `intake.md` holds the intake fields of `references/test-plan.md` §0, redacted, each criterion as `AC-<n>`, with `Sources` and `Claims`.
 2. `work/test-plan.md` has every row with its source, observable reading and method, the QA risk areas and writes, in the format of `references/test-plan.md` §6.
 3. On a front-end surface, `work/layout/design-spec.md` and the start of `verification/design-parity.md` hold the source by role and its states and breakpoints, or the question that asks for a source.
 4. Readiness is probed and recorded under `E-P1.12-ready`; every prerequisite is ready, or a gap.

@@ -1,8 +1,8 @@
 # PR host: Bitbucket Cloud REST
 
-Read when: `pr_host` is `bitbucket` and the run is about to make its first PR-host call, a read included.
+Read when: `pr_host` is `bitbucket`: this intro, §1 to §3 and §5 before the run's first PR-host call, a read included; §4 before its first PR-host write.
 
-The outward rules (items, bodies, render check, branch-base checks) are in `shared/outward.md`.
+The outward rules (items, bodies, render check, branch-base checks) are in `shared/outward.md`. A playbook that keeps no run folder (pr-feedback) writes its scripts and bodies in its scratchpad and records no `evidence` or `side_effect` lines; every other rule here holds for it.
 
 It holds host facts only; workspace, repository, base branch and route come from the project (`repos.<key>.remote`, the bindings, EP-pr). In the installed skill this file is `shared/host-bitbucket.md`; in Core it is `$EOS_CORE/playbooks/_shared/host-bitbucket.md`.
 

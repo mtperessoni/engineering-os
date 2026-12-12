@@ -90,6 +90,22 @@ test('a changed source updates the hash and nothing else changes', T, () => {
   assert.ok(after.endsWith('More.\n'));
 });
 
+test('install never copies a stray debug.log, and removes one an earlier install copied (plan 086 S1)', T, () => {
+  const root = tmp(); const src = path.join(root, 'demo'); const target = tmp();
+  write(path.join(src, 'SKILL.md'), SKILL);
+  write(path.join(src, 'assets', 'sheet.md'), 'sheet\n');
+  for (const where of [path.join(src, 'assets'), path.join(src, 'references'), path.join(root, '_shared')]) write(path.join(where, 'debug.log'), '[1:1:ERROR] headless browser output\n');
+  write(path.join(src, 'references', 'method.md'), 'method\n');
+  write(path.join(root, '_shared', 'run-contract.md'), 'contract\n');
+  const r1 = run(src, target);
+  assert.equal(r1.status, 0, r1.stderr);
+  assert.deepEqual(Object.keys(snapshot(target)).sort(), ['SKILL.md', path.join('assets', 'sheet.md'), path.join('references', 'method.md'), path.join('shared', 'run-contract.md')].sort());
+  write(path.join(target, 'assets', 'debug.log'), 'left by an older install\n');
+  const r2 = run(src, target);
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.equal(fs.existsSync(path.join(target, 'assets', 'debug.log')), false, 'a stale debug.log in the managed folders is pruned');
+});
+
 test('install copies the sibling _shared folder into shared/, idempotently, and follows its changes', T, () => {
   const root = tmp(); const src = path.join(root, 'demo'); const target = tmp();
   write(path.join(src, 'SKILL.md'), SKILL);
