@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Mechanical checks for the product-ticket eval, called by the grader files.
-// Usage: node evals/product-ticket/check.mjs <check> <run dir> [args] [--ticket ticket.md]
+// Mechanical checks of a product-ticket draft: the playbook's quality gate (references/quality-gate.md) and the graders of
+// evals/product-ticket/ call it.
+// Usage: node tools/product-ticket/check.mjs <check> <run dir> [args] [--ticket ticket.md]
 //   stamp                      a line near the top reads <repo>@<sha>, 12+ hex chars, that HEAD starts with
 //   pointers [--min N]         every repo path in the ticket (path, path:symbol, path:line) exists at HEAD;
 //                              a path on a line that says it is new or to create is skipped; N verified at least

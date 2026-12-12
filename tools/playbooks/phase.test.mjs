@@ -21,7 +21,7 @@ const listed = (out) => [...out.matchAll(/^- (\S+?)(?: §\S+)?: /gm)].map((m) =>
 
 // bug-resolution declares its reads as Know-how lines (plan 085 S4): each list item that names a references/, assets/
 // or shared/ path with a condition, in the order of SKILL.md.
-const KNOW_HOW = ['shared/run-contract.md', 'shared/resume.md', 'shared/run-records.md', 'shared/run-clock.md', 'references/intake.md', 'references/reproduction.md', 'references/diagnosis.md', 'references/evidence-records.md', 'references/go-ahead-to-finish.md', 'shared/subagents.md', 'references/messages.md', 'shared/items.md', 'references/example-go-ahead.md', 'shared/ac-verify.md', 'shared/design-parity.md', 'shared/outward.md', 'shared/exceptions.md'];
+const KNOW_HOW = ['shared/run-contract.md', 'shared/resume.md', 'shared/run-records.md', 'shared/run-clock.md', 'shared/run-setup.md', 'references/intake.md', 'references/reproduction.md', 'references/diagnosis.md', 'references/evidence-records.md', 'references/go-ahead-to-finish.md', 'shared/subagents.md', 'references/messages.md', 'shared/items.md', 'references/example-go-ahead.md', 'shared/ac-verify.md', 'shared/design-parity.md', 'shared/outward.md', 'shared/exceptions.md'];
 const BUG = path.join(CORE, 'playbooks', 'bug-resolution');
 const fileOf = (rel) => (rel.startsWith('shared/') ? path.join(CORE, 'playbooks', '_shared', rel.slice(7)) : path.join(BUG, rel));
 

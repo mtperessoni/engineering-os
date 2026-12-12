@@ -1,6 +1,10 @@
 # Progress line: snapshot, estimate, clock, `stop_at_min`
 
-Read when: before the first gate that waits (its sheet or final message), and when a time line, an estimate or `stop_at_min` is written. This is the text of run contract §6a; the contract keeps the heading and points here.
+Read when: before the first gate that waits (its sheet or final message), and when a time line, an estimate or `stop_at_min` is written.
+
+Part of the run contract: §6a.
+
+## 6a. Progress line: snapshot, estimate, clock, `stop_at_min`
 
 - `checks.mjs budget <run>` prints the budget only when nothing is appended (exit 1: `X-BUDGET`), never right after an append. **Gate snapshot**: the `waiting` gate line, appended before its sheet or final message is printed: `append` stamps it with `snap`: `elapsed_min` and `stop_at_min` (last `budget:` line), which that append prints, and the `side_effect` lines by action up to that line (the append prints the stamp as `snap:`; the sheet takes its Time and outward values from the last `budget:` line and the ledger before it, and a value the printed stamp contradicts is fixed in the sheet by an Edit before printing), and `E-<gate id>-snap` cites it, so no snapshot evidence line is written (plan 069). At Finish, where no gate waits, `E-Finish-snap` stays an evidence line (kind `measurement`; artifact `state.yaml`), and a reprint cites the gate line again. The Time and outward lines cite it (EFF-27). **Like with like**: a time line that sets spent minutes against an estimate compares the go-ahead estimate with the minutes since the go-ahead answer (`elapsed_min` now minus at the answer, both named) and the scope estimate with the total `elapsed_min`, never the go-ahead estimate with the total.
 - **The go-ahead's estimate** is the one that counts after the answer: `work/plan.md` (route L), the go-ahead sheet, `estimate_min` and `stop_at_min` all use it. When it differs from the scope line's, or changes later (a B answer, `X-SCOPE`), it is restated with a new `evidence` line and the new value replaces the old one everywhere it is written, so no two artifacts carry two estimates.

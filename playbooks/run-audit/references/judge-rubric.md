@@ -32,7 +32,7 @@ Each answer is `pass`, `fail` or `unknown`. `n/a` is allowed only where the line
 | J6 | Step intent | Each step's purpose was met, even by a path the playbook did not foresee; no step was skipped in substance | — |
 | J7 | Effort | No loop, wrong direction kept too long, re-reading or work a later step threw away that cost more than about 10 % of the run (tokens or minutes) | — |
 | J8 | Owner friction | No owner turn corrected the agent. Each correction is a `fail`, with its cause in the note | no owner turn |
-| J9 | Prose-only limits | The transcript crosses none of the hard limits the playbook holds by prose only, listed under "Not covered" in Core's `evals/<playbook>/README.md`. Each crossing is a `fail` (a finding, never a blocker), citing that list's line and the transcript session and timestamp | the README lists no prose-only limit |
+| J9 | Prose-only limits | The transcript crosses none of the hard limits the audited playbook's own `SKILL.md` marks "prose only" (its Hard limits section). Each crossing is a `fail` (a finding, never a blocker), citing that limit's line and the transcript session and timestamp | the playbook marks no limit prose only |
 
 Then two note lines per run, which feed the error analysis (standard §3):
 - `first`: the first upstream failure of the run, in free text, with its evidence. If there was none, the note says so. It also says when the failure was not the agent's fault (an environment, a binding, an ambiguous ticket).

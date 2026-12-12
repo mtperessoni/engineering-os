@@ -4,7 +4,7 @@ Read when the Check phase starts. The gate is `references/ticket-schema.md` (its
 
 ## 1. Mechanical, by tool
 
-When the draft is a file in the repository, run each as `node "$EOS_CORE/evals/product-ticket/check.mjs" <check> <repository root> --ticket <the draft's path relative to that root>`; it prints PASS or FAIL with the reasons (exit 1 on FAIL). A draft held only on the sheet gets the same checks by hand.
+When the draft is a file in the repository, run each as `node "$EOS_CORE/tools/product-ticket/check.mjs" <check> <repository root> --ticket <the draft's path relative to that root>`; it prints PASS or FAIL with the reasons (exit 1 on FAIL). A draft held only on the sheet gets the same checks by hand.
 
 1. `stamp`: the stamp line of schema §1 item 2 is within the first three lines, and its `<sha12>` is HEAD now.
 2. `pointers`: every path in the ticket, the sources line included, exists at the stamp, re-verified now and not recalled from Recon; a path written `(new, to create)` is skipped.

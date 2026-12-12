@@ -20,12 +20,12 @@ Read-only measurement for plan 086 S2 and S7, taken in the worktree `C:/Projects
 
 | Playbook | (a) meter-visible | (b) triggered | Start total | bytes/4 tokens | Plan baseline | Difference |
 |---|---|---|---|---|---|---|
-| bug-resolution | 6,199 | 2,692 | **8,891** | 14,145 | 8,891 | none (confirmed) |
-| feature-development | 5,100 | 2,692 | **7,792** | 12,426 | 7,792 | none |
-| pr-review (GitHub) | 2,486 | 5,341 | **7,827** | 12,397 | 7,796 | +31: the `contract §6a` stub, which `s0-start.md:15` cites and pr-review does not reach through §Contents |
-| pr-review (Bitbucket) | 2,486 | 4,567 | 7,053 | n/a | n/a | host file 1,319 instead of 2,093 |
-| ticket-tester, S0 | 3,536 | 476 | **4,012** | 6,498 | 4,012 | none |
-| ticket-tester, to the plan dispatch | 3,536 | 4,253 | **7,789** | n/a | 7,758 | +31: the `contract §6a` stub, which `SKILL.md:96` names |
+| bug-resolution | 6,199 | 2,692 | **8,891** | 14,145 | 8,891 | none (confirmed). **Superseded** by S4: 8,770 (6,114 + 2,656, `start-load.mjs`), −68 from `47bc21c` (8,838): `contract §Contents` (79) is no longer read |
+| feature-development | 5,100 | 2,692 | **7,792** | 12,426 | 7,792 | none. **Superseded** by S4: 7,677 (5,021 + 2,656), −89 from `47bc21c` (7,766): `contract §Contents` (79) is no longer read |
+| pr-review (GitHub) | 2,486 | 5,341 | **7,827** | 12,397 | 7,796 | +31: the `contract §6a` stub, which `s0-start.md:15` cites and pr-review does not reach through §Contents. **Superseded** by S4: 7,746 (2,472 + 5,274), −33 from `47bc21c` (7,779): the stub is gone, `run-clock.md` holds §6a |
+| pr-review (Bitbucket) | 2,486 | 4,567 | 7,053 | n/a | n/a | host file 1,319 instead of 2,093. **Superseded** by S4: −33 as on GitHub, 7,020 (by hand from this row) |
+| ticket-tester, S0 | 3,536 | 476 | **4,012** | 6,498 | 4,012 | none. **Superseded** by S4: 4,001 (3,525 + 476), −1 from `47bc21c` (4,002) |
+| ticket-tester, to the plan dispatch | 3,536 | 4,253 | **7,789** | n/a | 7,758 | +31: the `contract §6a` stub, which `SKILL.md:96` names. **Superseded** by S4: 7,755 (by hand from this row: −31 the stub, now `run-clock.md` named directly; −2 `run-clock.md`; −1 SKILL.md) |
 | doc-audit | 3,730 | 1,976 | **5,706** | 9,195 | 5,785 | −79: doc-audit does not read `contract §Contents` (79 words), which the plan's sum holds. With `run-clock.md` (probable, below): 6,330, +545 |
 | run-audit | 2,413 | 1,965 | **4,378** | 7,128 | 4,378 | none |
 | pr-feedback (GitHub) | 1,823 | 2,093 | **3,916** | 6,131 | 3,916 | none (Bitbucket 3,142) |

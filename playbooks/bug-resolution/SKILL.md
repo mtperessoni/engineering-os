@@ -108,8 +108,8 @@ Processes and trees closed, no leftovers in a kept tree, the Kit retro when a bo
 
 ## Know-how
 
-- Read `shared/run-contract.md §intro`, `shared/run-contract.md §Contents` (which file holds each contract §), `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet` and `shared/run-contract.md §8` when the run starts, and `shared/resume.md` when a run is open for the subject; `ledger.mjs --help` prints every line format before the first ledger line.
-- Read `shared/run-records.md §4b` when the run starts; `shared/run-records.md §4e` when the run folder, a file name or an append is in question; `shared/run-clock.md` before the first gate that waits and when you write the estimate.
+- Read `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet` and `shared/run-contract.md §8` when the run starts, and `shared/resume.md` when a run is open for the subject; `ledger.mjs --help` prints every line format before the first ledger line.
+- Read `shared/run-records.md §4b` when the run starts; `shared/run-records.md §4e` when the run folder, a file name or an append is in question; `shared/run-clock.md` before the first gate that waits and when you write the estimate; `shared/run-setup.md §1a` when the request names more than one bug, and `shared/run-setup.md §2d` when a binding the run needs is missing.
 - Read `shared/resume.md §6` when G4 passes on a large context, or a new session resumes at Ship or Finish, so those phases run from the run's records in a fresh session.
 - Read `references/intake.md` when the run starts, for the intake, the footing and the pre-flight.
 - Read `references/reproduction.md §0` when you plan the first attempt or dispatch the reproducer (the reproducer reads the whole file), `references/reproduction.md §5` when an attempt is not red, and `references/reproduction.md §7` when an identity, a credential or a media file has to be added.

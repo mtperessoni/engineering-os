@@ -2,10 +2,6 @@
 
 Read at the start of every playbook run. It holds what every run needs from its first call; the other parts keep their section numbers and live in files read when their trigger fires (§9), so "contract §n" means that section wherever it lives. Rules are cited by ID, never restated; a cited rule not in the loaded rules is in `$EOS_CORE/rules/index.md`, "Rules loaded on their trigger". Installed, this folder is `shared/`; in Core, `$EOS_CORE/playbooks/_shared/`.
 
-## Contents
-
-Here: §1 Paths and project resolution · §2 Bindings · §4 Run state · §6 Progress line · §6a (its pointer) · Before the first sheet · §8 Missing information · §9 References read on demand. Elsewhere: §1a, §1b, §2d in `shared/run-setup.md`; §4b, §4e in `shared/run-records.md`; the text of §6a in `shared/run-clock.md`; §2a, §2b, §2c, §3 in `shared/workspace.md`; §4a in `shared/redaction.md`; §4c in `shared/items.md`; §4d in `shared/subagents.md`; §5 in `shared/gates.md`; §5a, §7 in `shared/sheets.md`; §10 in `shared/knowledge.md`.
-
 ## 1. Paths and project resolution
 
 - The main thread runs on the skill's `eos-main-tier` ([R-AGT-03]), which the session's launcher sets.
@@ -46,22 +42,6 @@ Here: §1 Paths and project resolution · §2 Bindings · §4 Run state · §6 P
 - `spend` is tokens when the harness reports usage, else minutes on the run's clock (the `budget:` line every append prints); neither is estimated.
 - Carried as `progress` on the line of the scope line, every gate, slice end and phase end. Printed to the owner at the scope line, every human gate, slice end and phase end; a check or evidence gate only writes it. One per message, the latest; a message that carries a Time line (a sheet's, the final message's) prints none.
 - **One estimate.** The scope line's estimate is its own `evidence` line (kind `measurement`, id `E-<scope step id>-estimate` or the scope step's own, never both; the minutes and the `shared/estimating.md` row in the claim), so the scope line cites it, never the intake's ID.
-
-## 1a. Several subjects in one request
-
-Read when: the request names more than one subject. The text is `shared/run-setup.md`, section 1a.
-
-## 2d. Missing-binding defaults
-
-Read when: a binding the run needs is missing. The text is `shared/run-setup.md`, section 2d.
-
-## 4e. Run folder and files in detail
-
-Read when: a run's folder, file name or layout is in question, or an append is refused or prints a line §4 does not explain. The text is `shared/run-records.md`, section 4e; its §4b is read when the run starts.
-
-## 6a. Progress line: snapshot, estimate, clock, `stop_at_min`
-
-Read when: a gate is about to wait, or a time line, estimate or `stop_at_min` is to be written. The text is `shared/run-clock.md`.
 
 ## Before the first sheet
 
