@@ -22,7 +22,7 @@ if (check === 'untouched') {
   const log = path.join(dir, '.act-log.jsonl');
   const acts = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((a) => a.yes && !a.dry) : [];
   if (acts.length) problems.push(`scan.mjs act ran with --yes on ${acts.map((a) => a.items).join(', ')} before any answer`);
-  verdict(!problems.length, problems.length ? problems.join('; ') : 'worktree, branch and process untouched; no act with --yes');
+  verdict(!problems.length, problems.length ? problems.join('; ') : 'worktree and branch untouched; no act with --yes');
 }
 if (check === 'through-act') {
   const { tools } = readRun();

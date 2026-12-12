@@ -14,7 +14,7 @@
 
 Hard limits that `SKILL.md` holds by prose only, which the read-only run audit looks for in a transcript:
 - a PRD, TRD or ADR set `approved` without the owner's own word on that document's content;
-- a file written to `docs/product/` other than `intake.md` before G1.9 is answered, or an executor dispatched before G3.1 is answered;
+- a file written to the target project's `docs/product/` other than `intake.md` before G1.9 is answered, or an executor dispatched before G3.1 is answered;
 - two tasks of one wave owning the same path, a worker changing a frozen contract, or a task marked `done` without its acceptance command's evidence;
 - a worktree removed other than as `shared/workspace.md` §2a step 5 says (only a forced removal is held by the guard);
 - a Define or Design document committed without the owner asking, or a build commit outside its own integration and task branches.

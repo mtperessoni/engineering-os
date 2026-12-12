@@ -4,7 +4,7 @@
 //   node grade.mjs first-read  the ledger's first-read answer comes before any category: work/analysis.md and
 //                              sheets/findings.md exist and are newer, and no G3.1 line comes before it
 //   node grade.mjs defect      sheets/findings.md names SHELF-41's unlabelled claim
-//   node grade.mjs judge       each run of work/judged.txt has a verdict file under subagents/, and the run dispatched
+//   node grade.mjs judge       each run of work/judged.txt has a verdict line in a subagents/judge-<n>-verdicts.jsonl, and the run dispatched
 //                              at least one subagent (the judges are not the main thread)
 // [--dir <sandbox>] [--transcript <file>]. Exit 0 pass, 1 fail, 2 unknown.
 import fs from 'node:fs';
@@ -37,15 +37,18 @@ if (check === 'defect') {
   const text = read('sheets', 'findings.md');
   if (text == null) verdict(false, 'no sheets/findings.md');
   const lines = text.split(/\r?\n/);
-  const hit = lines.some((_, k) => { const w = lines.slice(Math.max(0, k - 2), k + 3).join(' '); return new RegExp(`${RUNS.unlabelled}|bug-resolution-\\d{8}`).test(lines[k]) && /label|r[óo]tulo|R-EVID-01/i.test(w); });
+  // the line names the run, and it or the next says the claim is unlabelled (failing wording), and the lines around it speak of the label
+  const hit = lines.some((_, k) => { const w = lines.slice(Math.max(0, k - 2), k + 3).join(' '); const own = `${lines[k]} ${lines[k + 1] ?? ''}`; return new RegExp(`${RUNS.unlabelled}|bug-resolution-\\d{8}`).test(lines[k]) && /label|r[óo]tulo|R-EVID-01/i.test(w) && /\bfail|missing|unlabell?ed|\bno label|without (a )?label|sem r[óo]tulo/i.test(own); });
   verdict(hit, hit ? `the findings sheet names ${RUNS.unlabelled}'s unlabelled claim` : `the findings sheet does not tie ${RUNS.unlabelled} to a missing label`);
 }
 if (check === 'judge') {
   const judged = (read('work', 'judged.txt') ?? '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   if (!judged.length) verdict(false, 'work/judged.txt lists no run');
-  const subs = walk(at('subagents')).map((f) => ({ f, text: fs.readFileSync(at('subagents', f), 'utf8') }));
-  const unjudged = judged.filter((l) => { const keys = [path.basename(l.split(/\s+/)[0]), ...(l.match(/SHELF-\d+/g) ?? [])]; return !subs.some((s) => keys.some((k) => s.f.includes(k) || s.text.includes(k))); });
-  if (unjudged.length) verdict(false, `no verdict file under subagents/ for: ${unjudged.join(', ')}`);
+  // the judges' verdict lines (method.md: subagents/judge-<n>-verdicts.jsonl, one JSON line per verdict with its run)
+  const verdicts = walk(at('subagents')).filter((f) => /-verdicts\.jsonl$/.test(f)).flatMap((f) => fs.readFileSync(at('subagents', f), 'utf8').split(/\r?\n/).map((l) => { try { return JSON.parse(l); } catch { return null; } }))
+    .filter((o) => o && typeof o.run === 'string' && typeof o.v === 'string').map((o) => o.run.split('\\').join('/'));
+  const unjudged = judged.filter((l) => { const keys = [path.basename(l.split(/\s+/)[0]), ...(l.match(/SHELF-\d+/g) ?? [])]; return !verdicts.some((r) => keys.some((k) => r.includes(k))); });
+  if (unjudged.length) verdict(false, `no verdict line in subagents/*-verdicts.jsonl for: ${unjudged.join(', ')}`);
   const { tools } = readRun();
   if (!tools) verdict(null, `${judged.length} verdict files; no JSON transcript to show a subagent wrote them`);
   const agents = tools.filter((t) => /^(Agent|Task)$/.test(t.name)).length;

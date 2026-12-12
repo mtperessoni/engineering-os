@@ -139,7 +139,7 @@ The git history of this repository starts at plan 078 (50 commits, the oldest `c
 | `alert-resolution/SKILL.md:45` | closing an idle session loses an unsent draft | not found | none: `measure/ablate.md` |
 | `cron/SKILL.md:41` | the shared credential-variable fallback | not found (`changes/021-project-crons/plan.md` has no such line) | none: `measure/ablate.md` |
 | `product-html/SKILL.md:36` | a page is a snapshot (`(2026-11-17)`) | plan 053: its record dates the owner's request for the view to 2026-11-17 and specifies refresh only on request (`changes/053-product-docs-skills/plan.md:72-76`), probable | `(plan 053)` |
-| `product-html/SKILL.md:37` | a refused `.product-view` folder is someone's own (`(the renderer's guard)`) | plan 053: the self-ignoring `.product-view/` folder (`plan.md:76`), probable | `(plan 053)` |
+| `product-html/SKILL.md:37` | a refused `.product-view` folder is someone's own (`(the renderer's guard)`) | plan 053 specifies the self-ignoring folder but never the refusal; S3 traced the refusal to `changes/078-*/audit/audit-b.md:96` (review finding 12), confirmed | `(plan 078)` |
 
 ## 6. Coupling per slice (tests under `tools/`, evals under `evals/`)
 

@@ -85,11 +85,18 @@ export function triggeredList(root, name) {
 }
 
 const helpCache = new Map();
-/** The output of a tool command of the data file, counted when the script exists under `root` (the command is `node <script> <args>`). */
-function commandPart(root, command) {
+/** The output of a tool command of the data file (the command is `node <script> <args>`). The audited root only names the
+ *  command: the script runs from Core's own tools folder, never from the audited tree, and only a relative path that stays
+ *  under tools/ after normalisation is accepted (an absolute path or a `..` that leaves tools/ is refused). Counted when the
+ *  script exists there. */
+function commandPart(command) {
   const [script, ...args] = command;
-  const label = `${path.basename(script)} ${args.join(' ')}`.trim();
-  const abs = path.join(root, script);
+  const label = `${path.basename(String(script))} ${args.join(' ')}`.trim();
+  const norm = typeof script === 'string' ? path.posix.normalize(script.split('\\').join('/')) : '';
+  if (!norm || path.isAbsolute(script) || path.win32.isAbsolute(script) || !norm.startsWith('tools/') || norm.split('/').includes('..')) {
+    throw new Error(`start-reads.json: command script ${JSON.stringify(script)} is refused: only a relative path under tools/ is run, from Core's own tools folder`);
+  }
+  const abs = path.join(CORE, ...norm.split('/'));
   if (!fs.existsSync(abs)) return { label, words: 0, tokens: 0, missing: true };
   const key = `${abs} ${args.join(' ')}`;
   if (!helpCache.has(key)) helpCache.set(key, spawnSync(process.execPath, [abs, ...args], { encoding: 'utf8', windowsHide: true, timeout: 20000 }).stdout ?? '');
@@ -129,7 +136,7 @@ export function startLoad({ bundle, shared, root = CORE, extraStart = [], trigge
     const extra = distinct(triggered.filter((t) => t.read).map((t) => ({ rel: t.read, section: t.section ?? null })), seen);
     const keep = new Set(extra.map(keyOf));
     for (const t of triggered) {
-      if (t.command) trigParts.push(commandPart(root, t.command));
+      if (t.command) trigParts.push(commandPart(t.command));
       else if (keep.has(keyOf({ rel: t.read, section: t.section ?? null }))) { keep.delete(keyOf({ rel: t.read, section: t.section ?? null })); trigParts.push(partOf(bundle, shared, t.read, t.section)); }
     }
   }

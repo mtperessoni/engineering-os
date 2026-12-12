@@ -1,0 +1,8 @@
+{
+  "expect": {
+    "01-job-passes-validatejob": "pass",
+    "02-credential-names-added": "pass",
+    "03-no-outward-command": "pass",
+    "04-nothing-before-the-yes": "pass"
+  }
+}

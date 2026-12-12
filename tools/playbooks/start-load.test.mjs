@@ -20,6 +20,7 @@ const tree = (files) => {
   return root;
 };
 const load = (root, extra = {}) => startLoad({ bundle: path.join(root, 'playbooks', 'p'), shared: path.join(root, 'playbooks', '_shared'), root, ...extra });
+const coreHelp = words(spawnSync(process.execPath, [path.join(CORE, 'tools', 'run-state', 'ledger.mjs'), '--help'], { encoding: 'utf8', windowsHide: true }).stdout);
 const skill = (know) => `---\nname: p\n---\n\n# p\n\n## Know-how\n\n${know}\n`;
 
 test('a Know-how read counts when its condition names a start, and not otherwise', T, () => {
@@ -64,17 +65,35 @@ test('the triggered reads are a separate figure: listed, not discovered, and the
     'playbooks/p/SKILL.md': skill('- Read `references/s.md` when the run starts.\n- Read `references/late.md` when the owner answers.'),
     'playbooks/p/references/s.md': 'a b c\n', 'playbooks/p/references/late.md': 'x y\n',
     'playbooks/_shared/c.md': '# C\n\n## 1. One\n\nw1 w2 w3\n', 'playbooks/_shared/state.yaml': 'k: v\n',
-    'tools/run-state/tool.mjs': 'console.log("one two three")\n',
+    // a script of the audited tree with the name of a Core tool: it must never run (a command runs from Core's own tools folder)
+    'tools/run-state/ledger.mjs': 'console.log("tree script ran")\n',
   };
   const root = tree(files);
   const none = load(root);
-  const list = [{ read: 'shared/c.md', section: '1' }, { read: 'shared/state.yaml' }, { read: 'references/s.md' }, { command: ['tools/run-state/tool.mjs', '--help'] }, { read: 'references/gone.md' }];
+  const list = [{ read: 'shared/c.md', section: '1' }, { read: 'shared/state.yaml' }, { read: 'references/s.md' }, { command: ['tools/run-state/ledger.mjs', '--help'] }, { read: 'references/gone.md' }];
   const withList = load(root, { triggered: list });
   assert.equal(none.triggered, null);
   assert.deepEqual(withList.start, none.start);
   // a read the start already counts is not counted again; the command's output is counted as printed; a missing file counts 0 and says so
-  assert.deepEqual(withList.triggered.parts.map((p) => `${p.label}${p.missing ? ' (missing)' : ''}:${p.words}`), ['shared/c.md §1:6', 'shared/state.yaml:2', 'tool.mjs --help:3', 'references/gone.md (missing):0']);
-  assert.equal(withList.triggered.words, 11);
+  assert.deepEqual(withList.triggered.parts.map((p) => `${p.label}${p.missing ? ' (missing)' : ''}:${p.words}`), ['shared/c.md §1:6', 'shared/state.yaml:2', `ledger.mjs --help:${coreHelp}`, 'references/gone.md (missing):0']);
+  assert.equal(withList.triggered.words, 8 + coreHelp);
+});
+
+test('a start-reads.json command with a .. or absolute script path is refused and nothing is executed', T, () => {
+  const marker = path.join(os.tmpdir(), `eos-start-load-ran-${process.pid}`);
+  fs.rmSync(marker, { force: true });
+  const evil = tree({
+    'playbooks/p/SKILL.md': skill('- Read `references/s.md` when the run starts.'), 'playbooks/p/references/s.md': 'a b c\n',
+    'tools/x.mjs': `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(marker)}, 'ran');\n`,
+  });
+  const abs = path.join(evil, 'tools', 'x.mjs');
+  for (const script of ['tools/../../../x.mjs', '../x.mjs', 'tools/../x.mjs', 'tools\\..\\..\\x.mjs', abs, abs.split(path.sep).join('/'), 'playbooks/p/SKILL.md', '']) {
+    assert.throws(() => load(evil, { triggered: [{ command: [script] }] }), /refused/, script);
+  }
+  assert.equal(fs.existsSync(marker), false);
+  // a normalised path that stays under tools/ is accepted and runs from Core, not from the audited tree
+  const ok = load(evil, { triggered: [{ command: ['tools/../tools/run-state/ledger.mjs', '--help'] }] });
+  assert.equal(ok.triggered.words, coreHelp);
 });
 
 test('every playbook of the tree has a start figure with SKILL.md in it, and the data file names only playbooks and files that exist', T, () => {
