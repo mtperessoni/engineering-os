@@ -4,7 +4,7 @@ Read when: the Plan phase starts. Fill it into `sheets/plan.md`, in the owner's 
 
 **Goal:** {what the owner has when this is done}
 **Out of scope:** {non-goals, sibling behaviour, anything no project repository holds, with who owns it; a defect or gap found, with its estimate} ({label})
-**Depth:** {small | larger, and why: repositories, contracts, flags, shared components, migrations}; map and plan {inline | by an investigator}; QA {on the criteria and the touched flows | hunting the affected flows} ({label})
+**Depth:** {small | larger, and why: repositories, contracts, flags, shared components, migrations}; map and plan {inline | by an investigator}; QA {on the criteria and the touched flows | hunting the affected flows}; Finish {standard | light: size S, no closer (`shared/dod.md` §1)} ({label})
 **Slices:** {one delivery, or the cut with each delivery's scope ([R-DEL-01])}{; with more than one repository, the ship order: producer before consumer}
 **Estimate:** {minutes} min ({what drives it, from `shared/estimating.md`}), one PR per repository.
 **Design source:** {the source by role and where it is, with the states and breakpoints it draws | "no design source": open question 1 | no user-facing UI} ({label})

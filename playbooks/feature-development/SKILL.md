@@ -90,7 +90,7 @@ The proof bars at the HEAD that ships: the verify block in `evidence/final.md`, 
 
 ## Finish
 
-The closed run, as `shared/dod.md` §1 says, the closer's final message with the PR first; the Kit retro when QA proved through a bound `e2e_kit` (the QA subagent continued by its ID with the e2e-kit's retro reference; skipped when the owner stopped the run or `X-BUDGET` fired).
+The closed run, as `shared/dod.md` §1 says by depth, the final message with the PR first; the Kit retro when QA proved through a bound `e2e_kit` (the QA subagent continued by its ID with the e2e-kit's retro reference; skipped when the owner stopped the run or `X-BUDGET` fired).
 
 ## Know-how
 
@@ -104,7 +104,7 @@ The closed run, as `shared/dod.md` §1 says, the closer's final message with the
 - Read `shared/review-brief.md §1` when the review starts, and `assets/validate.md` when a choice is open after it.
 - Read `references/tests.md` when the tests start, beside or after the review as P4 says.
 - Read `assets/ship.md` and `shared/outward.md` when you draft the ship sheet, `shared/host-<pr_host>.md` by section (its intro, §1 to §3 and §5 before the first PR-host call, its §4 before the first PR-host write), `shared/hyper.md` when the request asks for `--hyper`, and `shared/watch.md` after each push.
-- Read `shared/dod.md §1`, `shared/dod.md §2`, `shared/dod.md §4` and `shared/dod.md §5` when the run finishes (its §3 and the closer brief are the closer's); `shared/exceptions.md` when the environment is down, the budget is spent or a failure repeats.
+- Read `shared/dod.md §1`, `shared/dod.md §2`, `shared/dod.md §4` and `shared/dod.md §5` when the run finishes (§3 is the closer's, yours at light depth; the closer brief the closer's); `shared/exceptions.md` when the environment is down, the budget is spent or a failure repeats.
 
 ## Example
 
