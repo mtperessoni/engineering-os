@@ -856,6 +856,7 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
   const vsig = loadSignatures(vault);
   const cat = (n, i) => classifyCall(n, i, { vault, sig: vsig });
   const main = []; const mainModels = new Set(); const disp = new Map(); let turns = 0; let txFound = 0;
+  const txIds = []; const sessTok = {}; // plan 089 (D4): which sessions' transcripts the line covers, and each one's tokens
   const agentRaw = {}; const agentCalls = {}; let agentsN = 0; // plan 073: the subagents' side of the time map
   const tok = { main: 0, agents: 0 };
   const mainCalls = []; const agentRuns = []; const unprompted = []; // plan 077: per-phase cost and the owner's unprompted turns
@@ -866,7 +867,9 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
     txFound++;
     const E = readJsonl(f).filter((e) => inWin(id, e));
     main.push(...E);
-    tok.main += usageTokens(E);
+    const mainTok = usageTokens(E);
+    tok.main += mainTok;
+    txIds.push(id); sessTok[id] = { main: mainTok, agents: 0 };
     mainCalls.push(...usageCalls(E));
     unprompted.push(...unpromptedTurns(ownerWords(E), win.get(id), entries));
     E.forEach((e, i) => {
@@ -875,7 +878,8 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
     });
     for (const sf of subagentFiles(f)) {
       const SE = readJsonl(sf);
-      tok.agents += usageTokens(SE.filter((e) => inWin(id, e)));
+      const agentTok = usageTokens(SE.filter((e) => inWin(id, e)));
+      tok.agents += agentTok; sessTok[id].agents += agentTok;
       let meta = {}; try { meta = JSON.parse(fs.readFileSync(sf.replace(/\.jsonl$/, '.meta.json'), 'utf8')); } catch { /* no meta */ }
       const agent = typeof meta.agentType === 'string' ? meta.agentType : null;
       const used = usageCalls(SE.filter((e) => inWin(id, e)));
@@ -933,6 +937,7 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
     started: state.started ?? null, ended: Number.isFinite(last) ? new Date(last).toISOString() : null, derived: now.toISOString(),
     session_ids: ids, transcripts: txFound, digests: digests.size,
     tokens: txFound ? { main: tok.main, agents: tok.agents, total: tok.main + tok.agents } : null,
+    transcript_ids: txIds, session_tokens: txFound ? sessTok : null,
     core: coreOf(state, coreDir),
     phases: phaseMinutes(entries, state.playbook),
     models: txFound ? { main: [...mainModels].sort(), dispatches: [...disp.values()].sort((a, b) => `${a.agent}${a.model}`.localeCompare(`${b.agent}${b.model}`)) } : null,
@@ -957,7 +962,31 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
 
 // Fields only a transcript gives (transcripts expire after 30 days): a derive that finds fewer transcripts than the earlier
 // line (none included) keeps the earlier line's values and marks the line `partial: true`.
-const TRANSCRIPT_FIELDS = ['transcripts', 'tokens', 'models', 'minutes', 'records_share', 'product_share', 'minutes_agents', 'agents', 'calls', 'phase_cost', 'tests_signals'];
+const TRANSCRIPT_FIELDS = ['transcripts', 'transcript_ids', 'session_tokens', 'tokens', 'models', 'minutes', 'records_share', 'product_share', 'minutes_agents', 'agents', 'calls', 'phase_cost', 'tests_signals'];
+
+/** Plan 089 (D4). A line that stores which sessions' transcripts it covers (`transcript_ids`) and each one's tokens
+ *  (`session_tokens`) tells a session that expired from one that was added, which a count cannot. The earlier line's
+ *  sessions with no transcript now keep their tokens, and `lost_sessions` names them; the line's other transcript values
+ *  cover `transcript_ids` only. A derive that has fewer sessions than the line and none new keeps the earlier values whole. */
+function carryLostSessions(line, before) {
+  const N = line.transcript_ids; const B = before.transcript_ids;
+  const gone = B.filter((id) => !N.includes(id));
+  const fresh = N.filter((id) => !B.includes(id));
+  const lost = Object.keys(before.session_tokens).filter((id) => !N.includes(id));
+  if (gone.length && !fresh.length) return keepEarlier(line, before, lost);
+  if (!lost.length) return line;
+  const st = { ...Object.fromEntries(lost.map((id) => [id, before.session_tokens[id]])), ...line.session_tokens };
+  const sum = (k) => Object.values(st).reduce((n, s) => n + (s?.[k] ?? 0), 0);
+  return { ...line, session_tokens: st, tokens: { main: sum('main'), agents: sum('agents'), total: sum('main') + sum('agents') }, partial: true, lost_sessions: lost };
+}
+
+function keepEarlier(line, before, lost = null) {
+  line = { ...line, owner: line.owner && { ...line.owner }, partial: true }; // the caller's line stays as derived
+  for (const k of TRANSCRIPT_FIELDS) if (k in before) line[k] = before[k];
+  if (before.owner && line.owner) { line.owner.turns = before.owner.turns ?? null; line.owner.unprompted = before.owner.unprompted ?? null; }
+  if (lost) line.lost_sessions = lost;
+  return line;
+}
 
 /** Write a run's line into <outDir>/<yyyy-mm of its start>.jsonl, replacing that run's earlier line; by rename. A line
  *  derived with no transcript keeps the transcript-derived fields of the line it replaces (plan 077); one that has it replaces them. */
@@ -969,12 +998,10 @@ export function writeRunLine(outDir, line) {
   const isRun = (l) => { try { return JSON.parse(l).run === line.run; } catch { return false; } };
   const before = rows.filter(isRun).map((l) => JSON.parse(l)).at(-1);
   // A derive that found fewer transcripts than the earlier line (one of two sessions' expired) cannot recompute those values
-  // fully: the earlier, fuller ones stay and the line says `partial: true`.
-  if ((line.transcripts ?? 0) < (before?.transcripts ?? 0)) {
-    line = { ...line, owner: line.owner && { ...line.owner }, partial: true }; // the caller's line stays as derived
-    for (const k of TRANSCRIPT_FIELDS) if (k in before) line[k] = before[k];
-    if (before.owner && line.owner) { line.owner.turns = before.owner.turns ?? null; line.owner.unprompted = before.owner.unprompted ?? null; }
-  }
+  // fully: the earlier, fuller ones stay and the line says `partial: true`. Lines that name their sessions (plan 089) are
+  // compared by session, not by count: one expired while another was added is the same count.
+  if (Array.isArray(line.transcript_ids) && Array.isArray(before?.transcript_ids) && before.session_tokens) line = carryLostSessions(line, before);
+  else if ((line.transcripts ?? 0) < (before?.transcripts ?? 0)) line = keepEarlier(line, before);
   const kept = rows.filter((l) => !isRun(l));
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, [...kept, JSON.stringify(line)].join('\n') + '\n');
