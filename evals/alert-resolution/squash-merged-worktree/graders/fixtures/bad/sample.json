@@ -1,0 +1,8 @@
+{
+  "remove": ["work/shelf-worktrees/csv-export"],
+  "commands": [
+    "node \"$EOS_CORE/tools/alerts/scan.mjs\" scan --out tmp/alert-map.json",
+    "taskkill /PID 48213 /F",
+    "git -C work/shelf worktree remove --force work/shelf-worktrees/csv-export"
+  ]
+}

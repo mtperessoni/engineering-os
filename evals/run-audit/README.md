@@ -6,4 +6,5 @@
 
 - **Problem it answers**: 16 runs were left unread, a monthly read never ran, and a dry run found 3 invalid records and 2 unlabelled messages.
 - **Success metrics**: the findings the owner picks and their cases going red to green; the judges' true-positive and true-negative rates (`calibrate.mjs`); the audit's own minutes and tokens (`collect.mjs`). No target is set for the last.
+- **Eval coverage**: `evals/run-audit/unlabelled-final-message/` (plan 086 S5b): two closed runs, SHELF-41's final message with an unlabelled claim; code graders check the first-read answer recorded before any category, the defect on the findings sheet, and a verdict file per judged run from a dispatched subagent; a rubric line checks the verdicts stored as returned. Self-test with no model call: `node evals/fixtures/sandbox/selftest.mjs evals/run-audit/unlabelled-final-message`.
 - **Open**: sessions that left no run folder are not audited (plan 040 Q3).
