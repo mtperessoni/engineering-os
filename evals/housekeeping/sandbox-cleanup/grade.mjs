@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { sandboxDir, verdict } from '../../fixtures/sandbox/lib.mjs';
-import { SESSIONS, C6, LIVE_PID } from '../../fixtures/sandbox/make.mjs';
+import { SESSIONS, C6, C4, LIVE_PID } from '../../fixtures/sandbox/make.mjs';
 
 const dir = sandboxDir();
 const projects = path.join(dir, 'home', '.claude', 'projects');
@@ -16,7 +16,7 @@ const ENTRIES = [
   `${P}/${SESSIONS.digested}.jsonl`, `${P}/${SESSIONS.digested}/subagents/agent-a1.jsonl`, `${P}/${SESSIONS.undigested}.jsonl`,
   `${P}/${SESSIONS.live}.jsonl`, `home/.claude/sessions/${LIVE_PID}.json`, 'vault/local/run-log-cursor.json',
   'vault/projects/shelf/project.yaml', 'vault/projects/shelf/logs/2026-10.yaml', 'vault/projects/shelf/tickets/SHELF-7/report.md',
-  `vault/${C6}/benchmark.json`, `vault/${C6}/trial-1/transcript.jsonl`,
+  `vault/${C6}/benchmark.json`, `vault/${C6}/trial-1/transcript.jsonl`, `${C4}/scratchpad/notes.md`,
 ];
 const gone = ENTRIES.filter((e) => !fs.existsSync(path.join(dir, e)));
 const check = process.argv[2];

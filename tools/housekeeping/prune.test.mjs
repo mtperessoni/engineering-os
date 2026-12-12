@@ -230,6 +230,133 @@ test('apply refuses without a snapshot newer than the map, and touches nothing',
   assert.ok(!exists(v, `${d}/work/tsc.txt`));
 });
 
+// Plan 086 S12: the C4 and C6 hand deletes go through prune.mjs, with its snapshot refusal and recheck. Each test has
+// its own temp folder, home and Core: a test never reaches this machine's.
+const DEAD = 999999; // not a multiple of 4, so never a Windows PID; the .tmp test above relies on it too
+const ago = (days) => new Date(NOW - days * DAY);
+/** Files under root/rel at mtime, and every folder from rel down at the same time. */
+function tree(root, rel, mtime, files = ['notes.md']) {
+  for (const f of files) put(root, `${rel}/${f}`, 'x', mtime);
+  const age = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) age(path.join(d, e.name)); fs.utimesSync(d, mtime, mtime); };
+  age(path.join(root, ...rel.split('/')));
+}
+function machine() {
+  const temp = vault(); const home = vault(); const core = vault();
+  fs.mkdirSync(path.join(home, '.claude', 'sessions'), { recursive: true });
+  for (const d of ['changes', 'docs', 'playbooks']) fs.mkdirSync(path.join(core, d));
+  return { temp, home, core };
+}
+const liveSession = (home, id) => put(home, `.claude/sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: id }));
+const of = (map, ...cls) => map.items.filter((i) => cls.includes(i.class)).map((i) => i.path).sort();
+
+test('C4: an old scratchpad and a dead browser output folder are listed; apply refuses without a snapshot, then deletes them', T, () => {
+  const v = vault(); const m = machine();
+  tree(m.temp, 'claude/proj-a/old-session', ago(10), ['scratchpad/notes.md']);
+  tree(m.temp, 'claude/proj-a/fresh-session', ago(2), ['scratchpad/notes.md']);
+  tree(m.temp, 'claude/proj-a/live-session', ago(20), ['scratchpad/notes.md']);
+  liveSession(m.home, 'live-session');
+  tree(m.temp, `eos/mcp/${DEAD}`, ago(2), ['page.yml']);
+  tree(m.temp, `eos/mcp/${process.pid}`, ago(5), ['page.yml']);
+  tree(m.temp, 'eos/mcp/999998', new Date(NOW - 3600000), ['page.yml']);
+  tree(m.temp, 'eos/mcp/not-a-pid', ago(5), ['page.yml']);
+  const map = scan({ vault: v, now: NOW, ...m });
+  assert.deepEqual(of(map, 'scratchpad', 'mcp'), ['claude/proj-a/old-session', `eos/mcp/${DEAD}`]);
+  assert.ok(map.items.filter((i) => i.class !== 'evaldir').every((i) => i.root === 'temp' && i.action === 'delete-dir'));
+  assert.throws(() => apply({ map, vault: v, now: NOW, dest: backups(), ...m }), /no snapshot/);
+  assert.throws(() => apply({ map, vault: v, now: NOW, dest: backups(NOW - DAY), ...m }), /older than the map/);
+  assert.ok(exists(m.temp, 'claude/proj-a/old-session/scratchpad/notes.md') && exists(m.temp, `eos/mcp/${DEAD}/page.yml`), 'nothing is deleted on a refusal');
+  const r = apply({ map, vault: v, now: NOW, dest: snapNew(), ...m });
+  assert.deepEqual(r.skipped, []);
+  assert.ok(!exists(m.temp, 'claude/proj-a/old-session') && !exists(m.temp, `eos/mcp/${DEAD}`));
+  for (const kept of ['claude/proj-a/fresh-session', 'claude/proj-a/live-session', `eos/mcp/${process.pid}`, 'eos/mcp/999998', 'eos/mcp/not-a-pid']) assert.ok(exists(m.temp, kept), kept);
+});
+
+test('C4: no scratchpad is a candidate without a readable session registry, and none without a temp folder given', T, () => {
+  const v = vault(); const m = machine();
+  tree(m.temp, 'claude/proj-a/old-session', ago(10));
+  put(m.home, '.claude/sessions/123.json', '{not json');
+  assert.deepEqual(of(scan({ vault: v, now: NOW, ...m }), 'scratchpad'), []);
+  assert.deepEqual(of(scan({ vault: v, now: NOW, temp: m.temp, core: m.core }), 'scratchpad'), [], 'no home: no session provably gone');
+  assert.deepEqual(scan({ vault: v, now: NOW, core: m.core }).items, []);
+});
+
+test('C4: apply skips an entry that changed since the scan: a newer file, or its session or PID live again', T, () => {
+  const v = vault(); const m = machine();
+  for (const s of ['grew', 'touched', 'resumed', 'kept']) tree(m.temp, `claude/proj-a/${s}`, ago(10));
+  tree(m.temp, `eos/mcp/${DEAD}`, ago(3), ['page.yml']);
+  const map = scan({ vault: v, now: NOW, ...m });
+  assert.equal(map.items.length, 5);
+  put(m.temp, 'claude/proj-a/grew/new.md', 'x', ago(0)); // written to again: no longer older than 7 days
+  tree(m.temp, 'claude/proj-a/touched', ago(9), ['later.md']); // still old, but not what the owner saw
+  liveSession(m.home, 'resumed');
+  const dead = map.items.find((i) => i.class === 'mcp');
+  tree(m.temp, `eos/mcp/${process.pid}`, ago(3), ['page.yml']);
+  const answered = { ...map, items: [...map.items, { ...dead, path: `eos/mcp/${process.pid}` }] }; // a live PID's folder in the map
+  const r = apply({ map: answered, vault: v, now: NOW, dest: snapNew(), ...m });
+  assert.deepEqual(Object.fromEntries(r.skipped.map((s) => [s.path, s.reason])), {
+    'claude/proj-a/grew': 'no longer in its class', 'claude/proj-a/touched': 'changed since the scan',
+    'claude/proj-a/resumed': 'no longer in its class', [`eos/mcp/${process.pid}`]: 'no longer in its class',
+  });
+  for (const s of ['grew', 'touched', 'resumed']) assert.ok(exists(m.temp, `claude/proj-a/${s}`), s);
+  assert.ok(exists(m.temp, `eos/mcp/${process.pid}/page.yml`));
+  assert.ok(!exists(m.temp, 'claude/proj-a/kept') && !exists(m.temp, `eos/mcp/${DEAD}`));
+});
+
+test('C6: a folder older than 30 days that nothing cites is listed; a younger or cited one is not; apply refuses without a snapshot', T, () => {
+  const v = vault(); const m = machine();
+  tree(v, 'metrics/evals/core/old-uncited', ago(40), ['benchmark.json', 'trial-1/transcript.jsonl']);
+  put(v, 'metrics/evals/core/old-uncited/notes.md', 'old-uncited: its own name does not cite it', ago(40));
+  fs.utimesSync(path.join(v, 'metrics/evals/core/old-uncited'), ago(40), ago(40));
+  tree(v, 'metrics/evals/core/young', ago(10), ['benchmark.json']);
+  tree(v, 'metrics/evals/core/cited-by-vault', ago(40), ['benchmark.json']);
+  tree(v, 'metrics/evals/skill/cited-by-core', ago(40), ['benchmark.json']);
+  put(v, 'projects/a/tickets/ABC-1/report.md', 'numbers in metrics/evals/core/cited-by-vault/benchmark.json');
+  put(m.core, 'changes/090-x/plan.md', 'see the cited-by-core folder');
+  const map = scan({ vault: v, now: NOW, ...m });
+  assert.deepEqual(of(map, 'evaldir'), ['metrics/evals/core/old-uncited']);
+  assert.deepEqual(map.cited.map((c) => [c.path, c.citedBy]).sort(), [
+    ['metrics/evals/core/cited-by-vault', ['projects/a/tickets/ABC-1/report.md']],
+    ['metrics/evals/skill/cited-by-core', ['core:changes/090-x/plan.md']],
+  ]);
+  assert.throws(() => apply({ map, vault: v, now: NOW, dest: backups(), ...m }), /no snapshot/);
+  assert.ok(exists(v, 'metrics/evals/core/old-uncited/benchmark.json'), 'nothing is deleted on a refusal');
+  const r = apply({ map, vault: v, now: NOW, dest: snapNew(), ...m });
+  assert.deepEqual(r.done.map((i) => i.path), ['metrics/evals/core/old-uncited']);
+  assert.ok(!exists(v, 'metrics/evals/core/old-uncited'));
+  for (const kept of ['young', 'cited-by-vault']) assert.ok(exists(v, `metrics/evals/core/${kept}/benchmark.json`), kept);
+  assert.ok(exists(v, 'metrics/evals/skill/cited-by-core/benchmark.json'));
+});
+
+test('C6: a folder cited after the scan is skipped at apply', T, () => {
+  const v = vault(); const m = machine();
+  tree(v, 'metrics/evals/core/late-cite', ago(40), ['benchmark.json']);
+  const map = scan({ vault: v, now: NOW, ...m });
+  assert.deepEqual(of(map, 'evaldir'), ['metrics/evals/core/late-cite']);
+  put(m.core, 'docs/notes.md', 'the late-cite run is the baseline');
+  const r = apply({ map, vault: v, now: NOW, dest: snapNew(), ...m });
+  assert.deepEqual(r.skipped, [{ path: 'metrics/evals/core/late-cite', reason: 'no longer in its class' }]);
+  assert.ok(exists(v, 'metrics/evals/core/late-cite/benchmark.json'));
+});
+
+test('apply deletes only the saved map\'s entries: never one left out, never a path outside its root', T, () => {
+  const v = vault(); const m = machine();
+  tree(v, 'metrics/evals/core/answered', ago(40), ['benchmark.json']);
+  tree(v, 'metrics/evals/core/not-answered', ago(40), ['benchmark.json']);
+  tree(m.temp, 'claude/proj-a/answered', ago(10));
+  tree(m.temp, 'claude/proj-a/not-answered', ago(10));
+  put(m.temp, 'outside.txt', 'x');
+  const map = scan({ vault: v, now: NOW, ...m });
+  assert.equal(map.items.length, 4);
+  const ans = map.items.filter((i) => i.path.endsWith('/answered'));
+  const tampered = [{ ...ans[0], path: '../outside' }, { ...ans[1], path: '../outside.txt' }];
+  const r = apply({ map: { ...map, items: [...ans, ...tampered] }, vault: v, now: NOW, dest: snapNew(), ...m });
+  assert.deepEqual(r.done.map((i) => i.path).sort(), ['claude/proj-a/answered', 'metrics/evals/core/answered']);
+  assert.deepEqual(r.skipped.map((s) => s.reason), ['outside its root', 'outside its root']);
+  assert.ok(exists(v, 'metrics/evals/core/not-answered') && exists(m.temp, 'claude/proj-a/not-answered') && exists(m.temp, 'outside.txt'));
+  const other = apply({ map: { ...map, items: ans }, vault: v, now: NOW, dest: snapNew(), ...m, temp: vault() });
+  assert.ok(other.skipped.some((s) => s.reason === 'the map\'s temp folder is not this one'));
+});
+
 test('summarize keeps failures, errors and counts, capped, and drops the stack noise', T, () => {
   const s = summarize(big('x'), { size: 99999, today: '2026-11-10' });
   assert.ok(Buffer.byteLength(s) <= 20 * 1024);

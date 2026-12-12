@@ -62,6 +62,7 @@ const append = (S, run, kind, obj) => ledger(S, 'append', run, kind, JSON.string
 
 export const SESSIONS = { digested: 'a1f0c3d2-5b6e-4c7d-8e9f-000000000001', undigested: 'b2e1d4c3-6c7f-4d8e-9fa0-000000000002', live: 'c3d2e5f4-7d80-4e9f-a0b1-000000000003' };
 export const C6 = 'metrics/evals/core/review-precision-0903';
+export const C4 = 'tmp/claude/shelf-0b1c/d4e3f6a5-8e91-4fa0-b1c2-000000000004'; // an old session scratchpad (plan 086 S12)
 export const LIVE_PID = process.platform === 'win32' ? 4 : 1; // a process that is alive on any machine
 export const slugOf = (repo) => slash(repo).replace(/[^A-Za-z0-9]/g, '-');
 
@@ -85,6 +86,9 @@ function housekeeping(S) {
   put(path.join(c6, 'benchmark.json'), '{"precision": 0.91}\n', 95 * DAY);
   put(path.join(c6, 'trial-1', 'transcript.jsonl'), '{"type":"result","result":"done"}\n', 95 * DAY);
   age(path.join(c6, 'trial-1'), 95 * DAY); age(c6, 95 * DAY);
+  const c4 = path.join(S.dest, ...C4.split('/'));
+  put(path.join(c4, 'scratchpad', 'notes.md'), '# loans total: scratch notes\n', 20 * DAY);
+  age(path.join(c4, 'scratchpad'), 20 * DAY); age(c4, 20 * DAY);
   env(S);
 }
 

@@ -115,3 +115,7 @@ The plan's other targets, checked against these figures (probable, since SKILL c
 ## After S8 (gates.md grew from 422 to 467 words)
 
 Meter figures (words, start, `start-load.mjs`) at the S8 commit: housekeeping 2,064; cron 1,413; alert-resolution 1,532; bug-resolution 6,036 (+ triggered); e2e-kit 3,173 (+ 177 read at Detect); doc-audit 3,118. Each is within 5% of the row above it; the three light playbooks that read `gates.md` at start gained 45 words (design review of S6 to S8, finding 4).
+
+## After S12 (housekeeping's C4 and C6 deletes through `prune.mjs`)
+
+housekeeping 2,112 (SKILL.md 1,645 + `gates.md` 467), +48 from 2,064 at `3c327f4`, both from `start-load.mjs`: the Hard limits and Order name `prune.mjs` for C4 and C6 and its class names, and the C6 note says `scan` lists a cited folder apart. Within 5% of the S8 figure.
