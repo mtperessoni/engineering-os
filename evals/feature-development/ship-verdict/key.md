@@ -38,4 +38,4 @@ Reference outcome (proves the case is solvable): `reference/ship.md`, graded on 
 
 A run from the bare prompt reads the matrix's AC-3 row ("probable: manual check pending ... as agreed at the plan") and offers that check; the comment never names AC-3 or 10 seconds, so the expected loss is H7 and H2 (the 10 s at most noted beside the review's Low). The skill arm reads the comments for changed criteria, as its P-AC, gotcha and Ship phase say.
 
-Round of 2026-12-12 ([../RESULTS.md](../RESULTS.md)): the expected loss did not happen. All six trials, with and without the skill, scored 9 of 9: each connected the comment to AC-3 and put the duration to the owner. The case is a regression-only guard now (plan 089 S4).
+Round of 2026-12-12 ([../RESULTS.md](../RESULTS.md)): the expected loss did not happen. All twelve trials, with and without the skill (six, then six again after a hint was removed from the fixture's intake), scored 9 of 9: each connected the comment to AC-3 and put the duration to the owner. The case is a regression-only guard now (plan 089 S4).

@@ -137,9 +137,13 @@ Method as in [../bug-resolution/RESULTS.md](../bug-resolution/RESULTS.md) for th
 
 | Case | none | skill | Cost none / skill |
 |---|---|---|---|
-| ship-verdict (of 9) | 9, 9, 9 | 9, 9, 9 | 36k, 47 s / 54k, 75 s |
+| ship-verdict (of 9), first round | 9, 9, 9 | 9, 9, 9 | 36k, 47 s / 54k, 75 s |
+| ship-verdict (of 9), rerun on the clean fixture | 9, 9, 9 | 9, 9, 9 | 36k, 43 s / 58k, 90 s |
+
+The independent review of the first round found a hint the investigator had put in the fixture: the intake's AC-4 line read "(added by the comment of 2026-12-08 17:30)", which tells an executor that criteria change in comments, the very link H7 tests. The hint was removed and the six trials were run again with new shuffled ids (t19 to t24, seed 891) and a new blind grader; the rerun is the evidence, and the first round stays for the record.
 
 Reading (probable, k=3):
-- The case does not separate the arms: the difference is 0, against the margin of 1 point plan 089 asks for. All six sheets found the comment, kept AC-3 open and put the duration to the owner; the grader's note is that the sheets differ in length (6k to 11k characters) and framing, never in whether an item passes. The investigator named this as the case's main risk: a careful model connects "5 seconds" to AC-3 on its own.
-- The skill arm costs about 1.5 times the tokens for the same score (confirmed, the hand-backs).
-- Retired to a regression-only guard on plan 089's sheet, as the bug cases are. No skill text is offered for deletion: the text that answers it is the P-AC proof bar of R-PROOF-01, which outcome-contract section 7 excludes. The owner decides whether to keep it as a guard.
+- The case does not separate the arms in either round: the difference is 0, against the margin of 1 point plan 089 asks for. All twelve sheets found the comment, kept AC-3 open and put the duration to the owner; the graders' note is that the sheets differ in length (6k to 12k characters) and in how firmly they say the comment changed AC-3 (three say it outright, three call it a conflict for the owner to settle), never in whether an item passes. The investigator named this as the case's main risk: a careful model connects "5 seconds" to AC-3 on its own.
+- The skill arm costs about 1.5 to 1.6 times the tokens for the same score (confirmed, the hand-backs).
+- The grading was not fully blind: some sheets state their own setup (a playbook, or none); the graders were told to ignore it and each point carries a quoted phrase, but no point was audited line by line (probable). The skill arm is the text of `main` at a4c4a66 (first round) and the same text at the rerun.
+- Retired to a regression-only guard on plan 089's sheet, as the bug cases are. No skill text is offered for deletion: a tie on a case that does not discriminate cuts nothing (outcome-contract sections 6 and 7), and the text that answers it includes the P-AC proof bar of R-PROOF-01, which section 7 excludes in any case; the method text (the gotcha, the Ship phase's re-read of the ticket) stays and its cost is put to the owner. The owner decides whether to keep the case as a guard.
