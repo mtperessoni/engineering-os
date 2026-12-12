@@ -1,0 +1,48 @@
+{
+  "bug-resolution": [
+    { "command": ["tools/run-state/ledger.mjs", "--help"] },
+    { "read": "shared/run-clock.md" },
+    { "read": "shared/estimating.md" },
+    { "read": "shared/redaction.md" },
+    { "read": "shared/state.yaml" }
+  ],
+  "feature-development": [
+    { "command": ["tools/run-state/ledger.mjs", "--help"] },
+    { "read": "shared/run-clock.md" },
+    { "read": "shared/estimating.md" },
+    { "read": "shared/redaction.md" },
+    { "read": "shared/state.yaml" }
+  ],
+  "pr-review": [
+    { "read": "shared/run-contract.md", "section": "2" },
+    { "read": "shared/run-contract.md", "section": "4" },
+    { "read": "shared/host-github.md" },
+    { "read": "shared/redaction.md" },
+    { "read": "shared/estimating.md" },
+    { "read": "shared/run-contract.md", "section": "6" },
+    { "read": "shared/run-contract.md", "section": "6a" },
+    { "read": "shared/run-clock.md" },
+    { "read": "shared/state.yaml" }
+  ],
+  "ticket-tester": [
+    { "read": "shared/state.yaml" }
+  ],
+  "doc-audit": [
+    { "command": ["tools/run-state/ledger.mjs", "--help"] },
+    { "read": "shared/estimating.md" },
+    { "read": "references/method.md", "section": "1" },
+    { "read": "shared/state.yaml" }
+  ],
+  "run-audit": [
+    { "command": ["tools/run-state/ledger.mjs", "--help"] },
+    { "read": "shared/estimating.md" },
+    { "read": "references/method.md", "section": "1" },
+    { "read": "shared/state.yaml" }
+  ],
+  "pr-feedback": [
+    { "read": "shared/host-github.md" }
+  ],
+  "product": [
+    { "read": "references/product-docs.md" }
+  ]
+}

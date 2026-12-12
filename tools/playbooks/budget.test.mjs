@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { audit } from '../doc-audit/check.mjs';
 import { sectionOf, knowHowRows } from './phase.mjs';
+import { startLoadOf } from './start-load.mjs';
 
 const T = { timeout: 10000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -65,7 +66,8 @@ const FIRST_GATE = /\b(G2|G1\.9|G-ASK|G3\.1)\b/;
 // Targets, not limits: the S0 load of context-loading §1, and the load before the first owner gate (plan 020).
 const TARGET = { start: 6000, preGate: 10000 };
 /** The rows read before the first owner gate; a light skill with no such gate reads all of them. The Know-how row (plan 085) is
- *  conditional by its lines ("Read X when ..."), so it is in neither the start load nor this one. */
+ *  conditional by its lines ("Read X when ..."), so it is not in this one; the reads of it that name a start are in the start
+ *  load, which tools/playbooks/start-load.mjs measures (plan 086 S2). */
 const preGateRows = (rows) => { const own = rows.filter((r) => r.phase !== 'know-how'); const i = own.findIndex((r) => FIRST_GATE.test(r.gate)); return i < 0 ? own : own.slice(0, i + 1); };
 
 // Debt: a skill that does not declare its reads per phase yet, with a ceiling in bytes so it cannot grow unnoticed. Empty
@@ -141,12 +143,18 @@ for (const pb of budgeted) {
 
 }
 
-// The measured loads against their targets, printed for the plan's log (node --test prints diagnostics); never a failure.
+// The measured loads against their targets, printed for the plan's log (node --test prints diagnostics); never a failure. The
+// start load is the meter of tools/playbooks/start-load.mjs (plan 086 S2), the one tools/doc-audit/check.mjs reports as `s0-load`:
+// words, with the bytes/4 token estimate beside them, for the start reads (SKILL.md and the Know-how reads that name a start) and,
+// apart, the reads a tool or step triggers (tools/playbooks/start-reads.json).
 test('loads, for the record', T, (t) => {
   const mark = (n, target) => `${n} tokens${n > target ? ` (over the ${target} target: split into references)` : ''}`;
+  const figure = (x) => `${x.words.toLocaleString('en-US')} words (estimate ${x.tokens.toLocaleString('en-US')} tokens)`;
   for (const pb of budgeted) {
     const rows = phaseTable(pb);
-    t.diagnostic(`${pb}: start ${mark(tokens(load(pb, rows.flatMap((r) => r.reads).filter((r) => r.start))), TARGET.start)}, pre-gate ${mark(tokens(load(pb, preGateRows(rows).flatMap((r) => r.reads))), TARGET.preGate)}`);
+    const sl = startLoadOf(pb, CORE, rows.flatMap((r) => r.reads).filter((r) => r.start).map((r) => ({ rel: r.rel, section: r.section })));
+    const over = sl.start.tokens > TARGET.start ? ` (over the ${TARGET.start}-token target: split into references)` : '';
+    t.diagnostic(`${pb}: start ${figure(sl.start)}${over}, triggered reads ${sl.triggered ? figure(sl.triggered) : 'none listed'}, pre-gate ${mark(tokens(load(pb, preGateRows(rows).flatMap((r) => r.reads))), TARGET.preGate)}`);
   }
   t.diagnostic(`run-contract.md: ${fs.statSync(path.join(PLAYBOOKS, '_shared', 'run-contract.md')).size} bytes`);
 });

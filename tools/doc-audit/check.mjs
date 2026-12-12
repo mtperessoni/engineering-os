@@ -80,7 +80,7 @@ export const CHECKS = [
   { id: 'skill-size', audit: 'LC-03', severity: 'warn', pass: 'a SKILL.md has at most 500 lines and a body (after the frontmatter) of at most 4,000 tokens for a playbook core or 3,000 for a skill (docs/architecture/context-loading.md §1)' },
   { id: 'pointer', audit: 'skill bundle', severity: 'error', pass: 'every references/, assets/ and _shared/ file is named by a pointer, every pointer names a file, and a reference is pointed to from SKILL.md' },
   { id: 'read-when', audit: 'skill bundle', severity: 'warn', pass: 'every reference and shared .md says when to read it in its first lines, and every SKILL.md line that points to a reference says when (warnings: wording; the pointer check holds that each file is named, plan 076)' },
-  { id: 's0-load', audit: 'LC-03', severity: 'info', pass: 'tokens loaded at S0 (SKILL.md plus the files its S0 section names) stay at or under the cap (default 6,000, context-loading §1); reported for every playbook, warns above the cap' },
+  { id: 's0-load', audit: 'LC-03', severity: 'info', pass: 'the start load (SKILL.md, the Know-how reads whose condition names a start, a `## S0` section\'s paths) is reported in words with its bytes/4 token estimate, and the reads a tool or step triggers as a separate figure (tools/playbooks/start-reads.json); for every playbook, info, warns when the estimate is above the cap (default 6,000 tokens, context-loading §1); a size, never a failure' },
   { id: 'contract-ref', audit: 'LC-14', severity: 'error', pass: 'every run-contract section cited as "contract §n" (or a bare §n inside the contract) is a heading of run-contract.md or of a shared file whose "Part of the run contract:" line declares it' },
   { id: 'dup-sentence', audit: 'M-13', severity: 'warn', pass: 'no normalised sentence of 60+ characters appears in two files, unless one occurrence links the other (R-SSOT-01)' },
   { id: 'adr-status', audit: 'M-16', severity: 'error', pass: 'every ADR has a valid Status line and an index row; no index row calls a proposed ADR canonical, accepted or decided (warn)' },
@@ -106,6 +106,9 @@ const STEP = /^\s*(?:\d+\.\s|\*\*[A-Z]\d+(?:\.\d+)*\b)/; // a numbered or labell
 const HARNESS_FALLBACK = ['disable-model-invocation', 'allowed-tools', 'model', 'argument-hint', 'user-invocable'];
 let HARNESS_KEYS = HARNESS_FALLBACK;
 try { ({ HARNESS_KEYS } = await import(new URL('../install-skill.mjs', import.meta.url))); } catch { /* fallback list */ }
+// The start-load meter (plan 086 S2) lives with the phase reader; a copied tool set that holds neither skips the s0-load report.
+let startLoadMod = null;
+try { startLoadMod = await import(new URL('../playbooks/start-load.mjs', import.meta.url)); } catch { /* no start-load meter */ }
 
 const rel = (root, abs) => path.relative(root, abs).split(path.sep).join('/');
 // Token estimate: UTF-8 bytes ÷ 4, rounded up, the one estimate the budgets of context-loading §1 use.
@@ -394,22 +397,27 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
     }
 
     // S0 load.
-    if (isPlaybook) {
+    // The start load (plan 086 S2): words, with the bytes / 4 token estimate beside; independent of any `## S0` heading. Paths a
+    // `## S0` section writes still count (older skills), with the Know-how reads that name a start and the second hop through
+    // s0-start.md; the reads a tool or step triggers are a separate figure from tools/playbooks/start-reads.json.
+    if (isPlaybook && startLoadMod) {
       const start = s.lines.findIndex((l) => /^## S0\b/.test(l));
+      const extraStart = [];
       if (start >= 0) {
         let end = s.lines.findIndex((l, i) => i > start && /^## /.test(l)); if (end < 0) end = s.lines.length;
-        const parts = [['SKILL.md', tokens(s.text)]];
-        const seen = new Set();
         for (const l of s.lines.slice(start, end)) {
           for (const m of l.matchAll(/(?<![\w/.-])((?:references|assets)\/[\w./-]*\w|shared\/[\w.-]*\w)/g)) {
-            if (seen.has(m[1])) continue; seen.add(m[1]);
             const abs = m[1].startsWith('shared/') ? (shared ? path.join(shared, m[1].slice(7)) : null) : path.join(bundle, m[1]);
-            if (abs && exists(abs)) parts.push([m[1], tokens(fs.readFileSync(abs, 'utf8').replace(/\r\n/g, '\n'))]);
+            if (abs && exists(abs)) extraStart.push({ rel: m[1], section: null });
           }
         }
-        const total = parts.reduce((a, [, n]) => a + n, 0);
-        add('s0-load', s.rel, start + 1, total > s0Cap ? 'warn' : 'info', `S0 load ${fmt(total)} tokens (${parts.map(([p, n]) => `${p} ${fmt(n)}`).join('; ')}), cap ${fmt(s0Cap)}`);
       }
+      const r = startLoadMod.startLoad({ bundle, shared, root, extraStart, triggered: startLoadMod.triggeredList(root, name) });
+      const list = (x) => x.parts.map((p) => `${p.label} ${fmt(p.words)}`).join('; ');
+      const line = Math.max(start, s.lines.findIndex((l) => /^## Know-how\s*$/i.test(l))) + 1 || 1;
+      add('s0-load', s.rel, line, r.start.tokens > s0Cap ? 'warn' : 'info',
+        `S0 load ${fmt(r.start.words)} words (estimate ${fmt(r.start.tokens)} tokens, bytes/4: ${list(r.start)}), cap ${fmt(s0Cap)} tokens` +
+        (r.triggered ? `; triggered reads ${fmt(r.triggered.words)} words (estimate ${fmt(r.triggered.tokens)} tokens: ${list(r.triggered)})` : ''));
     }
   }
 
