@@ -48,7 +48,7 @@ metadata:
 
 ## Stops
 
-- **The first read** (standard §8 step 3): the owner reads three runs before any category is shown, or skips.
+- **The first read** (standard §8, Analyse): the owner reads three runs before any category is shown, or skips.
 - **The findings sheet** (G3.1): each finding answered A, B or C; owner checks and the calibration sample are built when the owner asks.
 - Ask at once when the session is in Core and the request names no project ([R-ASK-01]). `--hyper`: `shared/hyper.md` §5.
 
