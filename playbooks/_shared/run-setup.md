@@ -2,7 +2,7 @@
 
 Read when: the request names more than one subject (§1a), the resolver printed no root line or a root's path is in question (§1b), or a binding the run needs is missing (§2d).
 
-Part of the run contract: §1b. Sections 1a and 2d keep their headings in `shared/run-contract.md`, which points here.
+Part of the run contract: §1a, §1b, §2d.
 
 ## 1a. Several subjects in one request
 

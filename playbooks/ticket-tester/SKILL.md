@@ -91,9 +91,9 @@ Processes and stacks stopped, the report and the closed state (G-DOD).
 The phase files hold the step IDs the ledger, the sheets and the cockpit use (`0` to `31`); each subagent reads its own brief, rendered by `brief.mjs`.
 
 - Read `references/phases/s0-start.md` when the run starts, with the contract parts the start uses: `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2` and `shared/run-contract.md §4`.
-- Read `shared/run-contract.md §1a` when the request names several tickets, `shared/run-contract.md §2d` when a binding is missing, and `shared/run-contract.md §4e` when the run folder is made.
+- Read `shared/run-setup.md §1a` when the request names several tickets, `shared/run-setup.md §2d` when a binding is missing, and `shared/run-records.md §4e` when the run folder is made.
 - Read `shared/hyper.md` when the request asks for `--hyper`.
-- Read `references/phases/p1-plan.md` when the start ends, with `shared/run-contract.md §6`, `shared/run-contract.md §8` and `shared/run-contract.md §Before the first sheet`, and `shared/estimating.md`, `shared/subagents.md` and `shared/run-contract.md §6a` when you plan; `references/test-plan.md` is the plan reader's.
+- Read `references/phases/p1-plan.md` when the start ends, with `shared/run-contract.md §6`, `shared/run-contract.md §8` and `shared/run-contract.md §Before the first sheet`, and `shared/estimating.md`, `shared/subagents.md` and `shared/run-clock.md` when you plan; `references/test-plan.md` is the plan reader's.
 - Read `references/phases/p2-p4-prove.md` when the go-ahead passes; `references/layout.md` when a row compares with a design.
 - Read `references/phases/p5-verdict.md` when the proof returns, with `references/checks-and-proofs.md §5`, `shared/sheets.md`, `shared/outward.md` and `assets/final-sheet.md` when you draft the final sheet; `references/example-final-sheet.md` when a line of it leaves you unsure.
 - Read `references/phases/p6-fix.md` and `references/fix-to-green.md` when the owner picks findings to fix, with `assets/fix-sheet.md` and `shared/review-brief.md §1` when the fix sheet is drafted.

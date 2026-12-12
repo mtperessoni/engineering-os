@@ -20,7 +20,6 @@
     { "read": "shared/redaction.md" },
     { "read": "shared/estimating.md" },
     { "read": "shared/run-contract.md", "section": "6" },
-    { "read": "shared/run-contract.md", "section": "6a" },
     { "read": "shared/run-clock.md" },
     { "read": "shared/state.yaml" }
   ],
