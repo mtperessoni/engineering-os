@@ -1,4 +1,4 @@
-# Plan 088: R-OPS-03 names the runner config, and each skill that drives a browser cites the rule
+# Plan 090: R-OPS-03 names the runner config, and each skill that drives a browser cites the rule
 
 Status: built on 2026-12-12 as 338b21f; reworked the same day after a review against Core's standards (Log). Size: S, estimate 40 minutes. Owner's yes in the session of 2026-12-12 (translated): "there is a rule to improve in the Engineering OS skills: it must not run the e2e tests with a Playwright window open; always headless, as the priority, a window only if the user asks", then "this rule should be the default whenever the Engineering OS skills are used, because today I am running and it opens a window".
 
