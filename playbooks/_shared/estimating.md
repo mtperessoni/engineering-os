@@ -1,6 +1,6 @@
 # Estimating
 
-Read when: you write an estimate (the scope line, a go-ahead sheet's estimate item, a review sheet with several PRs, an `X-SCOPE` record). An estimate sets `stop_at_min`, the point where the progress line says the run passed its budget and why (`$EOS_CORE/docs/standards/working-defaults.md` §1), and where a hyper, autonomous or scheduled run, which no owner watches, stops and reports (`X-BUDGET`); so a guess that is too low flags or stops good work and one that is too high hides a stuck run.
+Read when: you write an estimate (the scope line, a go-ahead sheet's estimate item, a review sheet with several PRs, an `X-SCOPE` record). An estimate sets `stop_at_min`, the run's budget, past which `X-BUDGET` applies as `$EOS_CORE/docs/standards/working-defaults.md` §1 says; so a guess that is too low flags or stops good work and one that is too high hides a stuck run.
 
 ## 1. Size and route
 

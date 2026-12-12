@@ -61,7 +61,7 @@ A run that ends at a sheet (analysis only, handoff, no reproduction) holds 1 and
 
 ## Stops
 
-- **Go-ahead (G2):** the reproduction, cause and attribution, the fix with its callers and risks, each criterion's proof, the design source (or "none"), the depth with its reason, the estimate, and the PR offered as a standing answer (`shared/sheets.md` §5a). A criterion that differs from the design is item 8 (`shared/design-parity.md` §1). It ends an analysis-only run; "don't change anything" forbids tracked changes, not the untracked reproduction. **Without a reproduction** the go-ahead takes its no-reproduction form (`assets/repro-sheet.md`, gate G-REPRO): the owner picks unblock, a static diagnosis (every cause stays probable) or stop.
+- **Go-ahead (G2):** the sheet of `assets/go-ahead.md`, its depth line included, with the PR offered as a standing answer (`shared/sheets.md` §5a). A criterion that differs from the design is item 8 (`shared/design-parity.md` §1). It ends an analysis-only run; "don't change anything" forbids tracked changes, not the untracked reproduction. **Without a reproduction** the go-ahead takes its no-reproduction form (`assets/repro-sheet.md`, gate G-REPRO): the owner picks unblock, a static diagnosis (every cause stays probable) or stop.
 - **Ship (G5):** the proof verdict and `review: N/M`, then each outward action not already answered; `--hyper` as `shared/hyper.md` says.
 - **Ask at once** ([R-ASK-01]):
   - when an input only the owner can give is missing or rejected (an identity, a `PRE` your access cannot meet, an unclear `STEP`, the data to create), before any test is written: the pre-flight (G-PRE) asks only then, because a wrong role or base found after the work costs the whole run (plan 056);

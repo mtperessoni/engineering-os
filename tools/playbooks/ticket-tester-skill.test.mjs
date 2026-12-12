@@ -65,7 +65,10 @@ test('the contract: five pieces first, the three proof bars with their tools, li
 
 // Plan 085, working-defaults §1: past 1.5x the estimate is a progress line in an attended run and a stop only unattended.
 test('the budget is a stop only in an unattended run, in SKILL.md, the sheets and the fix loop', T, () => {
-  assert.match(section(read(SKILL, 'SKILL.md'), 'Stops'), /`X-BUDGET`[^\n]*attended run[^\n]*goes on[^\n]*only under `--hyper`/);
+  // Plan 086 S3: the Stops line cites the rule's home instead of restating it, and the home keeps the attended/unattended split.
+  assert.match(section(read(SKILL, 'SKILL.md'), 'Stops'), /`X-BUDGET`[^\n]*`docs\/standards\/working-defaults\.md` §1/);
+  const home = fs.readFileSync(path.join(CORE, 'docs', 'standards', 'working-defaults.md'), 'utf8');
+  assert.match(home, /unattended mode \(`--hyper`, another autonomous mode, a scheduled job\) it is a stop[^\n]*Otherwise the progress line says so and the work goes on/);
   for (const f of ['plan-sheet.md', 'fix-sheet.md', 'final-sheet.md']) assert.doesNotMatch(read(SKILL, 'assets', f), /stops? at \{stop_at_min\}/, f);
   assert.doesNotMatch(read(SKILL, 'references', 'fix-to-green.md'), /safety net \(\[R-SAFE-01\]\) or `stop_at_min` reopens/);
 });
