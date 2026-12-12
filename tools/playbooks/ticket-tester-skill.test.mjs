@@ -93,9 +93,21 @@ test('the proof asks for less machine time and proves the same rows', T, () => {
   assert.match(fix, /A fix is green only when the whole ticket is re-proved/, 'the guard after a fix stays');
 });
 
+// Plan 086 S8: a gate is written as its outcome and the check that grades it (shared/gates.md §5), in no fixed grammar.
+test('every gate a phase heading or Stops line names is defined in a reference with its type and the check that grades it', T, () => {
+  const skill = read(SKILL, 'SKILL.md');
+  const named = new Set([...`${[...skill.matchAll(/^## ([SP]\d+|Finish)\b.*$/gm)].map((m) => m[0]).join('\n')}\n${section(skill, 'Stops')}`.matchAll(/\bG(?:-[A-Z]+|\d+(?:\.\d+)?)\b/g)].map((m) => m[0]));
+  for (const g of ['G-PLAN', 'G-ASK', 'G-BUILD', 'G-AC', 'G-REPORT', 'G-FIX', 'G-GREEN']) assert.ok(named.has(g), `${g} is named by a phase heading or the Stops`);
+  const refs = [...fs.readdirSync(path.join(SKILL, 'references')).filter((f) => f.endsWith('.md')).map((f) => read(SKILL, 'references', f)), ...phaseFiles()].join('\n');
+  const paragraph = (id) => refs.split(/\r?\n/).find((l) => l.trimStart().startsWith(`**${id} (`)) ?? '';
+  for (const g of named) assert.match(paragraph(g), new RegExp(`^\\s*\\*\\*${g} \\((human|evidence|check)\\)\\.\\*\\*[^\\n]*Graded by `), `${g}: a reference paragraph with its type and its grader`);
+  const graders = (g) => paragraph(g).split('Graded by ')[1] ?? '';
+  for (const [g, checks] of [['G-AC', ['`checks.mjs ac`', '`checks.mjs design`']], ['G-GREEN', ['`checks.mjs review`']], ['G-REPORT', ['`checks.mjs verdict`']]]) for (const c of checks) assert.ok(graders(g).includes(c), `${g} is graded by ${c}`);
+});
+
 test('after a fix the verdict and G-GREEN read the checks at the fix HEAD, so a red check never reads as PASS', T, () => {
   const fix = read(SKILL, 'references', 'fix-to-green.md');
-  assert.match(fix, /G-GREEN · evidence · pass:[^\n]*build, lint and typecheck green or each failure in the baseline/);
+  assert.match(fix, /^\*\*G-GREEN \(evidence\)\.\*\*[^\n]*build, lint and typecheck green or each failure in the baseline/m);
 });
 
 test('a failure in the re-test keeps its class, so an introduced failure left open still reads FAIL', T, () => {
