@@ -12,7 +12,10 @@ Facts (shared/outward.md §3)
 - Bases: {repository: pr_base (binding | default | corrected at go-ahead); base check {pass | mismatch: what}} ({label}, {evidence ID}).
 - Blocked (X-DEP): {none | item, what is missing, body file} ({label}, {evidence ID}).
 - {Only with an item} Outside the project: {producer or dependency, owner, what the PR does meanwhile; state {state}} ({label}, {evidence ID}).
-- Defaults taken and deviations since the go-ahead: {each default, with the fact it rests on ({label}, {evidence ID})}; {each `deviation: true` line written since the G2 answer ({label}, E-{step}-dev-{n})} | none, from the gate snapshot (contract §7) ({label}, E-G5-snap).
+- Defaults taken and deviations since the go-ahead:
+  - {each default, with the fact it rests on} ({label}, {evidence ID})
+  - {each `deviation: true` line written since the G2 answer} ({label}, E-{step}-dev-{n})
+  - {or none, from the gate snapshot (contract §7)} ({label}, E-G5-snap)
 - Outward so far: {count of side_effect lines by action, or none} ({label}, E-G5-snap).
 - Tracker: {ticket comment offered below | no tracker bound} ({label}, E-S3).
 - Not done, needs no answer: {item, estimate ({label}, {evidence ID})}; {next item, estimate ({label}, {evidence ID})} | none ({label}, {evidence ID}).
