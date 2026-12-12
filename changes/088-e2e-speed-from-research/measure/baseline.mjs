@@ -1,4 +1,4 @@
-// Plan 086 S1: the baseline tables, recomputed from the committed baseline-runs.json (written by export-runs.mjs). Prints markdown.
+// Plan 088 S1: the baseline tables, recomputed from the committed baseline-runs.json (written by export-runs.mjs). Prints markdown.
 // Usage: node baseline.mjs [baseline-runs.json]
 import fs from 'fs';
 const D = JSON.parse(fs.readFileSync(process.argv[2] || 'baseline-runs.json', 'utf8'));
@@ -44,6 +44,17 @@ out.push(`Discovery or probe specs: ${sum(A.map(r => r.discovery))} of ${ex} exe
 out.push(`Red executions: ${reds} of ${ex} (${f(pct(reds, ex))}%); reds followed by an edit before the next run: ${sum(A.map(r => r.redsThenEdit))} of ${reds}.`);
 const tot2e = sum(A.map(r => r.e2eMin));
 out.push(`Pooled shares of the e2e window (the way plan 071 reported them): before the first spec run ${f(pct(sum(A.map(r => r.preFirstRunMin)), tot2e))}%, inside spec processes ${f(pct(sum(A.map(r => r.insideSpecMin)), tot2e))}%, gaps after a red ${f(pct(sum(A.map(r => r.gapAfterRedMin)), tot2e))}%.`);
+{
+  const tot = {}; for (const r of A) for (const [k, v] of Object.entries(r.redCauses || {})) tot[k] = (tot[k] || 0) + v;
+  const lines = Object.entries(tot).sort((x, y) => y[1] - x[1]).map(([k, v]) => `| ${k} | ${v} | ${f(pct(v, reds))}% |`);
+  out.push('');
+  out.push('Reds by the first error line (heuristic classifier; plan 071 measured about 60% agreement with a hand check; intended reds are included):');
+  out.push('');
+  out.push(['| Cause | reds | share |', '|---|---|---|', ...lines].join('\n'));
+  const lli = r => Object.entries(r.redCauses || {}).filter(([k]) => /^(locator|login|timing)/.test(k)).reduce((s, [, v]) => s + v, 0);
+  out.push('');
+  out.push(`Reds on a locator, login or timing cause per run (plan 071's measure, about 3 before, target 1 or less): median ${f(med(A, lli))}, IQR ${f(q(A.map(lli), .25))}-${f(q(A.map(lli), .75))}, mean ${f(sum(A.map(lli)) / A.length)} (plan 071's 'about 3' is a mean: 179 such reds over 64 runs).`);
+}
 out.push('');
 out.push('By playbook (median, cohort A):');
 out.push('');

@@ -1,4 +1,4 @@
-# Plan 086, S1: the e2e baseline, runs started 2026-12-03 to 2026-12-11
+# Plan 088, S1: the e2e baseline, runs started 2026-12-03 to 2026-12-11
 
 Measured on 2026-12-12 and corrected the same day after an independent audit. The parser is plan 071's `analyze.mjs`, patched here (the browser prefix `mcp__(playwright|browser)__`, turns, snapshot calls and reads, browser calls inside the e2e window). `measure/build-runs.mjs` lists the runs of the e2e skills whose ledger starts in the window (25 runs, 24 with an e2e phase), `measure/export-runs.mjs` writes the committed numbers to `measure/baseline-runs.json` (no ticket key, no command text), and every table below is the output of `node measure/baseline.mjs`, recomputed from that file alone. The raw `results.json` and `runs.json` hold client command text, are git-ignored and are regenerated with `build-runs.mjs`, `analyze.mjs` and `export-runs.mjs` while the transcripts live (30 days).
 
@@ -37,6 +37,23 @@ Runs that made a browser tool call in the e2e window: 20 of 24.
 Discovery or probe specs: 20 of 320 executions (6.3%).
 Red executions: 142 of 320 (44.4%); reds followed by an edit before the next run: 77 of 142.
 Pooled shares of the e2e window (the way plan 071 reported them): before the first spec run 25.8%, inside spec processes 31.8%, gaps after a red 10.1%.
+
+Reds by the first error line (heuristic classifier; plan 071 measured about 60% agreement with a hand check; intended reds are included):
+
+| Cause | reds | share |
+|---|---|---|
+| other/unclassified | 53 | 37.3% |
+| login/auth/tenant | 20 | 14.1% |
+| value/API assertion | 20 | 14.1% |
+| locator | 17 | 12% |
+| UI assertion | 15 | 10.6% |
+| test data/precondition | 6 | 4.2% |
+| spec/script code error | 5 | 3.5% |
+| env/server not up | 2 | 1.4% |
+| timing/test timeout | 2 | 1.4% |
+| kit/infra | 2 | 1.4% |
+
+Reds on a locator, login or timing cause per run (plan 071's measure, about 3 before, target 1 or less): median 1, IQR 0-2, mean 1.6 (plan 071's 'about 3' is a mean: 179 such reds over 64 runs).
 
 By playbook (median, cohort A):
 
@@ -90,18 +107,18 @@ Plan 071 reported its shares pooled over the runs, so the pooled values are used
 | Before the first spec run, pooled | 25% | 25.8% | not set | about the same |
 | Inside spec processes, pooled | 45% | 31.8% | not set | lower |
 | Gaps after a red, pooled | 9% | 10.1% | not set | about the same |
-| Reds on a locator, login or wait per run | about 3 | not measured | 1 or less | not measured: the red-cause classifier is a heuristic and was not rerun |
+| Reds on a locator, login or timing cause per run | about 3 (a mean) | mean 1.6, median 1 (probable: a heuristic classifier, 37% of reds unclassified) | 1 or less | median yes, mean no |
 
 ## What it says
 
-1. **The browser tool and exploring first were adopted and made each execution faster; the e2e minutes show no clear change** (probable). Adoption rose from 2 of 64 runs to 20 of 24 and discovery specs fell from 28% to 6%; the median e2e phase is 44.1 minutes against 42, but cohort B gives 38.1 and cohort C 51.2, with wide IQRs, so this data neither shows a gain nor excludes one. Plan 071's decision D8 keeps R-TEST-05 only with a measured gain of about 10%: this baseline does not show one on the minutes, and it shows the faster executions and the lower share of discovery specs. Keeping the rule is the owner's decision (plan 086, questions).
+1. **The browser tool and exploring first were adopted and made each execution faster; the e2e minutes show no clear change** (probable). Adoption rose from 2 of 64 runs to 20 of 24 and discovery specs fell from 28% to 6%; the median e2e phase is 44.1 minutes against 42, but cohort B gives 38.1 and cohort C 51.2, with wide IQRs, so this data neither shows a gain nor excludes one. Plan 071's decision D8 keeps R-TEST-05 only with a measured gain of about 10%: this baseline does not show one on the minutes, and it shows the faster executions and the lower share of discovery specs. Keeping the rule is the owner's decision (plan 088, questions).
 2. **The model between tool calls is the largest share of the e2e agent-time** (probable): 41.8% in cohort A, 43.2% in B and 44.3% in C, against 28.2% in spec runs (16.1% in red ones). A run makes a median of 165 turns in its e2e window (measured; 155 in B, 191 in C), and the model takes a median of 7 s per turn by the same category split. This fits Slack's finding that turns dominate the cost of an agent run; Slack measured cost and we measured time.
 3. **Snapshots are not the problem** (probable: the counts rest on tool names and path patterns): a median of 1 snapshot call and 1 read of a snapshot file per run. The count misses the snapshot the browser tool attaches to an action's result, but the pinned tool writes that one to a file, so it enters the context only as a link.
 4. **Reds drive the loop** (probable): 142 of 320 executions were red (44%), and 77 of those reds were followed by an edit before the next run.
 5. **Setup and waiting add up** (probable): waiting and polling, login, env and port checks, and server and build are 16% of the e2e agent-time, about 7 minutes of a 44-minute window. The kit's `stack`, `session` and `smoke` scripts remove this, and the project's kit does not have them yet (plan 084, slice D).
 6. **Bug-resolution carries the turns** (measured medians, n of 7 to 10): 209 turns and 51.8 minutes, against 133 turns and 65.4 minutes for feature-development and 85 turns and 27.8 minutes for ticket-tester; bug-resolution has the longest time before the first spec run, 18.1 minutes.
 
-## What this changes in plan 086
+## What this changes in plan 088
 
 - S1 is built; the plan's slice log says what in its Done-when is met and what is not.
 - S4 (a snapshot-mode trial) stays conditional. Its stated condition, "snapshots or exploration turns dominate", is met for the turns and not for the snapshots, and the trial would act only on snapshots; so the owner decides after S3 whether a trial is worth running.

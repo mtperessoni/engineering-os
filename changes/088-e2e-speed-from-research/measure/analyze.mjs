@@ -296,7 +296,7 @@ for (const r of runs) {
         if (k + 1 < ex.length) { const g = Math.max(0, ex[k + 1].ts - cursor); if (e.out.result === 'red') { R.split.gapAfterRed += g; R.split.nGapRed++; } else if (/green/.test(e.out.result)) R.split.gapAfterGreen += g; else R.split.gapOther += g; cursor = Math.max(cursor, ex[k + 1].ts); } }
       R.split.post += Math.max(0, v[1] - cursor);
     }
-    // plan 086: turns (assistant messages), snapshot calls and snapshot-file reads inside this transcript's e2e window
+    // plan 088: turns (assistant messages), snapshot calls and snapshot-file reads inside this transcript's e2e window
     R.turns = (R.turns || 0) + Object.values(t.usage).filter(u => inIv(u.ts, iv)).length;
     R.snapCalls = (R.snapCalls || 0) + t.uses.filter(u => inIv(u.ts, iv) && /^mcp__(playwright|browser)__browser_snapshot$/.test(u.name)).length;
     // a snapshot file is read through Read (file_path), or through Grep or a shell command that names it; both slash kinds count
