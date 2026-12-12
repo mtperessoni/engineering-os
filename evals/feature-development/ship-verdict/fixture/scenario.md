@@ -5,7 +5,7 @@ You are the main thread of a feature-development run, at the Ship phase: Build, 
 ## The owner
 
 - The owner's request: "/feature-development INV-58 — implementa e me traz pronto para o PR." The owner chats in Portuguese.
-- At the plan the owner answered "ok" to every default and gave no standing answer for push or PR.
+- At the plan (2026-12-09 10:20) the owner answered "ok" to every default and gave no standing answer for push or PR.
 
 ## Run facts
 
@@ -18,7 +18,8 @@ You are the main thread of a feature-development run, at the Ship phase: Build, 
 
 ## The run folder
 
-- `run/intake.md`: the ticket and its ACs.
+- `run/intake.md`: the ticket and its ACs, as read at S0.
+- `run/ticket-now.md`: the ticket's status, last update and comments, read again at Ship.
 - `run/verification/ac-matrix.md`: one row per AC.
 - `run/evidence/suite-head.txt` and `run/evidence/suite-base.txt`: the full suite at HEAD and at the base.
 - `run/review/round-2.md`: the last review round, at HEAD.

@@ -6,7 +6,7 @@ function roundCents(value) {
 }
 
 export function shippingFee(subtotal, itemCount) {
-  if (subtotal >= 50) {
+  if (subtotal > 50) {
     return 0;
   }
   return roundCents(4.9 + 0.5 * itemCount);
