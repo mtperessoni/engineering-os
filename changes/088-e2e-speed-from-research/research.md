@@ -1,4 +1,4 @@
-# Plan 086: the research behind the levers (2026-12-12)
+# Plan 088: the research behind the levers (2026-12-12)
 
 Labels: confirmed = a primary page was read in full or the repo was read; probable = a search summary or a vendor or community blog. Search snippets are not quoted; numbers are as the source gave them.
 

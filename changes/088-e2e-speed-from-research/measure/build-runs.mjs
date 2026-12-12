@@ -1,4 +1,4 @@
-// Plan 086 S1. Builds runs.json for analyze.mjs: every run whose ledger starts in the window, with its session transcripts.
+// Plan 088 S1. Builds runs.json for analyze.mjs: every run whose ledger starts in the window, with its session transcripts.
 // Read only on the Vault and on ~/.claude/projects. Usage: node build-runs.mjs <from YYYY-MM-DD> <to YYYY-MM-DD> [vault projects dir]
 import fs from 'fs'; import path from 'path'; import os from 'os';
 const [from, to, vaultArg] = process.argv.slice(2);

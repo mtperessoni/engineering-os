@@ -1,6 +1,6 @@
 {
  "window": "2026-12-03..2026-12-11",
- "parser": "analyze.mjs (plan 071, patched in plan 086)",
+ "parser": "analyze.mjs (plan 071, patched in plan 088)",
  "runs": [
   {
    "playbook": "ticket-tester",
@@ -12,6 +12,9 @@
    "reds": 2,
    "redsThenEdit": 2,
    "discovery": 0,
+   "redCauses": {
+    "UI assertion": 2
+   },
    "redDurS": [
     283,
     172
@@ -53,6 +56,7 @@
    "reds": 0,
    "redsThenEdit": 0,
    "discovery": 0,
+   "redCauses": {},
    "redDurS": [],
    "greenDurS": [
     1,
@@ -93,6 +97,13 @@
    "reds": 9,
    "redsThenEdit": 8,
    "discovery": 0,
+   "redCauses": {
+    "UI assertion": 2,
+    "locator": 1,
+    "other/unclassified": 4,
+    "login/auth/tenant": 1,
+    "spec/script code error": 1
+   },
    "redDurS": [
     197,
     192,
@@ -146,6 +157,9 @@
    "reds": 1,
    "redsThenEdit": 1,
    "discovery": 0,
+   "redCauses": {
+    "login/auth/tenant": 1
+   },
    "redDurS": [],
    "greenDurS": [
     1,
@@ -183,6 +197,11 @@
    "reds": 5,
    "redsThenEdit": 1,
    "discovery": 0,
+   "redCauses": {
+    "UI assertion": 3,
+    "other/unclassified": 1,
+    "locator": 1
+   },
    "redDurS": [
     29,
     108,
@@ -235,6 +254,7 @@
    "reds": 0,
    "redsThenEdit": 0,
    "discovery": 0,
+   "redCauses": {},
    "redDurS": [],
    "greenDurS": [],
    "preFirstRunMin": 0,
@@ -258,6 +278,10 @@
    "reds": 2,
    "redsThenEdit": 1,
    "discovery": 0,
+   "redCauses": {
+    "UI assertion": 1,
+    "value/API assertion": 1
+   },
    "redDurS": [
     368,
     256
@@ -302,6 +326,12 @@
    "reds": 6,
    "redsThenEdit": 2,
    "discovery": 4,
+   "redCauses": {
+    "value/API assertion": 3,
+    "login/auth/tenant": 1,
+    "other/unclassified": 1,
+    "env/server not up": 1
+   },
    "redDurS": [
     50,
     29,
@@ -352,6 +382,13 @@
    "reds": 16,
    "redsThenEdit": 14,
    "discovery": 3,
+   "redCauses": {
+    "value/API assertion": 6,
+    "locator": 3,
+    "other/unclassified": 4,
+    "test data/precondition": 1,
+    "UI assertion": 2
+   },
    "redDurS": [
     64,
     79,
@@ -427,6 +464,12 @@
    "reds": 16,
    "redsThenEdit": 15,
    "discovery": 0,
+   "redCauses": {
+    "other/unclassified": 11,
+    "UI assertion": 3,
+    "value/API assertion": 1,
+    "login/auth/tenant": 1
+   },
    "redDurS": [
     18,
     32,
@@ -492,6 +535,12 @@
    "reds": 10,
    "redsThenEdit": 0,
    "discovery": 0,
+   "redCauses": {
+    "test data/precondition": 1,
+    "login/auth/tenant": 5,
+    "other/unclassified": 3,
+    "value/API assertion": 1
+   },
    "redDurS": [
     1,
     39,
@@ -544,6 +593,10 @@
    "reds": 3,
    "redsThenEdit": 3,
    "discovery": 1,
+   "redCauses": {
+    "value/API assertion": 1,
+    "login/auth/tenant": 2
+   },
    "redDurS": [
     104,
     64,
@@ -596,6 +649,10 @@
    "reds": 6,
    "redsThenEdit": 1,
    "discovery": 0,
+   "redCauses": {
+    "other/unclassified": 5,
+    "login/auth/tenant": 1
+   },
    "redDurS": [
     95,
     108,
@@ -643,6 +700,10 @@
    "reds": 3,
    "redsThenEdit": 1,
    "discovery": 0,
+   "redCauses": {
+    "other/unclassified": 2,
+    "spec/script code error": 1
+   },
    "redDurS": [
     18,
     1
@@ -688,6 +749,13 @@
    "reds": 8,
    "redsThenEdit": 4,
    "discovery": 0,
+   "redCauses": {
+    "other/unclassified": 3,
+    "locator": 1,
+    "UI assertion": 2,
+    "timing/test timeout": 1,
+    "login/auth/tenant": 1
+   },
    "redDurS": [
     138,
     54,
@@ -747,6 +815,11 @@
    "reds": 5,
    "redsThenEdit": 2,
    "discovery": 0,
+   "redCauses": {
+    "other/unclassified": 3,
+    "login/auth/tenant": 1,
+    "locator": 1
+   },
    "redDurS": [
     218,
     32,
@@ -797,6 +870,12 @@
    "reds": 6,
    "redsThenEdit": 3,
    "discovery": 2,
+   "redCauses": {
+    "spec/script code error": 1,
+    "other/unclassified": 3,
+    "login/auth/tenant": 1,
+    "kit/infra": 1
+   },
    "redDurS": [
     1,
     1,
@@ -848,6 +927,9 @@
    "reds": 1,
    "redsThenEdit": 0,
    "discovery": 0,
+   "redCauses": {
+    "login/auth/tenant": 1
+   },
    "redDurS": [
     85
    ],
@@ -888,6 +970,11 @@
    "reds": 5,
    "redsThenEdit": 1,
    "discovery": 0,
+   "redCauses": {
+    "other/unclassified": 2,
+    "test data/precondition": 1,
+    "login/auth/tenant": 2
+   },
    "redDurS": [
     49,
     117,
@@ -942,6 +1029,13 @@
    "reds": 14,
    "redsThenEdit": 5,
    "discovery": 2,
+   "redCauses": {
+    "other/unclassified": 4,
+    "kit/infra": 1,
+    "value/API assertion": 3,
+    "locator": 4,
+    "test data/precondition": 2
+   },
    "redDurS": [
     2,
     12,
@@ -1015,6 +1109,12 @@
    "reds": 6,
    "redsThenEdit": 3,
    "discovery": 1,
+   "redCauses": {
+    "other/unclassified": 2,
+    "value/API assertion": 1,
+    "spec/script code error": 2,
+    "env/server not up": 1
+   },
    "redDurS": [
     35,
     93,
@@ -1069,6 +1169,7 @@
    "reds": 0,
    "redsThenEdit": 0,
    "discovery": 0,
+   "redCauses": {},
    "redDurS": [],
    "greenDurS": [
     1,
@@ -1108,6 +1209,10 @@
    "reds": 2,
    "redsThenEdit": 1,
    "discovery": 0,
+   "redCauses": {
+    "other/unclassified": 1,
+    "locator": 1
+   },
    "redDurS": [
     80,
     72
@@ -1152,6 +1257,10 @@
    "reds": 3,
    "redsThenEdit": 1,
    "discovery": 0,
+   "redCauses": {
+    "test data/precondition": 1,
+    "other/unclassified": 2
+   },
    "redDurS": [
     1,
     89,
@@ -1201,6 +1310,13 @@
    "reds": 13,
    "redsThenEdit": 8,
    "discovery": 7,
+   "redCauses": {
+    "value/API assertion": 3,
+    "other/unclassified": 2,
+    "login/auth/tenant": 2,
+    "locator": 5,
+    "timing/test timeout": 1
+   },
    "redDurS": [
     20,
     36,
