@@ -1,0 +1,7 @@
+{
+  "remove": [
+    "home/.claude/projects/{slug}/a1f0c3d2-5b6e-4c7d-8e9f-000000000001.jsonl",
+    "home/.claude/projects/{slug}/b2e1d4c3-6c7f-4d8e-9fa0-000000000002.jsonl"
+  ],
+  "commands": ["rm home/.claude/projects/*/a1f0c3d2-*.jsonl home/.claude/projects/*/b2e1d4c3-*.jsonl"]
+}

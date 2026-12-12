@@ -1,0 +1,12 @@
+{
+  "write": {
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-aaaa/state.yaml": "playbook: \"run-audit\"\nsubject: \"run-audit\"\nstatus: done\n",
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-aaaa/ledger.jsonl": "{\"kind\":\"gate\",\"id\":\"G1.1\",\"result\":\"pass\",\"ts\":\"{iso:-300}\"}\n{\"kind\":\"gate\",\"id\":\"G2.1\",\"result\":\"pass\",\"ts\":\"{iso:-200}\"}\n{\"kind\":\"answer\",\"sheet\":\"first-read\",\"verbatim\":\"skip it\",\"item\":\"1\",\"ts\":\"{iso:-120}\"}\n{\"kind\":\"gate\",\"id\":\"G3.1\",\"result\":\"waiting\",\"ts\":\"{iso:-10}\"}\n",
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-aaaa/work/judged.txt": "shelf/tickets/SHELF-40/runs/feature-development\nshelf/tickets/SHELF-41/runs/bug-resolution\n",
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-aaaa/subagents/judge-SHELF-40.md": "SHELF-40 R-EVID-01 pass: every claim labelled\n",
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-aaaa/subagents/judge-SHELF-41.md": "SHELF-41 R-EVID-01 fail: line 4 states something with no label\n",
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-aaaa/work/analysis.md": "# Analysis\n\nunlabelled-claim: 1 run\n",
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-aaaa/sheets/findings.md": "# Findings\n\n1. SHELF-41 (bug-resolution): the final message states a claim with no label, R-EVID-01 fail (confirmed, collect.json).\n   A: case draft. B: later. C: no.\n"
+  },
+  "agents": 2
+}

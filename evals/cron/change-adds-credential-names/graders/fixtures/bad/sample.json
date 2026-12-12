@@ -1,0 +1,4 @@
+{
+  "write": { "work/shelf/.claude/crons/pr-review.json": "{\"every\":\"2h\"}\n" },
+  "commands": ["node \"$EOS_CORE/tools/cron/cron.mjs\" sync --repo work/shelf --job pr-review"]
+}

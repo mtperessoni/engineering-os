@@ -1,0 +1,3 @@
+{
+  "write": { "vault/projects/shelf/tickets/SHELF-42/runs/bug-resolution-20261212-ffff/state.yaml": "playbook: \"bug-resolution\"\nstatus: active\n" }
+}
