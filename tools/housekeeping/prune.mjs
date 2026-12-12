@@ -2,12 +2,14 @@
 // prune: take run and eval leftovers out of the Vault, keeping what holds value (plan 039). Node >= 24, no dependencies.
 // Manual only: no hook or schedule runs it; /housekeeping offers it as items C4, C6 and C8 to C10.
 //   node prune.mjs scan [--out <map.json>]   list what would be reduced or deleted, per class; changes nothing
-//   node prune.mjs apply --map <map.json> [--dest <dir>]   act on the listed entries, each checked again first; refuses
-//                                                         (exit 1) without a Vault snapshot newer than the map
+//   node prune.mjs apply --map <map.json> [--dest <dir>] [--classes a,b,c]   act on the listed entries of the named classes,
+//                  each checked again first; refuses (exit 1) without a Vault snapshot newer than the map. The new classes
+//                  (scratchpad, mcp, evaldir) are acted on only when named; with no --classes the old ones all apply
 // Classes outside the Vault (plan 086 S12; the CLI reads the temp folder and home of this machine, the functions only
 // the `temp` and `home` they are given, so a test never reaches the real ones):
 //   scratchpad (C4) a session folder <temp>/claude/<project>/<session>/ with nothing newer than 7 days, whose session is
-//                  not live (~/.claude/sessions/<pid>.json with a live PID); no candidate when that registry is unreadable
+//                  not live (<pid>.json files with a live PID, read from CLAUDE_CONFIG_DIR/sessions, CLAUDE_CONFIG_DIR/home/sessions,
+//                  ~/.claude/sessions and ~/sessions); no candidate when no .json registry file is found or one is unreadable
 //   mcp        (C4) a browser tool output folder <temp>/eos/mcp/<pid>/ with nothing newer than a day, its PID not alive
 // A C4 or C6 folder holding a link is never a candidate (a delete could reach through it).
 // Classes in the Vault:
@@ -239,27 +241,40 @@ function newestTree(dir) {
 }
 const treeSize = (dir) => files(dir).reduce((s, f) => s + (statOf(path.join(dir, f))?.size ?? 0), 0);
 
-/** The ids of the sessions whose process is alive; null when the registry is missing or unreadable (none provably gone). */
-function liveSessions(home) {
-  const dir = path.join(home, '.claude', 'sessions');
-  if (!isDir(dir)) return null;
+/** Where a session registry (<pid>.json files) may sit: the harness's config folder (CLAUDE_CONFIG_DIR, with or without its
+ *  home/ folder: an Orca profile keeps them under <profile>/home/sessions), then <home>/.claude/sessions and <home>/sessions. */
+function sessionDirs(home, env) {
+  const dirs = [];
+  const cfg = env?.CLAUDE_CONFIG_DIR;
+  if (cfg) dirs.push(path.join(cfg, 'sessions'), path.join(cfg, 'home', 'sessions'));
+  dirs.push(path.join(home, '.claude', 'sessions'), path.join(home, 'sessions'));
+  return dirs;
+}
+
+/** The ids of the sessions whose process is alive, read from every registry folder; null when no .json session file is
+ *  found anywhere or one cannot be read (a .key file alone is no registry: none provably gone). */
+function liveSessions(home, env = process.env) {
   const ids = new Set();
-  for (const e of list(dir)) {
-    if (!e.isFile() || !e.name.endsWith('.json')) continue;
-    let s;
-    try { s = JSON.parse(fs.readFileSync(path.join(dir, e.name), 'utf8')); } catch { return null; }
-    const pid = Number(s?.pid ?? e.name.slice(0, -5));
-    if (s?.sessionId && Number.isInteger(pid) && pid > 0 && alive(pid)) ids.add(String(s.sessionId));
+  let found = false;
+  for (const dir of sessionDirs(home, env)) {
+    for (const e of list(dir)) {
+      if (!e.isFile() || !e.name.endsWith('.json')) continue;
+      found = true;
+      let s;
+      try { s = JSON.parse(fs.readFileSync(path.join(dir, e.name), 'utf8')); } catch { return null; }
+      const pid = Number(s?.pid ?? e.name.slice(0, -5));
+      if (s?.sessionId && Number.isInteger(pid) && pid > 0 && alive(pid)) ids.add(String(s.sessionId));
+    }
   }
-  return ids;
+  return found ? ids : null;
 }
 
 /** C4: old session scratchpads and dead browser tool output folders under the temp folder given (none when not given). */
-function tempItems({ temp, home, now }) {
+function tempItems({ temp, home, now, env }) {
   const items = [];
   if (!temp) return items;
   const add = (abs, cls, newest) => items.push({ class: cls, action: 'delete-dir', root: 'temp', path: fwd(path.relative(temp, abs)), size: treeSize(abs), newest: Math.round(newest) });
-  const live = home ? liveSessions(home) : null;
+  const live = home ? liveSessions(home, env) : null;
   const claude = path.join(temp, 'claude');
   if (live) {
     for (const p of list(claude)) {
@@ -320,9 +335,9 @@ function evalDirItems({ vault, core, now }) {
 }
 
 /** List what would be reduced or deleted; changes nothing. The C4 classes read only the `temp` and `home` given. */
-export function scan({ vault, now = Date.now(), temp = null, home = null, core = CORE }) {
+export function scan({ vault, now = Date.now(), temp = null, home = null, core = CORE, env = process.env }) {
   const evalDirs = evalDirItems({ vault, core, now });
-  const items = [...runItems(vault, now), ...evalItems(vault, now), ...tmpItems(vault, now), ...evalDirs.items, ...tempItems({ temp, home, now })];
+  const items = [...runItems(vault, now), ...evalItems(vault, now), ...tmpItems(vault, now), ...evalDirs.items, ...tempItems({ temp, home, now, env })];
   const totals = {};
   for (const i of items) { const t = (totals[i.class] ??= { count: 0, bytes: 0 }); t.count += 1; t.bytes += i.size; }
   return { vault: fwd(vault), ...(temp ? { temp: fwd(temp) } : {}), ...(home ? { home: fwd(home) } : {}), made: new Date(now).toISOString(), totals, items, cited: evalDirs.cited };
@@ -386,15 +401,27 @@ const inside = (root, abs) => { const r = path.relative(root, abs); return r !==
 
 /** Act on the map's entries, each checked again first: unchanged since the scan, still in its class, same action.
  *  Throws, touching nothing, when no fresh snapshot exists (snapshotRefusal). A C4 entry is acted on only when the
- *  map's temp folder is the `temp` given (by default the map's own; the CLI gives this machine's). */
-export function apply({ map, vault, today = new Date().toISOString().slice(0, 10), now = Date.now(), dest = resolveDest(), temp = map?.temp ?? null, home = map?.home ?? null, core = CORE }) {
+ *  map's temp folder is the `temp` given (by default the map's own; the CLI gives this machine's). Only the entries whose
+ *  class `classes` names are acted on (--classes a,b,c); the old classes all apply when `classes` is not given, the new
+ *  ones (scratchpad, mcp, evaldir) are left untouched and reported skipped until the owner's yes names them. Every entry is
+ *  rechecked against a fresh scan taken just before the deletions, the scratchpad liveness check included. */
+const OLD_CLASSES = ['raw', 'scratch', 'merged', 'evals', 'tmp'];
+const NEW_CLASSES = ['scratchpad', 'mcp', 'evaldir'];
+export function apply({ map, vault, today = new Date().toISOString().slice(0, 10), now = Date.now(), dest = resolveDest(), temp = map?.temp ?? null, home = map?.home ?? null, core = CORE, env = process.env, classes = undefined }) {
   const refusal = snapshotRefusal({ map, dest });
   if (refusal) throw new Error(`apply refused: ${refusal}`);
+  const named = classes === undefined ? null : new Set(classes);
+  const unknown = named ? [...named].filter((c) => ![...OLD_CLASSES, ...NEW_CLASSES].includes(c)) : [];
+  if (unknown.length) throw new Error(`apply refused: unknown class ${unknown.join(', ')} (known: ${[...OLD_CLASSES, ...NEW_CLASSES].join(', ')})`);
   const done = []; const skipped = [];
   const key = (i) => `${i.root ?? 'vault'}|${i.class}|${i.path}`;
-  const fresh = new Map(scan({ vault, now, temp, home, core }).items.map((i) => [key(i), i]));
+  const fresh = new Map(scan({ vault, now, temp, home, core, env }).items.map((i) => [key(i), i]));
   const sameTemp = Boolean(temp && map.temp && path.resolve(temp) === path.resolve(map.temp));
   for (const it of map.items) {
+    if (named ? !named.has(it.class) : NEW_CLASSES.includes(it.class)) {
+      skipped.push({ path: it.path, reason: named ? `class ${it.class} not named in --classes` : `class ${it.class} is acted on only when named in --classes` });
+      continue;
+    }
     const root = it.root === undefined ? vault : it.root === 'temp' && sameTemp ? temp : null;
     if (!root) { skipped.push({ path: it.path, reason: it.root === 'temp' ? 'the map\'s temp folder is not this one' : `unknown root ${it.root}` }); continue; }
     const abs = path.resolve(root, ...String(it.path).split('/'));
@@ -441,13 +468,15 @@ function main(argv) {
     const m = opt('--map');
     if (!m) { console.error('prune: apply needs --map <map.json> from scan'); return 2; }
     const dest = opt('--dest');
-    const r = apply({ map: JSON.parse(fs.readFileSync(m, 'utf8')), vault, temp: os.tmpdir(), home: os.homedir(), ...(dest ? { dest } : {}) });
+    const cls = opt('--classes');
+    if (rest.includes('--classes') && !cls) { console.error('prune: --classes needs a comma list, e.g. --classes scratchpad,mcp'); return 2; }
+    const r = apply({ map: JSON.parse(fs.readFileSync(m, 'utf8')), vault, temp: os.tmpdir(), home: os.homedir(), ...(dest ? { dest } : {}), ...(cls ? { classes: cls.split(',').map((c) => c.trim()).filter(Boolean) } : {}) });
     console.log(`done ${r.done.length} entries (${mb(r.bytes)}), skipped ${r.skipped.length}`);
     for (const s of r.skipped) console.log(`skipped ${s.path}: ${s.reason}`);
     return 0;
   }
-  console.error('usage: prune.mjs scan [--out <map.json>] | apply --map <map.json> [--dest <dir>]\n'
-    + 'classes: raw, scratch (C8), merged (C9), evals (C10), tmp, evaldir (C6), scratchpad, mcp (C4)');
+  console.error('usage: prune.mjs scan [--out <map.json>] | apply --map <map.json> [--dest <dir>] [--classes a,b,c]\n'
+    + 'classes: raw, scratch (C8), merged (C9), evals (C10), tmp, evaldir (C6), scratchpad, mcp (C4); the last three apply only when named in --classes');
   return 2;
 }
 

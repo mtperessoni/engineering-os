@@ -22,7 +22,7 @@ metadata:
 ## Done when
 
 - A Vault snapshot this run made after its map exists before the first deletion (`node "$EOS_CORE/tools/vault/backup.mjs" run`; Hard limits).
-- Every item answered yes is deleted, reduced or compressed, each entry rechecked against its class right before, and nothing under [Protected](#protected-never-a-candidate) changed.
+- Every item answered yes is deleted, reduced or compressed, each entry rechecked against its class just before it is acted on, and nothing under [Protected](#protected-never-a-candidate) changed.
 - The report gives, per item, the count done, the size freed and each skipped entry with its reason; then the run note, subject `housekeeping`.
 
 ## Hard limits
@@ -30,7 +30,7 @@ metadata:
 - Nothing under [Protected](#protected-never-a-candidate) is deleted or moved, because it is the record of work, a backup, a repository or a live session's state (prose only; prune.mjs and compress.mjs select only their classes).
 - Nothing is deleted without the owner's yes on its item, and no item is widened after the answer, because a deletion cannot be undone ([R-SCOPE-01]; prose only: the apply tools act on a map the model wrote).
 - No deletion before a snapshot newer than the map, because this run is the Vault's only backup: no hook or schedule makes one, by the owner's choice. `prune.mjs apply` refuses (exit 1) without it, for C4, C6 and C8 to C10; the hand deletes of C1 to C3 hold it by prose only. The snapshot leaves out the temp folder and regenerable output (C4, C6, C10), so their deletion has no copy, by design.
-- Each entry is deleted from the saved map and rechecked right before against its class's conditions, never from a fresh glob, because the owner answered what the sheet showed. `prune.mjs apply` (C4, C6, C8 to C10) and `compress.mjs apply` (C7) recheck their classes and skip what changed; C1 to C3 by prose only.
+- Each entry is deleted from the saved map, never from a fresh glob, because the owner answered what the sheet showed; `prune.mjs apply --classes <the classes the owner answered yes to>` acts only on the named classes of the saved map (the C4 and C6 classes scratchpad, mcp and evaldir are acted on only when named). `prune.mjs apply` (C4, C6, C8 to C10) rechecks each entry against a fresh scan taken just before the deletions (the scratchpad liveness check included) and `compress.mjs apply` (C7) rechecks its classes: an entry that changed since the scan is skipped; C1 to C3 by prose only.
 - No backup or Vault file is copied, uploaded or pushed off this machine, a synced folder included, because the Vault holds client records ([R-OUT-01]; prose only).
 - A file something holds is skipped and reported, never freed by stopping its holder (the canonical line is alert-resolution's Hard limits; [R-OPS-01]).
 
@@ -56,7 +56,7 @@ The order carries the proof, so it holds:
 1. **Map (read-only).** For C1 to C3 list the exact entries with count, size and oldest date into `<scratchpad>/housekeeping-map.json`. Run `prune.mjs scan --out <scratchpad>/prune-map.json` (it lists C4, C6 and C8 to C10), then `compress.mjs scan --out <scratchpad>/compress-map.json`. Scans write to files ([R-OPS-02]).
 2. **Snapshot and health.** `backup.mjs run`, after the maps. Report the snapshot (files, size, destination, how many kept), whether the destination shares the Vault's disk, the size of the Vault and `projects/`, and the last lines of `local/run-log-errors.log`: information, not a cleanup item.
 3. **Sheet.** One numbered item per class that has anything (what, count, size, oldest, the proof, what is lost), the retention (C5) as its own item, **Inside the Vault** (C6, one folder per line), **Other**, then **Protected (not touched)** with the Vault's health. The sheet says deletion is permanent.
-4. **Clean** the answered items: C1 to C3 by hand from the saved map, each entry rechecked against its class right before; C5 edits only `cleanupPeriodDays`; C4, C6 and C8 to C10 with `prune.mjs apply --map <scratchpad>/prune-map.json`, the map holding only the answered items' entries; C7 last, with `compress.mjs apply --map <scratchpad>/compress-map.json`.
+4. **Clean** the answered items: C1 to C3 by hand from the saved map, each entry rechecked against its class just before; C5 edits only `cleanupPeriodDays`; C4, C6 and C8 to C10 with `prune.mjs apply --map <scratchpad>/prune-map.json --classes <the classes the owner answered yes to>` (C4 scratchpad and mcp, C6 evaldir and tmp, C8 raw and scratch, C9 merged, C10 evals), the saved map left as scanned; C7 last, with `compress.mjs apply --map <scratchpad>/compress-map.json`.
 5. **Report** as Done when says.
 
 ## Know-how

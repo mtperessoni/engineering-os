@@ -22,6 +22,9 @@ test('each step ID is written once, in the ID table, and every evidence ID a she
   const table = idTable();
   const ids = [...table.matchAll(/^\| (S0\.\d+|P\d\.\d+|\d+) \|/gm)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'an ID is written once');
+  // The table holds exactly the steps the skill had (tools/cockpit/sources/legacy-steps.json), each in the lane it had: a row deleted while no sheet cites it fails here.
+  const legacy = JSON.parse(read(CORE, 'tools', 'cockpit', 'sources', 'legacy-steps.json'))['ticket-tester'];
+  assert.deepEqual(Object.fromEntries(ids.map((id) => (id.includes('.') ? [id.split('.')[1], id.split('.')[0]] : [id, 'F']))), legacy, 'the ID table equals the legacy step index');
   const refs = fs.readdirSync(path.join(SKILL, 'references')).filter((f) => f.endsWith('.md')).map((f) => read(SKILL, 'references', f));
   const texts = [...fs.readdirSync(path.join(SKILL, 'assets')).map((f) => read(SKILL, 'assets', f)), ...refs].join('\n');
   const cited = [...texts.matchAll(/E-((?:S0|P\d)\.\d+)/g)].map((m) => m[1]);

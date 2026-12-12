@@ -25,7 +25,7 @@ test('a deployed verification cites the CI or the dev run instead of rerunning l
   assert.match(c, /whose scope, named on the scope line, includes that check/);
   assert.match(c, /A check no source covers[^\n]*runs here/);
   const p = read('ticket-tester', 'references', 'checks-and-proofs.md');
-  assert.match(p, /Under \*\*Deployed verification\*\* \(§1\) a check its source covers is cited, not rerun/, 'the existing checks point to it');
+  assert.match(p, /always run here \(the build serves the stack\), except under \*\*Deployed verification\*\* below/, 'the existing checks point to it');
   assert.match(p, /under \*\*Deployed verification\*\* \(§1\) no subject stack starts/, 'the stack points to it');
 });
 

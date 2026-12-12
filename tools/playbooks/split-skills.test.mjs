@@ -46,6 +46,12 @@ test('pr-review: every evidence ID its sheets, briefs and references cite is a r
   const table = fs.readFileSync(path.join(dir, 'references', 'evidence-ids.md'), 'utf8');
   const ids = [...table.matchAll(/^\| `(E-[^`]+)` \|/gm)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'an ID is written once');
+  // The table keeps the records the sheets, the example and the ledger name (not every old step): a deleted row fails here, and
+  // each row's lane prefix is the lane the step had (tools/cockpit/sources/legacy-steps.json).
+  const stepOf = (id) => id.replace(/^E-/, '').replace(/-.*$/, '');
+  assert.deepEqual(ids.map(stepOf), ['S0.3', 'S0.6', 'P1.7', 'P1.8', 'P1.9', 'P1.9', 'P1.10', 'P1.11', 'P1.12', 'P2.13', 'P3.18'], 'the ID table keeps its rows');
+  const legacy = JSON.parse(fs.readFileSync(path.join(CORE, 'tools', 'cockpit', 'sources', 'legacy-steps.json'), 'utf8'))['pr-review'];
+  for (const id of ids) { const [lane, step] = stepOf(id).split('.'); assert.equal(legacy[step], lane, `${id} is in the lane its step had`); }
   const texts = ['assets', 'references'].flatMap((d) => fs.readdirSync(path.join(dir, d)).filter((f) => f.endsWith('.md')).map((f) => fs.readFileSync(path.join(dir, d, f), 'utf8'))).join('\n');
   const cited = [...texts.matchAll(/E-(?:S0|P\d)\.\d+(?:-[a-z]+|-\d+)?/g)].map((m) => m[0]);
   assert.ok(cited.length > 0);
@@ -55,6 +61,7 @@ test('pr-review: every evidence ID its sheets, briefs and references cite is a r
 
 test('a run resumed in any phase finds the file that holds it', T, () => {
   const holds = {
+    'ticket-tester': { 'P3 Prove the criteria': 'checks-and-proofs.md' },
     'pr-review': { 'P1 Scope the change': 'review-state-and-range.md', 'P2 Find': 'finding-and-refuting.md', 'P3 Refute and sheet': 'verdict-and-sheet.md', 'P4 Outward actions': 'posting-and-finish.md' },
   };
   for (const [skill, rows] of Object.entries(holds)) {
