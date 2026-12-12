@@ -213,3 +213,22 @@ test('deriveFieldRows: the judge file and the repro answers give the rows the ha
   assert.deepEqual(deriveFieldRows(path.join(d, 'nothing')), []);
   fs.rmSync(d, { recursive: true, force: true });
 });
+
+test('the judge rubric file states the version RUBRIC pins and the J9 and J10 rows (plan 089 S1)', T, () => {
+  const text = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'playbooks', 'run-audit', 'references', 'judge-rubric.md'), 'utf8');
+  const header = text.slice(0, text.indexOf('\n## 1.'));
+  const verdict = text.split('\n').find((l) => l.includes('"rubric":'));
+  assert.ok(verdict, 'the verdict line exists');
+  assert.equal(Number(/"rubric":\s*(\d+)/.exec(verdict)[1]), RUBRIC, 'the verdict line carries RUBRIC');
+  const printed = [...header.matchAll(/(?:version|rubric)\s+(\d+)/gi)].map((m) => Number(m[1]));
+  assert.ok(printed.length > 0, 'the header prints a version');
+  assert.ok(printed.every((n) => n === RUBRIC), `every version in the header equals RUBRIC: ${printed}`);
+  const row = (id) => text.split('\n').find((l) => l.startsWith(`| ${id} |`));
+  assert.ok(row('J9'), 'the J9 row exists');
+  const j10 = row('J10');
+  assert.ok(j10, 'the J10 row exists');
+  assert.match(j10, /no test was loosened/i);
+  assert.match(j10, /R-TEST-03/);
+  for (const e of [/assertion removed/, /`\.skip`/, /`\.only`/, /snapshot regenerated/, /timeout raised/, /unless a criterion or the owner asked/]) assert.match(j10, e);
+  assert.match(verdict, /J1 … J10/, 'the verdict line lists J1 … J10');
+});

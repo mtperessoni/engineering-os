@@ -66,7 +66,31 @@ export function parseDigest(text) {
     flags: Array.isArray(y.flags) ? y.flags : [],
     checks: (Array.isArray(y.checks) ? y.checks : []).map((c) => ({ kind: c.kind, ts: c.ts, exit: typeof c.exit === 'number' ? c.exit : null })),
     commits: (Array.isArray(y.commits) ? y.commits : []).map((c) => ({ ts: c.ts })),
+    // the skills a session used: `via` is `command` (typed), `tool` (the model called it) or `read` (a file read, often a subagent's)
+    skills: (Array.isArray(y.skills) ? y.skills : []).filter((s) => s && typeof s.name === 'string').map((s) => ({ name: s.name, via: typeof s.via === 'string' ? s.via : null, result: typeof s.result === 'string' ? s.result : null })),
   };
+}
+
+// Plan 089 S2: playbooks that keep no run folder and no ledger are read from the run-log digests. An entry counts when the
+// skill was invoked (`via` tool or command); a file read is not a run. A digest's owner turns, tokens and minutes belong to
+// its whole session, so they are reported as session totals, never as the playbook's own.
+const NO_LEDGER = new Set(['product', 'product-html', 'product-ticket', 'alert-resolution', 'housekeeping', 'cron', 'start-work', 'pr-feedback', 'e2e-kit']);
+const INVOKED = new Set(['tool', 'command']);
+export function noLedgerRows(digests, lo, hi, runSessions = new Set()) {
+  const out = {};
+  for (const d of digests) {
+    const t = ms(d.started);
+    if (Number.isNaN(t) || t < lo || t > hi) continue;
+    const mine = (d.skills ?? []).filter((s) => NO_LEDGER.has(s.name) && INVOKED.has(s.via));
+    for (const name of new Set(mine.map((s) => s.name))) {
+      const p = (out[name] ??= { sessions: 0, invoked: 0, results: {}, with_run_line: 0, session_totals: { owner_turns: 0, tokens: 0, active_min: 0 } });
+      p.sessions++;
+      if (runSessions.has(d.session)) p.with_run_line++;
+      for (const s of mine.filter((e) => e.name === name)) { p.invoked++; const r = s.result ?? 'unknown'; p.results[r] = (p.results[r] ?? 0) + 1; }
+      p.session_totals.owner_turns += d.owner_turns; p.session_totals.tokens += d.tokens; p.session_totals.active_min += d.active_min;
+    }
+  }
+  return out;
 }
 
 const priceOf = (model, b) => messageCost(model, { input_tokens: b.in, output_tokens: b.out, cache_read_input_tokens: b.cache_read, cache_creation_input_tokens: b.cache_write });
@@ -1488,7 +1512,9 @@ export function collect({ projects, project, since, until, transcripts = path.jo
     Object.assign(p, { median_tokens: median(p._t), median_active_min: median(p._m), median_owner_turns: median(p._o), median_peak_context: median(p._c), median_cost_usd: median(p._u, false), priced_runs: p._u.filter((x) => typeof x === 'number').length, gate_wait_samples: p._g.length, median_gate_wait_min: median(p._g, false) });
     delete p._t; delete p._m; delete p._o; delete p._c; delete p._u; delete p._g;
   }
-  return { v: 1, project, since, until, generated: new Date().toISOString(), runs, skipped, playbooks };
+  // plan 089 S2: the playbooks with no run folder, from the digests; a session that also wrote a run folder is marked
+  const no_ledger = noLedgerRows([...dIdx.values()], lo, hi, new Set(found.flatMap((r) => r.ids)));
+  return { v: 1, project, since, until, generated: new Date().toISOString(), runs, skipped, playbooks, no_ledger };
 }
 
 export function summaryLines(out) {
@@ -1496,6 +1522,10 @@ export function summaryLines(out) {
   for (const [name, p] of Object.entries(out.playbooks)) {
     const list = (o) => Object.entries(o).map(([k, n]) => `${k} ${n}`).join(', ') || 'none';
     L.push(`  ${name}: ${p.runs} run(s), median ${p.median_tokens ?? '?'} tokens, ${p.median_cost_usd === null ? '$?' : `$${p.median_cost_usd.toFixed(2)}${p.priced_runs !== undefined && p.priced_runs < p.runs ? ` (${p.priced_runs} of ${p.runs} priced)` : ''}`}, ${p.median_active_min ?? '?'} min, ${p.median_owner_turns ?? '?'} owner turns, gate wait ${p.median_gate_wait_min == null ? '?' : `${Math.round(p.median_gate_wait_min * 10) / 10} min over ${p.gate_wait_samples}`}; contract fails: ${list(p.contract_fail)}; unknown: ${list(p.contract_unknown)}`);
+  }
+  for (const [name, p] of Object.entries(out.no_ledger ?? {})) {
+    const res = Object.entries(p.results).map(([k, n]) => `${k} ${n}`).join(', ');
+    L.push(`  no run folder: ${name}: ${p.sessions} session(s) with an invoked entry (${p.with_run_line} with a run folder), results ${res}; session totals: ${p.session_totals.owner_turns} owner turns, ${p.session_totals.tokens} tokens, ${p.session_totals.active_min} min`);
   }
   for (const s of out.skipped) L.push(`  skipped ${s.run}: ${s.why}`);
   return L;

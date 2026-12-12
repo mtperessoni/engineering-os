@@ -42,11 +42,11 @@ The global entry is its own canonical source (rewritten, not copied), so SSOT ho
 | Problem | Prevention |
 |---|---|
 | Redundant memories | Search-before-write, consolidation operations, near-duplicate lint ([ssot.md](ssot.md)). |
-| Low-value learnings | The gate test, the three-candidate cap, weekly triage discards. |
+| Low-value learnings | The gate test, the three-candidate cap, the owner's drop of a card. The lessons inbox is archived input to run-audit (plan 060 D3), not triaged. |
 | Stale information | `review_by` (default 6 months), `valid_to` on invalidation, monthly staleness report. |
 | Conflicting knowledge | `SUPERSEDE` instead of overwrite; conflict lint; runtime precedence ([ssot.md §5](ssot.md#5-precedence-when-sources-disagree-at-runtime)). |
 | Wrong promotions | Owner approval, `not_applies_when`, ≥2 observations, scan. |
-| Uncontrolled growth | Inbox triaged weekly; `context.md` ≤ 1,500 tokens; entries never read in 12 months are retirement candidates (read counts are extracted into `metrics/` when a run is archived, and the raw transcript is then deleted from the run folder; `restricted` projects never copy raw transcripts); monthly size report per scope. |
+| Uncontrolled growth | The lessons inbox is archived input to run-audit (plan 060 D3), not triaged weekly; `context.md` ≤ 1,500 tokens; entries never read in 12 months are retirement candidates (read counts are extracted into `metrics/` when a run is archived, and the raw transcript is then deleted from the run folder; `restricted` projects never copy raw transcripts); monthly size report per scope. |
 | Disconnected knowledge | `[[id]]` links written at write time, since search-before-write already finds the neighbours ([../standards/knowledge-entry.md §1](../standards/knowledge-entry.md#1-one-entry-one-file-one-idea)); the monthly report lists orphans (no link in or out, from `dist/graph.json`) as link, merge or retire candidates. |
 
 **Harness auto-memory** (Claude Code `MEMORY.md` and its files) is treated as an inbox. It stays machine-local and never syncs through the Vault, because the harness writes it without the learning gate's redaction. The weekly triage reads `~/.claude/projects/*/memory/`, migrates entries into Vault learnings with the full schema, and keeps the `MEMORY.md` index to ≤ 40 pointer lines. Slice 0.7 checks whether one repository's worktrees share one memory folder; slice 2.7 is built only if they do not. The baseline is ~4,800 tokens loaded every session (Vault os-plan/research/current-kit-inventory.md); the target is ≤ 800 (L0-memory in [context-loading.md §1](context-loading.md#1-loading-tiers-and-budgets)).

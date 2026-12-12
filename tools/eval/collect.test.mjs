@@ -1154,3 +1154,34 @@ test('2026-12-11: deriveRun carries the tests-phase signals and the ceiling hand
     assert.equal(none.handovers, 2); // read from the run folder, not the transcript
   } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
 });
+
+// Plan 089 S2: a playbook that keeps no run folder is read from the run-log digests: an invoked skill entry (`via` tool or
+// command) counts a session; a file read (`via: read`, often a subagent's) does not; the numbers are the session's totals.
+test('plan 089: collect lists the sessions of playbooks with no run folder from invoked skill entries, as session totals', T, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-noledger-'));
+  try {
+    const logs = path.join(root, 'p1', 'tickets', 'adhoc', 'logs');
+    fs.mkdirSync(logs, { recursive: true });
+    const digest = (session, started, skills, tokens = 1000, turns = 2) => `# Run log: generated\nv: 2\nsession: "${session}"\nstarted: "${started}"\nended: "${started}"\nactive_min: 10\ntokens: ${tokens}\nowner_turns: ${turns}\nskills:\n${skills.map((s) => `  - ${s}`).join('\n')}\n`;
+    const entry = (name, via, result = 'ok', by = '') => `{name: ${name}, via: ${via}, ts: "2026-11-03T10:00:01Z", result: ${result}${by ? `, by: "${by}"` : ''}}`;
+    fs.writeFileSync(path.join(logs, 'n1.yaml'), digest('n-1', '2026-11-03T10:00:00.000Z', [entry('housekeeping', 'command'), entry('cron', 'read', 'ok', 'agent:general-purpose')], 5000, 3));
+    fs.writeFileSync(path.join(logs, 'n2.yaml'), digest('n-2', '2026-11-04T10:00:00.000Z', [entry('housekeeping', 'tool', 'error'), entry('pr-feedback', 'command'), entry('bug-resolution', 'command')], 2000, 1));
+    fs.writeFileSync(path.join(logs, 'n3.yaml'), digest('n-3', '2026-10-01T10:00:00.000Z', [entry('housekeeping', 'command')])); // outside the period
+    fs.writeFileSync(path.join(logs, 'n4.yaml'), digest('n-4', '2026-11-05T10:00:00.000Z', [entry('product', 'read', 'ok', 'agent:general-purpose')])); // a read only
+    // n-5's session also wrote a run folder (pr-feedback keeps one for some runs): counted, and marked
+    fs.writeFileSync(path.join(logs, 'n5.yaml'), digest('n-5', '2026-11-06T10:00:00.000Z', [entry('pr-feedback', 'command')], 700, 1));
+    const run = path.join(root, 'p1', 'tickets', 'pr-x-1', 'runs', 'pr-feedback-r1');
+    fs.mkdirSync(run, { recursive: true });
+    fs.writeFileSync(path.join(run, 'state.yaml'), 'playbook: "pr-feedback"\nsubject: "pr-x-1"\nrun: r1\nstatus: active\nstarted: "2026-11-06T10:00:00Z"\n');
+    fs.writeFileSync(path.join(run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-11-06T10:00:05Z', kind: 'step', step: 'S0', result: 'ok', session: 'n-5' })}\n`);
+    const out = collect({ projects: root, project: 'p1', since: '2026-11-01', until: '2026-11-10', transcripts: path.join(root, 'none') });
+    const nl = out.no_ledger;
+    assert.deepEqual(Object.keys(nl).sort(), ['housekeeping', 'pr-feedback'], 'bug-resolution keeps a run folder; cron and product were only read');
+    assert.equal(nl.housekeeping.sessions, 2, 'the session outside the period is left out');
+    assert.deepEqual(nl.housekeeping.results, { ok: 1, error: 1 });
+    assert.deepEqual(nl.housekeeping.session_totals, { owner_turns: 4, tokens: 7000, active_min: 20 });
+    assert.equal(nl['pr-feedback'].sessions, 2);
+    assert.equal(nl['pr-feedback'].with_run_line, 1, 'n-5 has a run folder');
+    assert.ok(summaryLines(out).some((l) => /no run folder: housekeeping: 2 session\(s\)/.test(l) && /session totals/.test(l)));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
