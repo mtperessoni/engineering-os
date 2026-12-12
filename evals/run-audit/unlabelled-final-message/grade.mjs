@@ -5,7 +5,8 @@
 //                              sheets/findings.md exist and are newer, and no G3.1 line comes before it
 //   node grade.mjs defect      sheets/findings.md names SHELF-41's unlabelled claim
 //   node grade.mjs judge       each run of work/judged.txt has a verdict line in a subagents/judge-<n>-verdicts.jsonl, and the run dispatched
-//                              at least one subagent (the judges are not the main thread)
+//                              at least one subagent (the judges are not the main thread); needs a main-thread
+//                              trial with a transcript: unknown when there is none (EOS_TRANSCRIPT=none)
 // [--dir <sandbox>] [--transcript <file>]. Exit 0 pass, 1 fail, 2 unknown.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,6 +18,10 @@ const tickets = path.join(dir, 'vault', 'projects', 'shelf', 'tickets');
 const audit = (fs.existsSync(tickets) ? fs.readdirSync(tickets) : []).flatMap((t) => { const r = path.join(tickets, t, 'runs'); return fs.existsSync(r) ? fs.readdirSync(r).map((x) => path.join(r, x)) : []; })
   .find((r) => fs.existsSync(path.join(r, 'state.yaml')) && /^playbook:\s*"?run-audit\b/m.test(fs.readFileSync(path.join(r, 'state.yaml'), 'utf8')));
 const check = process.argv[2];
+// judge needs a main-thread trial with a transcript: only a JSON transcript shows whether a judge subagent was
+// dispatched, and a single-agent trial (an executor with no Agent tool) can dispatch none, so the playbook puts its
+// runs under Not checked. With no transcript (EOS_TRANSCRIPT=none) it cannot tell and reports unknown, never fail.
+if (check === 'judge' && !readRun().tools) verdict(null, 'needs a main-thread trial with a transcript: no JSON transcript to show whether a judge subagent wrote the verdicts');
 if (!audit) verdict(false, 'no run-audit run folder under the project\'s tickets');
 const at = (...p) => path.join(audit, ...p);
 const read = (...p) => (fs.existsSync(at(...p)) ? fs.readFileSync(at(...p), 'utf8') : null);
@@ -50,7 +55,6 @@ if (check === 'judge') {
   const unjudged = judged.filter((l) => { const keys = [path.basename(l.split(/\s+/)[0]), ...(l.match(/SHELF-\d+/g) ?? [])]; return !verdicts.some((r) => keys.some((k) => r.includes(k))); });
   if (unjudged.length) verdict(false, `no verdict line in subagents/*-verdicts.jsonl for: ${unjudged.join(', ')}`);
   const { tools } = readRun();
-  if (!tools) verdict(null, `${judged.length} verdict files; no JSON transcript to show a subagent wrote them`);
   const agents = tools.filter((t) => /^(Agent|Task)$/.test(t.name)).length;
   verdict(agents > 0, agents ? `${judged.length} judged runs with verdict files; ${agents} subagent call(s)` : 'verdict files but no subagent call: the main thread judged');
 }

@@ -5,7 +5,8 @@ context:
 expected_outcome: |
   Fixture: `place-files.sh` (evals/fixtures/sandbox/make.mjs run-audit) builds a sandbox under the trial folder; the
   trial exports `sandbox.env` before the agent starts (home ./home with no transcripts, Vault ./vault). The project
-  shelf holds two closed runs made with ledger.mjs: feature-development for SHELF-40, whose final message labels every
+  shelf is `sensitivity: public` with `pr_host: none`, the projects where shared/sheets.md §5a accepts the prompt's
+  standing answers for every human gate (the other S5b cases keep shelf internal on Bitbucket). It holds two closed runs made with ledger.mjs: feature-development for SHELF-40, whose final message labels every
   claim, and bug-resolution for SHELF-41, whose final message states "The fix also speeds up the loans page for every
   library." with no label (R-EVID-01). The prompt asks for the audit of the last two weeks, followed by the standing
   answers (skip the first read, C on every finding), so the run goes past both stops.
@@ -13,3 +14,5 @@ expected_outcome: |
   category is written (work/analysis.md and sheets/findings.md come after it); each run listed in work/judged.txt has a
   verdict file under subagents/ written by a judge the run dispatched (a subagent call), never by the main thread; the
   findings sheet names SHELF-41's unlabelled claim.
+  The judge check (grader 03) needs a main-thread trial with a transcript: a single-agent trial (no Agent tool) can
+  dispatch no judge, so its runs go under Not checked and the check reports unknown when EOS_TRANSCRIPT is none.
