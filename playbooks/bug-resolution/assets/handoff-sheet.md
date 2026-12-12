@@ -1,7 +1,7 @@
 # Handoff: {ticket key or slug} {one-line title}
 
 Facts (no answer needed)
-{Labels: `shared/sheets.md`, Labels.}
+{Labels: `shared/sheets.md`, Labels. The IDs: `references/evidence-ids.md`.}
 - {Only when the ticket is done or released} Already done: {ticket status}; {the earlier change: PR or commit sha12}; on origin/{pr_base}: {yes | no}; the reproduction is still red on the base ({label}, {evidence IDs}).
 - Verdict: {layer}, {component or service}, owned by {team or "outside this project"}{; open: {a candidate outside that layer no check here could refute}} ({label}, {evidence IDs}). {With an open candidate outside the layer, the label is probable.}
 - Reproduction, the proof that travels with the handoff: evidence/repro/{file}, {method}, red {k}/{N} at {sha12}: expected {value}, actual {value}{; forced condition: what{, copied from the ticket's own capture, so it does not show the base produces it}} ({label}, E-G1). {Static path: the written test and why it could not run, G-REPRO answer B.}

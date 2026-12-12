@@ -13,15 +13,13 @@ Facts (no answer needed)
   - Refuted: H2 api returns servings 1 in the converted recipe; the captured response keeps 4 (confirmed, E-S13-2).
   - Attribution: introduced by commit 7ab3e9f04c21 "unit toggle", client layer, web; from the history of web/src/recipe/useRecipeForm.ts, no bisect (probable, E-S14).
 - Ticket claims checked: "fixed in 3.2" is wrong, no commit of LAR-88 on origin/main (confirmed, E-S13-3).
-- Repositories and bases: web: main (default: no pr_base binding for web) at 5c0ffee1d2a3, fetched 3 min ago; api: not touched (confirmed, E-S5).
 - Fix map:
   | Fix | Cause it removes | Recommended option (item 2) | Files | Regression test (promoted path) | Min | Label |
   |---|---|---|---|---|---|---|
   | F1 | form rebuilt from defaults on unit switch | A | web/src/recipe/useRecipeForm.ts | web/e2e/recipe-servings.spec.ts | 35 | (confirmed, E-S13-1) |
 - Risks and side effects: the shopping-list export reads the same form state, covered by AC-r1 (probable, E-S13-1: read at the base; AC-r1 proves it); no flag and no data change (confirmed, E-S13-1: the diff plan touches one hook).
 - Safety net touched (guardrail, alarm, rollback switch, tenant configuration; R-SAFE-01): no (confirmed, E-S13-1: the fix touches useRecipeForm.ts only).
-- Planned outward actions, decided only at the ship sheet: push and PR of web; ticket comment (confirmed, E-S3: tracker and pr_host bound).
-- Defaults taken and deviations: no deviation; pr_base: main, marked as a default on every sheet that shows it, resting on git symbolic-ref refs/remotes/origin/HEAD (confirmed, E-S3); lint_cmd: npm run lint, resting on bindings.check_defaults (confirmed, E-S3); role = member, because the ticket names none (confirmed, E-S4).
+- Defaults taken and deviations: no deviation; pr_base of web: main, marked as a default on every sheet that shows it, resting on git symbolic-ref refs/remotes/origin/HEAD (confirmed, E-S3); role = member, because the ticket names none (confirmed, E-S4); the other 1 line of `ledger.mjs defaults`, lint_cmd (confirmed, E-S3).
 - Other findings, not in this fix: the metric view rounds 0.5 tsp to 0 ml, about 30 min, own ticket (confirmed, E-S13-4: seen in the reproduction run).
 
 Choices, as defaults (answer only the numbers you change)
@@ -38,9 +36,10 @@ Items 0, 5, 6, 7 and 8 are absent because their conditions do not hold; the show
 ## Why it reads this way
 
 - **The reproduction comes first and carries its numbers.** Expected and actual are on the first line, so the owner sees the defect proven before reading any cause.
-- **Every fact line carries its label**, "none" and the defaults included, each risk its own. The cause is `confirmed` because the red test's own state shows it; the introducing commit is `probable` because it comes from history, not from a bisect. Each ID is one the run wrote (E-S3 bindings, E-S4 intake, E-S7 context map).
+- **Every fact line carries its label**, "none" and the defaults included, each risk its own. The cause is `confirmed` because the red test's own state shows it; the introducing commit is `probable` because it comes from history, not from a bisect. Each ID is one the run wrote, named in `references/evidence-ids.md` (E-S3 bindings, E-S4 intake, E-S13-n diagnosis checks).
 - **The fix map names the regression test.** The reproduction becomes `web/e2e/recipe-servings.spec.ts`; that path goes into the approved files, so the fix promotes it without reopening the sheet.
-- **The defaults are in plain sight.** "pr_base: main, marked as a default" is the line most likely to be wrong; the owner corrects it here, not on a PR with the wrong base.
+- **The defaults are in plain sight.** "pr_base of web: main, marked as a default" is the line most likely to be wrong; the owner corrects it here, not on a PR with the wrong base. A default nobody would change (lint_cmd) is counted, not spelled out.
+- **Record is not on the sheet.** The fidelity of each ticket item, the repositories and bases and the planned outward actions go to the report's Go-ahead record (`assets/closing.md`): they change no answer here.
 - **Each criterion shows its proof.** Every UI-observable criterion is `e2e` (`shared/ac-verify.md` §1a); a weaker method would be listed as a deviation.
 - **Facts are not questions**, and the second defect is listed, not fixed ([R-DEL-03]).
 

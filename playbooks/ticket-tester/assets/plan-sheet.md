@@ -11,7 +11,7 @@ Facts (no answer needed; every line ends with its label, contract §7)
 - Plan: work/test-plan.md, printed below the questions in short. ({confirmed}, E-{id})
 - Defaults taken and deviations:
   - {each default, the fact it rests on} ({confirmed | probable}, E-{id})
-- Time: {min} spent of the {min} estimate; 1.5× the estimate at {stop_at_min} (a stop only in an unattended run). ({confirmed}, E-S0.7-estimate, E-G-ASK-snap)
+- Estimate: {min} min; stop_at_min {n}, the budget `docs/standards/working-defaults.md` §1 sets on it. ({confirmed}, E-S0.7-estimate, E-G-ASK-snap)
 
 Questions (each with its recommended answer; none when the plan needs no input)
 {n}. {Only when the ticket has no criteria} The ticket states no acceptance criteria. Recommended: A. A) derive criteria from the description, marked `probable: reading` B) stop.

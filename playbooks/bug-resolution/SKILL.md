@@ -114,7 +114,7 @@ Processes and trees closed, no leftovers in a kept tree, the Kit retro when a bo
 - Read `references/intake.md` when the run starts, for the intake, the footing and the pre-flight.
 - Read `references/reproduction.md §0` when you plan the first attempt or dispatch the reproducer (the reproducer reads the whole file), `references/reproduction.md §5` when an attempt is not red, and `references/reproduction.md §7` when an identity, a credential or a media file has to be added.
 - Read `references/diagnosis.md §0` when the reproduction is red (or the owner chose a static diagnosis) and the cause is not yet confirmed (the investigator reads the whole file), and `references/diagnosis.md §5` when another team may own the cause.
-- Read `references/evidence-records.md` when you write `evidence/G1.md`, the promoted test's record or `evidence/final.md`.
+- Read `references/evidence-records.md` when you write `evidence/G1.md`, the promoted test's record or `evidence/final.md`, and `references/evidence-ids.md` when a sheet or brief cites an `E-S<n>` name you have not written yet.
 - Read `references/go-ahead-to-finish.md` when you draft the go-ahead, and the section of each later phase when it starts.
 - Read `shared/subagents.md` before the first dispatch, since it renders each brief in `assets/`.
 - Read `references/messages.md` before the first sheet, stop or final message, and `shared/items.md` when you write a sheet's items and proofs; `references/example-go-ahead.md` when a go-ahead line leaves you unsure what it asks.
