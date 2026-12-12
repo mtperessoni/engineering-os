@@ -123,3 +123,7 @@ housekeeping 2,112 (SKILL.md 1,645 + `gates.md` 467), +48 from 2,064 at `3c327f4
 ## After S13 (a light Finish for size S)
 
 feature-development 4,929 (SKILL.md 2,399), +5 from 4,924 at `d19ec93`, both from `start-load.mjs`: the Finish line says `dod.md` §1 by depth, and the dod reads line says §3 is the main thread's at light depth. bug-resolution (6,036) and ticket-tester (3,457) unchanged: their edits are in files read at the go-ahead, the plan or Finish. `dod.md` is read at Finish, so no start figure moves with it.
+
+## After S11a and S11b (ticket-tester and pr-review phase files become know-how)
+
+`start-load.mjs` at this commit, words: ticket-tester start 3,457 (SKILL.md 1,638, `request-and-bindings.md` 345, contract §intro 78, §1 489, §2 198, §4 709), triggered reads 0; pr-review start 2,525 (SKILL.md 1,375, `request-and-scope.md` 661, contract §1 489), triggered reads 3,468 (contract §2 and §4, host-github §intro and §1 to §3 and §5, `redaction.md`, `estimating.md`, contract §6). ticket-tester is +17 from the 3,440 of S7 (the S0 set is the same files; the difference is SKILL.md's Know-how lines). The pr-review figures come from the new Know-how reads and have no row above them to compare with, so no change is claimed for it (probable). doc-audit's start set (SKILL.md, contract and run-setup parts) holds no file that S11a or S11b touched, so its meter (3,806 start, 1,515 triggered) is listed, not compared (probable).

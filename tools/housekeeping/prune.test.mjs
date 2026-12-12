@@ -244,7 +244,7 @@ function machine() {
   const temp = vault(); const home = vault(); const core = vault();
   fs.mkdirSync(path.join(home, '.claude', 'sessions'), { recursive: true });
   for (const d of ['changes', 'docs', 'playbooks']) fs.mkdirSync(path.join(core, d));
-  return { temp, home, core };
+  return { temp, home, core, env: {} }; // env: {}, so no CLAUDE_CONFIG_DIR of this machine's session reaches the scan
 }
 const liveSession = (home, id) => put(home, `.claude/sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: id }));
 const of = (map, ...cls) => map.items.filter((i) => cls.includes(i.class)).map((i) => i.path).sort();
@@ -265,7 +265,7 @@ test('C4: an old scratchpad and a dead browser output folder are listed; apply r
   assert.throws(() => apply({ map, vault: v, now: NOW, dest: backups(), ...m }), /no snapshot/);
   assert.throws(() => apply({ map, vault: v, now: NOW, dest: backups(NOW - DAY), ...m }), /older than the map/);
   assert.ok(exists(m.temp, 'claude/proj-a/old-session/scratchpad/notes.md') && exists(m.temp, `eos/mcp/${DEAD}/page.yml`), 'nothing is deleted on a refusal');
-  const r = apply({ map, vault: v, now: NOW, dest: snapNew(), ...m });
+  const r = apply({ map, vault: v, now: NOW, dest: snapNew(), ...m, classes: ['scratchpad', 'mcp'] });
   assert.deepEqual(r.skipped, []);
   assert.ok(!exists(m.temp, 'claude/proj-a/old-session') && !exists(m.temp, `eos/mcp/${DEAD}`));
   for (const kept of ['claude/proj-a/fresh-session', 'claude/proj-a/live-session', `eos/mcp/${process.pid}`, 'eos/mcp/999998', 'eos/mcp/not-a-pid']) assert.ok(exists(m.temp, kept), kept);
@@ -280,8 +280,79 @@ test('C4: no scratchpad is a candidate without a readable session registry, and 
   assert.deepEqual(scan({ vault: v, now: NOW, core: m.core }).items, []);
 });
 
+test('C4: the session registry is read from the harness config folder too; a registry with no .json file makes no scratchpad a candidate (plan 086 R4)', T, () => {
+  const v = vault(); const m = machine();
+  tree(m.temp, 'claude/proj-a/old-session', ago(10));
+  tree(m.temp, 'claude/proj-a/live-session', ago(20));
+  put(m.home, '.claude/sessions/4242.key', 'secret'); // this machine's ~/.claude/sessions: .key files only
+  assert.deepEqual(of(scan({ vault: v, now: NOW, ...m }), 'scratchpad'), [], 'a registry with no .json file proves no session gone');
+  const cfg = vault(); // an Orca profile: <profile>/home/sessions/<pid>.json
+  put(cfg, `home/sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: 'live-session' }));
+  const env = { CLAUDE_CONFIG_DIR: cfg };
+  assert.deepEqual(of(scan({ vault: v, now: NOW, ...m, env }), 'scratchpad'), ['claude/proj-a/old-session']);
+  const cfg2 = vault(); // a config folder keeping them under sessions/ directly
+  put(cfg2, `sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: 'live-session' }));
+  assert.deepEqual(of(scan({ vault: v, now: NOW, ...m, env: { CLAUDE_CONFIG_DIR: cfg2 } }), 'scratchpad'), ['claude/proj-a/old-session']);
+  const home2 = vault(); // <home>/sessions
+  put(home2, `sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: 'live-session' }));
+  assert.deepEqual(of(scan({ vault: v, now: NOW, ...m, home: home2 }), 'scratchpad'), ['claude/proj-a/old-session']);
+});
+
+test('C4: no session registry at all: no scratchpad is a candidate', T, () => {
+  const v = vault(); const m = machine();
+  fs.rmSync(path.join(m.home, '.claude'), { recursive: true });
+  tree(m.temp, 'claude/proj-a/old-session', ago(10));
+  assert.deepEqual(of(scan({ vault: v, now: NOW, ...m }), 'scratchpad'), []);
+});
+
+test('C4 and C6: a folder holding a link is never a candidate (a delete could reach through it)', T, (ctx) => {
+  const v = vault(); const m = machine();
+  liveSession(m.home, 'some-live-one');
+  tree(m.temp, 'claude/proj-a/with-link', ago(10));
+  tree(m.temp, 'claude/proj-a/plain', ago(10));
+  tree(v, 'metrics/evals/core/with-link', ago(40), ['benchmark.json']);
+  tree(v, 'metrics/evals/core/plain', ago(40), ['benchmark.json']);
+  const elsewhere = vault(); put(elsewhere, 'precious.md', 'x', ago(60)); fs.utimesSync(elsewhere, ago(60), ago(60)); // old, so only the link itself keeps its folder out
+  const links = [path.join(m.temp, 'claude/proj-a/with-link/link'), path.join(v, 'metrics/evals/core/with-link/link')];
+  try { for (const l of links) fs.symlinkSync(elsewhere, l, 'junction'); } catch (e) { for (const l of links) fs.rmSync(l, { force: true }); ctx.skip(`this platform refuses to create a link here: ${e.code}`); return; }
+  fs.utimesSync(path.dirname(links[0]), ago(10), ago(10)); fs.utimesSync(path.dirname(links[1]), ago(40), ago(40)); // making a link touched its folder
+  try {
+    const map = scan({ vault: v, now: NOW, ...m });
+    assert.deepEqual(of(map, 'scratchpad'), ['claude/proj-a/plain']);
+    assert.deepEqual(of(map, 'evaldir'), ['metrics/evals/core/plain']);
+  } finally { for (const l of links) { try { fs.rmdirSync(l); } catch { fs.rmSync(l, { force: true }); } } }
+  assert.ok(exists(elsewhere, 'precious.md'));
+});
+
+test('apply acts only on the classes --classes names; the new classes need naming, the old ones apply without it', T, () => {
+  const v = vault(); const m = machine();
+  tree(m.temp, 'claude/proj-a/old-session', ago(10));
+  tree(m.temp, `eos/mcp/${DEAD}`, ago(3), ['page.yml']);
+  tree(v, 'metrics/evals/core/old-uncited', ago(40), ['benchmark.json']);
+  put(v, 'local/run-log-cursor.json.999999.ab12cd34.tmp', 'x');
+  liveSession(m.home, 'some-live-one');
+  const map = scan({ vault: v, now: NOW, ...m });
+  assert.deepEqual(map.items.map((i) => i.class).sort(), ['evaldir', 'mcp', 'scratchpad', 'tmp']);
+  // no --classes: the old class applies, the three new ones are left untouched and reported
+  const r1 = apply({ map, vault: v, now: NOW, dest: snapNew(), ...m });
+  assert.deepEqual(r1.done.map((i) => i.class), ['tmp']);
+  assert.equal(r1.skipped.length, 3);
+  assert.ok(r1.skipped.every((s) => /only when named in --classes/.test(s.reason)));
+  assert.ok(!exists(v, 'local/run-log-cursor.json.999999.ab12cd34.tmp'));
+  for (const kept of ['claude/proj-a/old-session', `eos/mcp/${DEAD}`]) assert.ok(exists(m.temp, kept), kept);
+  assert.ok(exists(v, 'metrics/evals/core/old-uncited/benchmark.json'));
+  // --classes scratchpad: the mcp and evaldir entries of the same map survive
+  const r2 = apply({ map, vault: v, now: NOW, dest: snapNew(), ...m, classes: ['scratchpad'] });
+  assert.deepEqual(r2.done.map((i) => i.class), ['scratchpad']);
+  assert.ok(r2.skipped.some((s) => s.path === `eos/mcp/${DEAD}` && /not named in --classes/.test(s.reason)));
+  assert.ok(!exists(m.temp, 'claude/proj-a/old-session'));
+  assert.ok(exists(m.temp, `eos/mcp/${DEAD}/page.yml`) && exists(v, 'metrics/evals/core/old-uncited/benchmark.json'));
+  assert.throws(() => apply({ map, vault: v, now: NOW, dest: snapNew(), ...m, classes: ['scratchpad', 'bogus'] }), /unknown class bogus/);
+});
+
 test('C4: apply skips an entry that changed since the scan: a newer file, or its session or PID live again', T, () => {
   const v = vault(); const m = machine();
+  liveSession(m.home, 'unrelated-live-one'); // a registry with one live session: the others are provably gone
   for (const s of ['grew', 'touched', 'resumed', 'kept']) tree(m.temp, `claude/proj-a/${s}`, ago(10));
   tree(m.temp, `eos/mcp/${DEAD}`, ago(3), ['page.yml']);
   const map = scan({ vault: v, now: NOW, ...m });
@@ -292,7 +363,7 @@ test('C4: apply skips an entry that changed since the scan: a newer file, or its
   const dead = map.items.find((i) => i.class === 'mcp');
   tree(m.temp, `eos/mcp/${process.pid}`, ago(3), ['page.yml']);
   const answered = { ...map, items: [...map.items, { ...dead, path: `eos/mcp/${process.pid}` }] }; // a live PID's folder in the map
-  const r = apply({ map: answered, vault: v, now: NOW, dest: snapNew(), ...m });
+  const r = apply({ map: answered, vault: v, now: NOW, dest: snapNew(), ...m, classes: ['scratchpad', 'mcp'] });
   assert.deepEqual(Object.fromEntries(r.skipped.map((s) => [s.path, s.reason])), {
     'claude/proj-a/grew': 'no longer in its class', 'claude/proj-a/touched': 'changed since the scan',
     'claude/proj-a/resumed': 'no longer in its class', [`eos/mcp/${process.pid}`]: 'no longer in its class',
@@ -318,9 +389,9 @@ test('C6: a folder older than 30 days that nothing cites is listed; a younger or
     ['metrics/evals/core/cited-by-vault', ['projects/a/tickets/ABC-1/report.md']],
     ['metrics/evals/skill/cited-by-core', ['core:changes/090-x/plan.md']],
   ]);
-  assert.throws(() => apply({ map, vault: v, now: NOW, dest: backups(), ...m }), /no snapshot/);
+  assert.throws(() => apply({ map, vault: v, now: NOW, dest: backups(), ...m, classes: ['evaldir'] }), /no snapshot/);
   assert.ok(exists(v, 'metrics/evals/core/old-uncited/benchmark.json'), 'nothing is deleted on a refusal');
-  const r = apply({ map, vault: v, now: NOW, dest: snapNew(), ...m });
+  const r = apply({ map, vault: v, now: NOW, dest: snapNew(), ...m, classes: ['evaldir'] });
   assert.deepEqual(r.done.map((i) => i.path), ['metrics/evals/core/old-uncited']);
   assert.ok(!exists(v, 'metrics/evals/core/old-uncited'));
   for (const kept of ['young', 'cited-by-vault']) assert.ok(exists(v, `metrics/evals/core/${kept}/benchmark.json`), kept);
@@ -333,13 +404,14 @@ test('C6: a folder cited after the scan is skipped at apply', T, () => {
   const map = scan({ vault: v, now: NOW, ...m });
   assert.deepEqual(of(map, 'evaldir'), ['metrics/evals/core/late-cite']);
   put(m.core, 'docs/notes.md', 'the late-cite run is the baseline');
-  const r = apply({ map, vault: v, now: NOW, dest: snapNew(), ...m });
+  const r = apply({ map, vault: v, now: NOW, dest: snapNew(), ...m, classes: ['evaldir'] });
   assert.deepEqual(r.skipped, [{ path: 'metrics/evals/core/late-cite', reason: 'no longer in its class' }]);
   assert.ok(exists(v, 'metrics/evals/core/late-cite/benchmark.json'));
 });
 
 test('apply deletes only the saved map\'s entries: never one left out, never a path outside its root', T, () => {
   const v = vault(); const m = machine();
+  liveSession(m.home, 'unrelated-live-one');
   tree(v, 'metrics/evals/core/answered', ago(40), ['benchmark.json']);
   tree(v, 'metrics/evals/core/not-answered', ago(40), ['benchmark.json']);
   tree(m.temp, 'claude/proj-a/answered', ago(10));
@@ -349,11 +421,11 @@ test('apply deletes only the saved map\'s entries: never one left out, never a p
   assert.equal(map.items.length, 4);
   const ans = map.items.filter((i) => i.path.endsWith('/answered'));
   const tampered = [{ ...ans[0], path: '../outside' }, { ...ans[1], path: '../outside.txt' }];
-  const r = apply({ map: { ...map, items: [...ans, ...tampered] }, vault: v, now: NOW, dest: snapNew(), ...m });
+  const r = apply({ map: { ...map, items: [...ans, ...tampered] }, vault: v, now: NOW, dest: snapNew(), ...m, classes: ['scratchpad', 'evaldir'] });
   assert.deepEqual(r.done.map((i) => i.path).sort(), ['claude/proj-a/answered', 'metrics/evals/core/answered']);
   assert.deepEqual(r.skipped.map((s) => s.reason), ['outside its root', 'outside its root']);
   assert.ok(exists(v, 'metrics/evals/core/not-answered') && exists(m.temp, 'claude/proj-a/not-answered') && exists(m.temp, 'outside.txt'));
-  const other = apply({ map: { ...map, items: ans }, vault: v, now: NOW, dest: snapNew(), ...m, temp: vault() });
+  const other = apply({ map: { ...map, items: ans }, vault: v, now: NOW, dest: snapNew(), ...m, temp: vault(), classes: ['scratchpad', 'evaldir'] });
   assert.ok(other.skipped.some((s) => s.reason === 'the map\'s temp folder is not this one'));
 });
 

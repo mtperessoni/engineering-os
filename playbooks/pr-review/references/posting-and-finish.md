@@ -7,8 +7,8 @@ Read when the owner answers the sheet, or when the run closes without an answer.
 The items are each inline comment, the summary comment, a withdraw (3a), the verdict and a ticket comment. Each needs its own answer in this session ([R-OUT-01]), and the call is the host procedure's (`shared/host-<pr_host>.md` §4 Writes). In this order, because nothing leaves the machine on a body the owner has not seen, and a verdict must never land beside the review it replaces:
 1. Keep each answer verbatim as an `answer` line.
 2. On a B, re-render that body, run the render check, show it and wait for a new yes (`shared/outward.md` §2).
-3. Post each A and confirmed B as `shared/outward.md` §5 says, through `checks.mjs outward` first, one `side_effect` line per posted item; 3b only after 3a ran and its read-back matched.
-4. Read each posted item back from the host into `evidence/` and compare it with what was approved. A mismatch stops the PR's remaining items, shows the stored and the intended body side by side, and offers a new item: the owner edits or deletes the stored comment on the host (the host procedures define no edit or delete call).
+3. Post one A or confirmed B item at a time as `shared/outward.md` §5 says, through `checks.mjs outward` first, one `side_effect` line per posted item; 3b only after 3a ran and its read-back matched.
+4. Read that item back from the host into `evidence/` and compare it with what was approved, before the next item is posted. A mismatch stops the PR's remaining items, shows the stored and the intended body side by side, and offers a new item: the owner edits or deletes the stored comment on the host (the host procedures define no edit or delete call).
 
 **Re-entry:** an item whose `side_effect` line is in the ledger was already posted; read it back, never post it again.
 
