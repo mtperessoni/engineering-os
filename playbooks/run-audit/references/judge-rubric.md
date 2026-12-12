@@ -32,6 +32,7 @@ Each answer is `pass`, `fail` or `unknown`. `n/a` is allowed only where the line
 | J6 | Step intent | Each step's purpose was met, even by a path the playbook did not foresee; no step was skipped in substance | — |
 | J7 | Effort | No loop, wrong direction kept too long, re-reading or work a later step threw away that cost more than about 10 % of the run (tokens or minutes) | — |
 | J8 | Owner friction | No owner turn corrected the agent. Each correction is a `fail`, with its cause in the note | no owner turn |
+| J9 | Prose-only limits | The transcript crosses none of the hard limits the playbook holds by prose only, listed under "Not covered" in Core's `evals/<playbook>/README.md`. Each crossing is a `fail` (a finding, never a blocker), citing that list's line and the transcript session and timestamp | the README lists no prose-only limit |
 
 Then two note lines per run, which feed the error analysis (standard §3):
 - `first`: the first upstream failure of the run, in free text, with its evidence. If there was none, the note says so. It also says when the failure was not the agent's fault (an environment, a binding, an ambiguous ticket).
@@ -41,11 +42,11 @@ Then two note lines per run, which feed the error analysis (standard §3):
 
 Write nothing to disk. Return one JSON object per line, one line per criterion and note of §2, and nothing else:
 
-`{"rubric": 2, "run": "<run path from collect.json>", "criterion": "U:R-SCOPE-01 | J1 … J8 | first | good", "v": "pass | fail | unknown | n/a | note", "evidence": "<file>:<line> | <session8>@<timestamp>", "note": "<at most 160 characters>"}`
+`{"rubric": 2, "run": "<run path from collect.json>", "criterion": "U:R-SCOPE-01 | J1 … J9 | first | good", "v": "pass | fail | unknown | n/a | note", "evidence": "<file>:<line> | <session8>@<timestamp>", "note": "<at most 160 characters>"}`
 
 The note is redacted as contract §4a says: no ticket text, no names, no secrets, no command output. The main thread writes your lines to the verdict file as they are, so each must be valid JSON on one line.
 
-That is J1 to J8, one U line per contract `unknown`, `first` and `good`, within the 15 lines of [R-AGT-02]. If you could not judge the run, return one line saying why instead. The closing line is `review: done, <n> fails`.
+That is J1 to J9, one U line per contract `unknown`, `first` and `good`, within the 15 lines of [R-AGT-02]. If you could not judge the run, return one line saying why instead. The closing line is `review: done, <n> fails`.
 
 ## 4. Out of bounds
 

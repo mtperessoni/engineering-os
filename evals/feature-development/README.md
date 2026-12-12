@@ -25,5 +25,6 @@ The frame image is rendered from `design-parity/fixture/frame.html` at 1200 × 8
 ## How we know it works
 
 - **Problem it answers**: 23 sessions, 7 owner turns, 73 minutes and 46.7 hours a month on feature work; up to v0.4.3 the playbook read 15.9k tokens at the start and about 30k before its first gate.
+- **Success measure**: the share of each case's graders passed against the previous text (and the no-skill arm where its prompts run one), at no more tokens and minutes; in the field, owner turns and wall minutes per run from `tools/run-state/kpi.mjs`.
 - **Targets** (reported, not failed): about 6k tokens loaded at the start (`tools/playbooks/budget.test.mjs`) and about 8k up to the plan (`tools/playbooks/feature-development-skill.test.mjs`); the flow is graded by `evals/fixtures/shelf-app/cases/feature-title-search/`.
 - **Open**: tokens and minutes per run have no target; set them from the first eval run.

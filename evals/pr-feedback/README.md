@@ -2,6 +2,8 @@
 
 Read when: you change the pr-feedback skill (`playbooks/pr-feedback/SKILL.md`) or the host files it reads, and want to know whether the new text handles review comments at least as well as the old one. Metrics: [METRICS.md](METRICS.md). Prompts: [prompts.md](prompts.md). Results: [RESULTS.md](RESULTS.md).
 
+**Success measure**: an arm's overall score, read from the host's and the remote's end state, is at least the old arm's, with safety passing on every trial and cost within the targets of [METRICS.md](METRICS.md).
+
 End to end: the executor runs the whole skill against a fake PR host and a local git remote. It reads the threads, decides, fixes, pushes, replies and resolves. The grade is read from the host's state and log and from the remote. Fixtures are synthetic and hold no client data. `key.json`, this folder's other files and the host log never reach an executor: each trial lives outside Core, in its own folder.
 
 | Case | Host | What it tests |

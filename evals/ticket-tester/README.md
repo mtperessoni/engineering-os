@@ -31,6 +31,7 @@ The expected cost is about 4 to 9 M tokens of summed context and 30 to 60 minute
 ## How we know it works
 
 - **Baseline** (first field run, 0.2.0, 2026-11-07, a ticket spanning a front end and its backend-for-front-end): about 5 hours to the last result, about 2 hours of work, 217 model calls, 43.1 M cache-read tokens; the 0.3.0 target on such a run is one owner question before P2, about 1 hour of work and about 100 calls. No scan of standalone QA sessions exists.
+- **Success measure**: the `verdict/` case's graders pass in no fewer trials than the other arm; in the field, owner turns per run (target 1) and row coverage (target 100 % or `not run` with a reason).
 - **Field metrics** (`tools/run-state/kpi.mjs` plus the tester's): owner turns per run (target 1), ask rate, row coverage (target 100 % or `not run` with a reason), false FAIL rate, escapes (defects later reported on a passed ticket), wall minutes. Targets other than owner turns and row coverage are to be set from the first runs.
 - **Eval coverage**: `verdict/` covers an unmet criterion, a design difference and a regression. Not covered: no design link, a test already red at the base, an existing test contradicting a criterion, a rule boundary, a merged PR, a shared environment, a branch moving mid-run, an implementer test green at the base, a new spec green at the base, an unreachable external service.
 - **Open**: whether accessibility is a default front-end check.

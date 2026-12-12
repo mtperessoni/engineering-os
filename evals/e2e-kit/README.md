@@ -2,6 +2,8 @@
 
 Does a project's e2e kit make a browser proof faster and no less right? Plan 067's audit found the time lost before the first run (reading code and old specs, writing a harness) and in fix-and-rerun loops, not in the runner. This eval measures both on a fictional app, since replaying client runs needs their environment.
 
+**Success measure**: with the kit, a run's spec is right (green 3 of 3 at head, red at base, `grade.mjs`) in no more wall minutes, tool calls and failed runner invocations than the cold arm (`metrics.mjs`); results in `RESULTS.md`.
+
 | Part | What it is |
 |---|---|
 | `../fixtures/desk-app/` | the app: a sign-in of about a second, two roles, a pager, a virtualized list, a drawer whose "Close" collides with "Close ticket", a confirm, a short-lived toast; `--base` serves the build before the cases |
