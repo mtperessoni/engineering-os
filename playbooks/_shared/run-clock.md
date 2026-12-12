@@ -1,6 +1,6 @@
 # Progress line: snapshot, estimate, clock, `stop_at_min`
 
-Read when: before the first gate that waits (its sheet or final message), and when a time line, an estimate or `stop_at_min` is written.
+Read when: before the first gate that waits (its sheet or final message), and when a time line, the go-ahead's estimate, a later estimate (`X-SCOPE`) or `stop_at_min` by hand is written. The scope line's estimate needs only `shared/estimating.md` and run contract §6; `ledger.mjs` stamps `stop_at_min` from it where the playbook has no go-ahead.
 
 Part of the run contract: §6a.
 

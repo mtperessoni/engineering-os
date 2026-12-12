@@ -83,10 +83,10 @@ Each item answered A, B or D as the smallest change, inside `approved-files.txt`
 
 ## Know-how
 
-- `node "$EOS_CORE/tools/run-state/ledger.mjs" --help` prints the ledger formats: run it before the first ledger line. Read `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §8` and `shared/run-contract.md §9` when the run starts, and `shared/estimating.md` when you write the estimate.
+- `node "$EOS_CORE/tools/run-state/ledger.mjs" --help` prints the ledger formats: run it before the first ledger line. Read `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6` and `shared/run-contract.md §8` when the run starts, `shared/estimating.md` when you write the estimate, and `shared/run-contract.md §9` (which shared file to read on which trigger) before you record the first gate (G1.1).
 - Read `references/method.md §1` when you set the scope, `references/method.md §2` when the checker runs or you lay out the run folder, `references/method.md §3` when you choose the documents to read, `references/method.md §4` when you group findings into items, `references/method.md §5` when the owner answers an item A, B or D, and `references/method.md §6` when the run closes.
 - Read `references/judgment-checklist.md` before you judge the first document, and again when you score a document or set an item's priority; `shared/subagents.md` before the reading or the confirmation goes to a subagent.
-- Read `references/fix-patterns.md` before you propose the first fix, `references/example-findings-sheet.md` before the first sheet of a session, and `shared/run-contract.md §Before the first sheet`, `shared/sheets.md` and `assets/findings-sheet.md` when you write the sheet.
+- Read `references/fix-patterns.md` before you propose the first fix, `references/example-findings-sheet.md` before the first sheet of a session, and `shared/run-contract.md §Before the first sheet`, `shared/sheets.md` and `assets/findings-sheet.md` when you write the sheet, and `shared/run-clock.md` before its waiting gate (G3.1) or an earlier stop.
 - Read `shared/dod.md` and `shared/final-message.md` when the run closes; `shared/exceptions.md` when the checker cannot run, the budget is spent or a failure repeats; `shared/hyper.md` when the request asks for `--hyper`.
 
 ## Example

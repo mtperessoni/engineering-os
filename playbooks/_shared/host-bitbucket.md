@@ -1,6 +1,6 @@
 # PR host: Bitbucket Cloud REST
 
-Read when: `pr_host` is `bitbucket` and the run is about to make its first PR-host call, a read included.
+Read when: `pr_host` is `bitbucket`: this intro, §1 to §3 and §5 before the run's first PR-host call, a read included; §4 before its first PR-host write.
 
 The outward rules (items, bodies, render check, branch-base checks) are in `shared/outward.md`.
 

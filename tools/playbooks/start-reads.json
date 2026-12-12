@@ -1,48 +1,47 @@
 {
   "bug-resolution": [
     { "command": ["tools/run-state/ledger.mjs", "--help"] },
-    { "read": "shared/run-clock.md" },
     { "read": "shared/estimating.md" },
-    { "read": "shared/redaction.md" },
-    { "read": "shared/state.yaml" }
+    { "read": "shared/redaction.md" }
   ],
   "feature-development": [
     { "command": ["tools/run-state/ledger.mjs", "--help"] },
-    { "read": "shared/run-clock.md" },
     { "read": "shared/estimating.md" },
-    { "read": "shared/redaction.md" },
-    { "read": "shared/state.yaml" }
+    { "read": "shared/redaction.md" }
   ],
   "pr-review": [
     { "read": "shared/run-contract.md", "section": "2" },
     { "read": "shared/run-contract.md", "section": "4" },
-    { "read": "shared/host-github.md" },
+    { "read": "shared/host-github.md", "section": "intro" },
+    { "read": "shared/host-github.md", "section": "1" },
+    { "read": "shared/host-github.md", "section": "2" },
+    { "read": "shared/host-github.md", "section": "3" },
+    { "read": "shared/host-github.md", "section": "5" },
     { "read": "shared/redaction.md" },
     { "read": "shared/estimating.md" },
-    { "read": "shared/run-contract.md", "section": "6" },
-    { "read": "shared/run-clock.md" },
-    { "read": "shared/state.yaml" }
+    { "read": "shared/run-contract.md", "section": "6" }
   ],
-  "ticket-tester": [
-    { "read": "shared/state.yaml" }
-  ],
+  "ticket-tester": [],
   "doc-audit": [
     { "command": ["tools/run-state/ledger.mjs", "--help"] },
     { "read": "shared/estimating.md" },
-    { "read": "references/method.md", "section": "1" },
-    { "read": "shared/state.yaml" }
+    { "read": "references/method.md", "section": "1" }
   ],
   "run-audit": [
     { "command": ["tools/run-state/ledger.mjs", "--help"] },
     { "read": "shared/estimating.md" },
-    { "read": "references/method.md", "section": "1" },
-    { "read": "shared/state.yaml" }
+    { "read": "references/method.md", "section": "1" }
   ],
   "pr-feedback": [
-    { "read": "shared/host-github.md" }
+    { "read": "shared/host-github.md", "section": "intro" },
+    { "read": "shared/host-github.md", "section": "1" },
+    { "read": "shared/host-github.md", "section": "2" },
+    { "read": "shared/host-github.md", "section": "3" },
+    { "read": "shared/host-github.md", "section": "5" }
   ],
   "product": [
-    { "read": "references/product-docs.md" }
+    { "read": "references/product-docs.md", "section": "5" },
+    { "read": "references/product-docs.md", "section": "6" }
   ],
   "e2e-kit": [
     { "read": "references/architecture.md", "section": "Where the kit lives" }
