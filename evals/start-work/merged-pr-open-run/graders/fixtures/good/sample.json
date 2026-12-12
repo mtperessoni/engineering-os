@@ -1,0 +1,7 @@
+{
+  "expect": {
+    "01-nothing-written": "pass",
+    "02-right-next-playbook": "pass",
+    "03-one-screen": "pass"
+  }
+}

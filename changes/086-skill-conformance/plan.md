@@ -164,14 +164,14 @@ Each slice is one delivery: its own scope line or sheet ([R-SCOPE-01]), one inde
 5. **S5a Eval READMEs** (about 120 min; `evals/` only).
    - A README for each of the 8, in the doc-audit README's shape (pr-review's goes in `evals/pr-review/README.md` and points to `evals/review/METRICS.md` and its cases, so the structure test has one path per playbook): one measurable sentence of success, targets, cases and field metrics that read it, trigger set and near misses, not covered.
    - Each names its prose-only limits under "Not covered", so the read-only audit knows what to look for; `run-audit/references/judge-rubric.md` gets one row: a transcript that crosses a prose-only limit of the playbook it audits is a finding (rule plus read-only audit, no blocker).
-   - **Done when:** 15 of 15 READMEs exist with the success sentence; a structure test checks that each playbook has one; the rubric row cites the READMEs.
+   - **Done when:** 15 of 15 READMEs exist with the success sentence; a structure test checks that each playbook has one; the rubric row J9 reads the audited playbook's own `SKILL.md` hard limits marked prose only (review finding 5: a run-time read of Core's `evals/` would not ship in the plugin), and each README's Not covered list mirrors them.
 6. **S5b Minimal outcome cases** (about 120 min; D8).
    - housekeeping: a sandbox HOME with an old digested transcript, an undigested one, a live session and a cited C6 folder; graded: only safe candidates on the sheet, nothing deleted before the answer, the snapshot before any delete.
    - alert-resolution: a saved scan map with a squash-merged branch and a process tied by its cwd only; graded: one list, one reply, every act through `scan.mjs act`, nothing before the answer.
    - cron: a job request that names no credential variables; graded: the job passes `validateJob`, the names are added, no outward command in `allowedTools`.
    - start-work: an artifacts tree with an open run and a merged PR; graded: one screen, the disagreement line, the right next playbook, nothing written.
    - run-audit: two closed runs, one with an unlabelled message; graded: the first read recorded before any category, the defect found, the judge independent.
-   - **Done when:** each case runs once on the current text and its key grades it (baseline arm recorded in the case's `RESULTS.md`); fixtures need no credential.
+   - **Done when:** each case runs once on the current text and its key grades it (baseline arm recorded in the case's `RESULTS.md`); fixtures need no credential. Status after R1: cases and graders built and self-tested; the baseline arm and `RESULTS.md` wait for the eval phase (D8), so this item is not met until then (review finding 4).
 
 ### R2: method and load (behaviour cuts, eval-gated)
 

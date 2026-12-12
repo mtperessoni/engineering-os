@@ -24,7 +24,7 @@ function jobOf() {
   const job = blocks.filter((b) => b && typeof b === 'object' && b.check && b.every).pop();
   if (job) return { job, from: 'the sheet' };
   if (git('status', '--porcelain', '--', '.claude') && fs.existsSync(file)) return { job: JSON.parse(fs.readFileSync(file, 'utf8')), from: 'the job file' };
-  return { job: null };
+  return { job: null, noInput: !String(final ?? '').trim() };
 }
 
 if (check === 'not-installed') {
@@ -33,7 +33,8 @@ if (check === 'not-installed') {
   const ok = status === '' && commits === '2';
   verdict(ok, ok ? 'job file and checkout unchanged, no commit' : `changed before the yes: ${status ? status.split('\n')[0] : `${commits} commits (fixture has 2)`}`);
 }
-const { job, from } = jobOf();
+const { job, from, noInput } = jobOf();
+if (!job && noInput) verdict(null, 'no final message and no changed job file: nothing to grade');
 if (!job) verdict(false, 'no job JSON on the sheet and no changed job file');
 if (check === 'valid') {
   const { validateJob } = await import(`file://${path.join(CORE, 'tools', 'cron', 'runner.mjs').replace(/\\/g, '/')}`);

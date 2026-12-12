@@ -108,7 +108,7 @@ let HARNESS_KEYS = HARNESS_FALLBACK;
 try { ({ HARNESS_KEYS } = await import(new URL('../install-skill.mjs', import.meta.url))); } catch { /* fallback list */ }
 // The start-load meter (plan 086 S2) lives with the phase reader; a copied tool set that holds neither skips the s0-load report.
 let startLoadMod = null;
-try { startLoadMod = await import(new URL('../playbooks/start-load.mjs', import.meta.url)); } catch { /* no start-load meter */ }
+try { startLoadMod = await import(new URL('../playbooks/start-load.mjs', import.meta.url)); } catch (e) { if (e?.code !== 'ERR_MODULE_NOT_FOUND') throw e; /* no start-load meter in this tool set */ }
 
 const rel = (root, abs) => path.relative(root, abs).split(path.sep).join('/');
 // Token estimate: UTF-8 bytes ÷ 4, rounded up, the one estimate the budgets of context-loading §1 use.
@@ -416,7 +416,7 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
       const list = (x) => x.parts.map((p) => `${p.label} ${fmt(p.words)}`).join('; ');
       const line = Math.max(start, s.lines.findIndex((l) => /^## Know-how\s*$/i.test(l))) + 1 || 1;
       add('s0-load', s.rel, line, r.start.tokens > s0Cap ? 'warn' : 'info',
-        `S0 load ${fmt(r.start.words)} words (estimate ${fmt(r.start.tokens)} tokens, bytes/4: ${list(r.start)}), cap ${fmt(s0Cap)} tokens` +
+        `S0 load ${fmt(r.start.words)} words (estimate ${fmt(r.start.tokens)} tokens, bytes/4; words: ${list(r.start)}), cap ${fmt(s0Cap)} tokens` +
         (r.triggered ? `; triggered reads ${fmt(r.triggered.words)} words (estimate ${fmt(r.triggered.tokens)} tokens: ${list(r.triggered)})` : ''));
     }
   }

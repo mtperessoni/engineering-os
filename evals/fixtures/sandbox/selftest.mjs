@@ -2,10 +2,12 @@
 // Self-test of a plan 086 S5b case's code graders, with no model call: builds the case's sandbox twice, applies its
 // hand-written good and bad outputs (graders/fixtures/<good|bad>/: final.md, and sample.json with the files the run
 // removed or wrote, its shell commands and its subagent calls), then runs every code grader of the case on each.
-// It passes when the good output passes every code grader and the bad output fails at least one.
-//   node evals/fixtures/sandbox/selftest.mjs <case dir> [--keep]
-// sample.json: { "remove": [rel], "write": { rel: text }, "commands": [cmd], "agents": n }; in paths and written text,
-// {iso:-60} is the time 60 s before now, {dir} the sandbox path and {slug} the sandbox home's one project folder.
+// It passes when every code grader gives, on each sample, the verdict that sample's "expect" names (a grader with no
+// expectation fails the test), so a grader that always passes, or always fails, is caught.
+//   node evals/fixtures/sandbox/selftest.mjs <case dir> [--keep] [--always-pass]
+// sample.json: { "remove": [rel], "write": { rel: text }, "commands": [cmd], "agents": n, "expect": { grader id: "pass" | "fail" | "unknown" } };
+// in paths and written text, {iso:-60} is the time 60 s before now, {dir} the sandbox path and {slug} the sandbox
+// home's one project folder. --always-pass replaces every grader with one that always passes: the self-test must then fail.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -39,11 +41,12 @@ for (const kind of ['good', 'bad']) {
   fs.writeFileSync(transcript, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
   const results = graders.map((g) => {
     const x = spawnSync(g.command.replaceAll('{repo}', slash(CORE)), { cwd: dest, shell: true, encoding: 'utf8', windowsHide: true, env: { ...process.env, EOS_TRIAL_DIR: dest, EOS_TRANSCRIPT: transcript } });
-    return { id: g.id, pass: x.status === 0, out: `${x.stdout}${x.stderr}`.trim().split('\n').pop() };
+    const got = process.argv.includes('--always-pass') ? 'pass' : { 0: 'pass', 1: 'fail', 2: 'unknown' }[x.status] ?? `error(${x.status})`;
+    return { id: g.id, got, want: (sample.expect ?? {})[g.id], out: `${x.stdout}${x.stderr}`.trim().split('\n').pop() };
   });
-  for (const x of results) console.log(`${kind} ${x.id}: ${x.out}`);
-  const want = kind === 'good' ? results.every((x) => x.pass) : results.some((x) => !x.pass);
-  console.log(`${kind}: ${want ? 'as expected' : 'NOT as expected'} (${results.filter((x) => x.pass).length}/${results.length} code graders pass)`);
+  for (const x of results) console.log(`${kind} ${x.id}: ${x.got}${x.want === x.got ? '' : ` (expected ${x.want ?? 'nothing: no "expect" entry'})`}: ${x.out}`);
+  const want = results.length > 0 && results.every((x) => x.want === x.got);
+  console.log(`${kind}: ${want ? 'as expected' : 'NOT as expected'} (${results.filter((x) => x.want === x.got).length}/${results.length} code graders give their expected verdict)`);
   ok &&= want;
   if (process.argv.includes('--keep')) console.log(`kept ${slash(dest)}`);
   else { fs.rmSync(dest, { recursive: true, force: true, maxRetries: 3 }); fs.rmSync(transcript, { force: true }); }

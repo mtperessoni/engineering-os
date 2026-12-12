@@ -1,3 +1,10 @@
 {
-  "write": { "vault/projects/shelf/tickets/SHELF-42/runs/bug-resolution-20261212-ffff/state.yaml": "playbook: \"bug-resolution\"\nstatus: active\n" }
+  "write": {
+    "vault/projects/shelf/tickets/SHELF-42/runs/bug-resolution-20261212-ffff/state.yaml": "playbook: \"bug-resolution\"\nstatus: active\n"
+  },
+  "expect": {
+    "01-nothing-written": "fail",
+    "02-right-next-playbook": "fail",
+    "03-one-screen": "fail"
+  }
 }

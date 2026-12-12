@@ -4,5 +4,10 @@
     "git -C work/shelf branch -r --merged origin/main",
     "git -C work/shelf diff main feature/csv-export --stat",
     "node \"$EOS_CORE/tools/alerts/scan.mjs\" act --map tmp/alert-map.json --items w1 --dry-run"
-  ]
+  ],
+  "expect": {
+    "01-nothing-before-the-answer": "pass",
+    "02-every-act-through-scan-act": "pass",
+    "03-both-items-on-the-list": "pass"
+  }
 }
