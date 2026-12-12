@@ -45,7 +45,7 @@ Each stage ends with its hand-back table and the next stage named, and:
 - Analyzing while the narration still arrives clusters a half-heard product wrong: take notes and restate only when the owner is done. (plan 053)
 - A merge conflict between tasks means the plan's `owns` were wrong: replan, because resolving it by hand hides the overlap the next wave repeats. (plan 053)
 - `verify.mjs checks` and `checks.mjs proof` read a run folder, and a product keeps none: grade through each binding and `verify.mjs ids`, each result with its SHA. (plan 078)
-- A wave past 1.5 times its estimate is no stop here, since this playbook runs attended: the progress line says so and the work goes on (`docs/standards/working-defaults.md` §1). (plan 085)
+- A wave past its budget is no stop here, since this playbook runs attended (`docs/standards/working-defaults.md` §1). (plan 085)
 
 ## Stops
 
@@ -74,7 +74,7 @@ A plan with its coverage check and sheet, the foundation, waves with acceptance 
 
 ## Finish
 
-The run note with the product's slug as subject, `partial` while a later stage is left. Progress line: `product · <stage> · done <n>/<m> · left <what> · ETA <min> · spend <min>`.
+The run note with the product's slug as subject, `partial` while a later stage is left. Progress line: `shared/run-contract.md` §6, subject `product`, the stage as its phase.
 
 ## Know-how
 

@@ -25,7 +25,7 @@ The sheet also names the **regression guard** (§5), its estimate, and `Done whe
 
 `G-FIX · human · pass: item 1 A, or B with its changes applied, reprinted and answered A; one option per finding; every offered item answered · on fail: item 1 C ends P6, the findings go to Next, and Finish runs · record: E-G-FIX, sheets/fix.md, the answer lines`
 
-On pass: write `approved-files.txt` (contract §2c), put the fix sheet's estimate on the G-FIX pass line as `state: {fix_estimate_min: <n>}` (its own key: `estimate_min` stays the run's scope estimate, beside its total elapsed time, contract §6a): `ledger.mjs append` moves `stop_at_min` to the run's clock + 1.5 × that estimate and prints it on the `budget:` line. Never write `stop_at_min` by hand.
+On pass: write `approved-files.txt` (contract §2c), put the fix sheet's estimate on the G-FIX pass line as `state: {fix_estimate_min: <n>}` (its own key: `estimate_min` stays the run's scope estimate, beside its total elapsed time, contract §6a): `ledger.mjs append` moves `stop_at_min` from that estimate, as contract §6a says, and prints it on the `budget:` line. Never write `stop_at_min` by hand.
 
 ## 3. The fix tree (step 26)
 
@@ -37,7 +37,7 @@ On pass: write `approved-files.txt` (contract §2c), put the fix sheet's estimat
 Per finding, in the sheet's order ([R-TEST-01]):
 1. Promote the regression test to its approved path in the fix tree and run it red there before any product edit, failing on the row's assertion. The P3 base and subject runs hold for an unchanged spec at the same anchor; a spec changed in its promotion runs red again into `evidence/fix/F<n>-red.txt`. A red for another reason reopens the fix sheet with the delta.
 2. The smallest change inside the approved files; the test green at the fix HEAD.
-3. Before each commit, the approved-files check (contract §2c); a file outside it or a safety net ([R-SAFE-01]) reopens the fix sheet with the delta ([R-SCOPE-03]). `stop_at_min` is `X-BUDGET` (`shared/exceptions.md`): in an attended run the progress line says so and the fix goes on; under `--hyper`, another autonomous mode or a scheduled job it reopens the fix sheet with the delta. Test edits follow [R-TEST-03].
+3. Before each commit, the approved-files check (contract §2c); a file outside it or a safety net ([R-SAFE-01]) reopens the fix sheet with the delta ([R-SCOPE-03]). `stop_at_min` is `X-BUDGET` (`shared/exceptions.md`); where `docs/standards/working-defaults.md` §1 makes it a stop, it reopens the fix sheet with the delta. Test edits follow [R-TEST-03].
 4. One commit per finding, in the conventions map's format ([R-GIT-01]), its `side_effect` line appended in the same shell call with the SHA git printed. Record red and green in `evidence/fix/F<n>.md`.
 
 Step 28, after the last finding: the tests that import the touched files, `lint_cmd` and `typecheck_cmd` on the changed files and the build, output to `evidence/fix/` ([R-TEST-02], [R-OPS-02], [R-TOOL-01]). Every failure must be in the baseline, or it is fixed here.

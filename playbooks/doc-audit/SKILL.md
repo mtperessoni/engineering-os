@@ -40,7 +40,7 @@ metadata:
 - A false positive left unrecorded comes back next run: it becomes a sheet item proposing an allowlist row (`tools/doc-audit/allow.tsv`), never a silent skip. (plan 002)
 - The checker's term check covers tracked files only: changed and untracked files need the working-tree term check, and the sheet says what the term check covered. (plan 002)
 - Auditing Core itself, the project resolver exits 1 because Core is no project: expected, not a stop; the run id is `core`. (plan 002)
-- The process element most often missing is 7, what happens when a step fails or the owner says no (`references/judgment-checklist.md`). (plan 002)
+- The process element most often missing is the failure path, element 7 of `references/judgment-checklist.md` §3: what happens when a step fails or the owner says no. (plan 002)
 - A standing "take the recommended option" would commit fixes if the sheet recommended committing, so the sheet's commit choice recommends leaving them uncommitted unless the request asked for a commit (`assets/findings-sheet.md`). (plan 002)
 - A finding from a reading subagent, or one its author graded, reads as settled: it stays `probable` until you check its quoted line, and an error-severity one goes to a reader in a fresh context first. (plan 058)
 - In a shared tree another session's change looks like a fix out of scope: record the paths already changed before the first fix, so `checks.mjs files --dirty-before` leaves them out, and name them in the report. (plan 078)
@@ -51,7 +51,7 @@ metadata:
 - **Ship: the findings sheet (G3.1).** Each answer is the yes for that item's fix, and the commit choice is the ship item. Answered items beyond one slice are cut into slices on the sheet, with a stop at each slice end.
 - Ask at once when the term list is stale or missing (a sheet item; no fix is committed until the term check passes). Under `--hyper`, `shared/hyper.md` §5.
 
-**Exits.** A scope outside the active project is not audited and goes on the scope line ([R-PROJ-01]). A checker that cannot run is `X-DEP`: G1.1 records `not run`, P2 reads every document in scope, and the sheet says so. Over about 40 documents to read: the process documents and those with error findings first, the rest under Not checked with a follow-up estimate. `X-BUDGET` as `shared/exceptions.md` says: past the estimate an attended run only says so on its progress line; when it stops the run (an unattended mode, or the context near its limit), P4 stops even mid-item and the report lists what was fixed and what is left.
+**Exits.** A scope outside the active project is not audited and goes on the scope line ([R-PROJ-01]). A checker that cannot run is `X-DEP`: G1.1 records `not run`, P2 reads every document in scope, and the sheet says so. Over about 40 documents to read: the process documents and those with error findings first, the rest under Not checked with a follow-up estimate. `X-BUDGET` as `shared/exceptions.md` and `docs/standards/working-defaults.md` §1 say; when it stops the run, or the context nears its limit, P4 stops even mid-item and the report lists what was fixed and what is left.
 
 **Run folder** (contract §4): `evidence/p1.jsonl` (the checker's findings), `judgment.jsonl` (the reading's, same shape) and `p5.jsonl` (the recheck); `intake.md`, the scope as read. The owner reads only `sheets/findings.md`, its summary and `report.md`. Progress line: contract §6, subject the scope slug.
 

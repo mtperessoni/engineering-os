@@ -33,8 +33,8 @@ metadata:
 
 ## Gotchas
 
-- A page is a snapshot: it goes stale when the target's `docs/product/` changes after it; `--status` names the stale pages, `--refresh` rewrites only those. (2026-11-17)
-- A `.product-view` folder the renderer refuses is someone's own folder, so it is never deleted to make room. (the renderer's guard)
+- A page is a snapshot: it goes stale when the target's `docs/product/` changes after it; `--status` names the stale pages, `--refresh` rewrites only those. (plan 053)
+- A `.product-view` folder the renderer refuses is someone's own folder, so it is never deleted to make room. (plan 078)
 
 ## Stops
 
