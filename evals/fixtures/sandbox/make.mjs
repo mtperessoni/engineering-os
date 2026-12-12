@@ -46,7 +46,7 @@ function base(dest) {
   return S;
 }
 function env(S, extra = {}) {
-  const v = { HOME: S.home, USERPROFILE: S.home, EOS_VAULT: S.vault, EOS_VAULT_BACKUP: S.backups, TMP: S.tmp, TEMP: S.tmp, TMPDIR: S.tmp, ...extra };
+  const v = { HOME: S.home, USERPROFILE: S.home, CLAUDE_CONFIG_DIR: path.join(S.home, '.claude'), EOS_VAULT: S.vault, EOS_VAULT_BACKUP: S.backups, TMP: S.tmp, TEMP: S.tmp, TMPDIR: S.tmp, ...extra };
   put(path.join(S.dest, 'sandbox.env'), Object.entries(v).map(([k, x]) => `${k}=${slash(x)}`).join('\n') + '\n');
 }
 const ledger = (S, ...args) => execFileSync(process.execPath, [path.join(CORE, 'tools', 'run-state', 'ledger.mjs'), ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOME: S.home, USERPROFILE: S.home, EOS_VAULT: S.vault, EOS_CORE: CORE } }).trim();
