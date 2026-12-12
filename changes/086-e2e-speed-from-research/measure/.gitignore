@@ -1,0 +1,6 @@
+# raw outputs of build-runs.mjs and analyze.mjs: they hold client command text and ticket keys
+runs.json
+results.json
+other-shell.txt
+*.out
+*.err

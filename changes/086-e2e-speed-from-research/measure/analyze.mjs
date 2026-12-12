@@ -299,8 +299,10 @@ for (const r of runs) {
     // plan 086: turns (assistant messages), snapshot calls and snapshot-file reads inside this transcript's e2e window
     R.turns = (R.turns || 0) + Object.values(t.usage).filter(u => inIv(u.ts, iv)).length;
     R.snapCalls = (R.snapCalls || 0) + t.uses.filter(u => inIv(u.ts, iv) && /^mcp__(playwright|browser)__browser_snapshot$/.test(u.name)).length;
-    R.snapReads = (R.snapReads || 0) + t.uses.filter(u => inIv(u.ts, iv) && u.name === 'Read' && /page-[^\/]*.(yml|yaml)$|[\/]mcp[\/]/i.test(u.input.file_path || '')).length;
-    R.mcpTotal = (R.mcpTotal || 0) + mcpCalls.length;
+    // a snapshot file is read through Read (file_path), or through Grep or a shell command that names it; both slash kinds count
+    const SNAPFILE = /page-[^\\/'"\s]*\.ya?ml\b|[\\/]eos[\\/]mcp[\\/]/i;
+    R.snapReads = (R.snapReads || 0) + t.uses.filter(u => inIv(u.ts, iv) && SNAPFILE.test(u.input.file_path || u.input.path || u.input.command || u.input.pattern || '')).length;
+    R.mcpTotal = (R.mcpTotal || 0) + mcpCalls.filter(u => inIv(u.ts, iv)).length;
     // tokens
     for (const u of Object.values(t.usage)) { tokRun.in += u.in; tokRun.out += u.out; if (inIv(u.ts, iv)) { tokE2e.in += u.in; tokE2e.out += u.out; } }
     R.transcripts.push({ kind: t.kind, desc: t.desc, agentId: t.agentId, designated, spanMin: t.first ? (t.last - t.first) / MIN : 0, e2eMin: sum(iv) / MIN, execs: execs.length, mcp: mcpCalls.length, specEdits: fileEdits.length, firstMcp, firstSpecWrite });
