@@ -71,6 +71,8 @@ function* walk(dir, rel = '') {
 }
 
 const MANAGED = ['assets', 'references', 'shared'];
+/** Output a headless browser leaves in a folder; never part of a skill, so never copied and pruned from a target (plan 086 S1). */
+const STRAY = new Set(['debug.log']);
 const slash = (p) => p.replace(/\\/g, '/');
 
 /** The installed form of a playbook: a Map of target-relative path (forward slashes) to bytes.
@@ -81,10 +83,10 @@ export function expected(src) {
   const files = new Map([['SKILL.md', Buffer.from(transformSkill(fs.readFileSync(skill, 'utf8')), 'utf8')]]);
   for (const folder of ['assets', 'references']) {
     if (!fs.existsSync(path.join(src, folder))) continue;
-    for (const rel of walk(src, folder)) files.set(slash(rel), fs.readFileSync(path.join(src, rel)));
+    for (const rel of walk(src, folder)) if (!STRAY.has(path.basename(rel))) files.set(slash(rel), fs.readFileSync(path.join(src, rel)));
   }
   const shared = path.join(src, '..', '_shared');
-  if (fs.existsSync(shared)) for (const rel of walk(shared)) files.set(slash(path.join('shared', rel)), fs.readFileSync(path.join(shared, rel)));
+  if (fs.existsSync(shared)) for (const rel of walk(shared)) if (!STRAY.has(path.basename(rel))) files.set(slash(path.join('shared', rel)), fs.readFileSync(path.join(shared, rel)));
   return files;
 }
 

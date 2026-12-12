@@ -7,11 +7,11 @@ Facts (no answer needed; every line ends with its label, contract §7)
 - Subject: {repo}@{short SHA} {for each repository}, base {short SHA}, surface {front-end | back-end | both}. ({confirmed | probable}, E-{id})
 - Rows: {n} criteria from {sources}, {n} with a proposed reading; methods {e2e {n}, API {n}, other {n}}; coverage gaps {n}. ({confirmed}, E-{id})
 - Design: {source by role, version; states and breakpoints {list}; not covered: {state: reason | none} | no user-facing UI | no design source: the verdict is then at most PASS WITH NOTES}. ({confirmed | probable}, E-{id})
-- Depth: {what this plan runs and leaves out, and why: e.g. a back-end diff, no layout; a dev run already hunted this code, the hunt covers the affected flows}. QA hunt: scope {affected flows | open}, writes {none | class}, risk areas {each in a few words}. ({confirmed | probable}, E-{id})
+- Depth: {what this plan runs and leaves out, and why: e.g. a back-end diff, no layout; a dev run already hunted this code, the hunt covers the affected flows}. QA hunt: scope {affected flows | open}, writes {none | class}, risk areas {each in a few words}. Finish {standard | light: size S, no closer (`shared/dod.md` §1)}. ({confirmed | probable}, E-{id})
 - Plan: work/test-plan.md, printed below the questions in short. ({confirmed}, E-{id})
 - Defaults taken and deviations:
   - {each default, the fact it rests on} ({confirmed | probable}, E-{id})
-- Time: {min} spent of the {min} estimate; 1.5× the estimate at {stop_at_min} (a stop only in an unattended run). ({confirmed}, E-S0.7-estimate, E-G-ASK-snap)
+- Estimate: {min} min; stop_at_min {n}, the budget `docs/standards/working-defaults.md` §1 sets on it. ({confirmed}, E-S0.7-estimate, E-G-ASK-snap)
 
 Questions (each with its recommended answer; none when the plan needs no input)
 {n}. {Only when the ticket has no criteria} The ticket states no acceptance criteria. Recommended: A. A) derive criteria from the description, marked `probable: reading` B) stop.

@@ -2,10 +2,16 @@
 
 Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.} ({label}, {evidence ID})
 
-{Labels: `shared/sheets.md`, Labels.}
+{Labels: `shared/sheets.md`, Labels. The `E-S<n>` names: `references/evidence-ids.md`.}
 
 ## Problem, components, reproduction
 Problem and expected vs actual: `intake.md` Summary. Affected components: `work/context-map.md`. Reproduction (method, red k/N, failing assertion; or "not reproduced" or "not run" with the owner's G-REPRO answer): `evidence/G1.md`.
+
+## Go-ahead record
+The facts the go-ahead rested on that the owner did not answer, kept here once rather than on the sheet:
+- Fidelity: {per item of the intake's Items table: ID performed as quoted | ID deviates: what differs, accepted by {answer line: sheet/item, verbatim}}; judge {all performed | the lines the owner answered} ({label}, E-G1).
+- Repositories and bases: {repo: pr_base (binding | default | corrected at the go-ahead) at {sha12}, fetched {age}} ({label}, E-S5).
+- Outward actions planned at the go-ahead: {push and PR per repository; ticket comment | no ticket comment: no tracker bound}; what ran is the ship sheet's Answers line ({label}, E-S3).
 ## Root cause and attribution
 {Cause with its label and confidence; refuted candidates with evidence IDs. Pre-existing or introduced (commit or change), layer, repository, owning team, each labelled. Handoff: work/diagnosis/handoff.md and the owner's answer.}
 

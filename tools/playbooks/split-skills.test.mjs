@@ -37,20 +37,32 @@ for (const [skill, want] of Object.entries(SPLIT)) {
   });
 }
 
-// pr-review and ticket-tester still number their steps in their phase files (the ledger and the sheets cite them): none is
-// dropped or written twice. The count is what each skill had before its split.
-for (const [skill, count] of Object.entries({ 'ticket-tester': 32, 'pr-review': 22 })) {
-  test(`${skill}: every step of its index is written once, in a phase file`, T, () => {
-    const dir = path.join(CORE, 'playbooks', skill, 'references', 'phases');
-    const written = fs.readdirSync(dir).flatMap((f) => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/^(\d+)\.\s/gm)].map((m) => Number(m[1])));
-    assert.deepEqual([...written].sort((a, b) => a - b), Array.from({ length: count }, (_, i) => i));
-  });
-}
+// The numbered steps of pr-review and ticket-tester became know-how (plan 086 S11a, S11b); their evidence IDs stay as record
+// names (D3) in each skill's references/evidence-ids.md. ticket-tester-skill.test.mjs checks ticket-tester's table; this checks
+// pr-review's: no phase files, each ID written once, and every evidence ID a sheet, brief or reference cites is a row.
+test('pr-review: every evidence ID its sheets, briefs and references cite is a row of references/evidence-ids.md', T, () => {
+  const dir = path.join(CORE, 'playbooks', 'pr-review');
+  assert.ok(!fs.existsSync(path.join(dir, 'references', 'phases')), 'no phase files (plan 086 S11b)');
+  const table = fs.readFileSync(path.join(dir, 'references', 'evidence-ids.md'), 'utf8');
+  const ids = [...table.matchAll(/^\| `(E-[^`]+)` \|/gm)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'an ID is written once');
+  // The table keeps the records the sheets, the example and the ledger name (not every old step): a deleted row fails here, and
+  // each row's lane prefix is the lane the step had (tools/cockpit/sources/legacy-steps.json).
+  const stepOf = (id) => id.replace(/^E-/, '').replace(/-.*$/, '');
+  assert.deepEqual(ids.map(stepOf), ['S0.3', 'S0.6', 'P1.7', 'P1.8', 'P1.9', 'P1.9', 'P1.10', 'P1.11', 'P1.12', 'P2.13', 'P3.18'], 'the ID table keeps its rows');
+  const legacy = JSON.parse(fs.readFileSync(path.join(CORE, 'tools', 'cockpit', 'sources', 'legacy-steps.json'), 'utf8'))['pr-review'];
+  for (const id of ids) { const [lane, step] = stepOf(id).split('.'); assert.equal(legacy[step], lane, `${id} is in the lane its step had`); }
+  const texts = ['assets', 'references'].flatMap((d) => fs.readdirSync(path.join(dir, d)).filter((f) => f.endsWith('.md')).map((f) => fs.readFileSync(path.join(dir, d, f), 'utf8'))).join('\n');
+  const cited = [...texts.matchAll(/E-(?:S0|P\d)\.\d+(?:-[a-z]+|-\d+)?/g)].map((m) => m[0]);
+  assert.ok(cited.length > 0);
+  // A numbered suffix (E-P1.11-1) belongs to its family row (E-P1.11-<n>) when the table has no row of its own.
+  for (const id of cited) assert.ok(ids.includes(id) || ids.includes(`${id.replace(/-\d+$/, '')}-<n>`), `${id}, cited as an evidence ID, is a row of references/evidence-ids.md`);
+});
 
-test('a run resumed at any step finds the file that holds it', T, () => {
+test('a run resumed in any phase finds the file that holds it', T, () => {
   const holds = {
-    'ticket-tester': { 'P2 to P4 Prove': 'p2-p4-prove.md' },
-    'pr-review': { 'P1 Scope the change': 'p1-p3-find-refute.md', 'P2 Find': 'p1-p3-find-refute.md', 'P3 Refute and sheet': 'p1-p3-find-refute.md' },
+    'ticket-tester': { 'P3 Prove the criteria': 'checks-and-proofs.md' },
+    'pr-review': { 'P1 Scope the change': 'review-state-and-range.md', 'P2 Find': 'finding-and-refuting.md', 'P3 Refute and sheet': 'verdict-and-sheet.md', 'P4 Outward actions': 'posting-and-finish.md' },
   };
   for (const [skill, rows] of Object.entries(holds)) {
     const text = fs.readFileSync(path.join(CORE, 'playbooks', skill, 'SKILL.md'), 'utf8');
@@ -58,8 +70,8 @@ test('a run resumed at any step finds the file that holds it', T, () => {
     const knowHow = text.split(/^## Know-how\r?$/m)[1]?.split(/^## /m)[0] ?? '';
     for (const [phase, file] of Object.entries(rows)) {
       const row = text.split(/\r?\n/).find((l) => l.startsWith(`| ${phase} |`));
-      assert.ok((row ?? knowHow).includes(`references/phases/${file}`), `${skill}, ${phase}: its row or its Know-how names ${file}`);
-      assert.ok(fs.existsSync(path.join(CORE, 'playbooks', skill, 'references', 'phases', file)), `${skill}: ${file} exists`);
+      assert.ok((row ?? knowHow).includes(`references/${file}`), `${skill}, ${phase}: its row or its Know-how names ${file}`);
+      assert.ok(fs.existsSync(path.join(CORE, 'playbooks', skill, 'references', file)), `${skill}: ${file} exists`);
     }
   }
 });

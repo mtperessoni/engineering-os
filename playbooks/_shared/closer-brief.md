@@ -1,7 +1,7 @@
 tier: balanced
 # Closer brief (Finish, any playbook)
 
-Read when: the run reaches Finish with its work done, its sheets answered and its gates passed up to the last proof gate. Rendered by `brief.mjs` into `subagents/closer-brief.md` and dispatched by its path to one `eos-executor` (`shared/subagents.md` §4d, [R-AGT-02]). Why a subagent: the tail of a run (report, labels, final message, run note) cost 10 to 20 main-thread calls at the run's largest context; the closer reads the run folder at a small one, and the main thread keeps only the decisions.
+Read when: the run reaches Finish with its work done, its sheets answered and its gates passed up to the last proof gate. Rendered by `brief.mjs` into `subagents/closer-brief.md` and dispatched by its path to one `eos-executor` (`shared/subagents.md` §4d, [R-AGT-02]). Why a subagent: the tail of a run (report, labels, final message, run note) cost 10 to 20 main-thread calls at the run's largest context; the closer reads the run folder at a small one, and the main thread keeps only the decisions. A light-depth run (size S) dispatches no closer (`shared/dod.md` §1).
 
 **Goal.** Close {subject} ({playbook}, run {run name}) for the owner: write `report.md`, fix what the label check names, draft `final-message.md` and a draft run note, and return. The main thread then appends G-DOD, prints the message and writes the run note: you decide nothing of that.
 

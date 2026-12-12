@@ -280,8 +280,48 @@ test('the S0 load is reported per playbook and warns above the cap', T, () => {
   const s0 = of(r, 's0-load');
   assert.equal(s0.length, 1);
   assert.equal(s0[0].severity, 'info');
-  assert.match(s0[0].message, new RegExp(`S0 load ${want.toLocaleString('en-US')} tokens .*cap 6,000`));
+  // Plan 086 S2: words first, the same bytes/4 token figure beside them as an estimate (the token sum stays pinned exactly).
+  assert.match(s0[0].message, new RegExp(`S0 load [\\d,]+ words \\(estimate ${want.toLocaleString('en-US')} tokens, .*cap 6,000 tokens`));
   assert.equal(of(run(root, ['playbooks'], { s0Cap: 50 }), 's0-load')[0].severity, 'warn');
+});
+
+// Plan 086 S2: the meter reports the real start load. It does not need a `## S0` heading: the Know-how reads whose condition names
+// a start count (by section where one is named), and the reads a tool or step triggers are a separate figure from a data file.
+const wc = (s) => s.split(/\s+/).filter(Boolean).length;
+const NOS0 = (name, extra = '') => SKILL(name, extra).replace('## S0 Scope', '## Goal').replace('0. Read `shared/run-contract.md` first.\n', '');
+const CONTRACT = '# C\n\nRead at start.\n\n## 1. Scope\n\none two three four five\n\n## 2. Other\n\n' + 'filler '.repeat(40) + '\n';
+const KNOW = '\n## Know-how\n\n- Read `references/start.md` when the run starts.\n- Read `shared/run-contract.md §1` when the run starts, and `references/late.md` when the owner answers.\n';
+const startFixture = (extraFiles = {}) => fixture({ ...RULES,
+  'playbooks/p/SKILL.md': NOS0('p', KNOW),
+  'playbooks/p/references/start.md': '# S\n\nRead when the run starts.\n' + 'alpha beta gamma\n'.repeat(5),
+  'playbooks/p/references/late.md': '# L\n\nRead when the owner answers.\n' + 'late words\n'.repeat(30),
+  'playbooks/_shared/run-contract.md': CONTRACT,
+  ...extraFiles });
+const startWords = (r) => Number(/S0 load ([\d,]+) words/.exec(of(r, 's0-load')[0].message)[1].replace(/,/g, ''));
+
+test('the S0 load counts a Know-how start read for a playbook with no S0 heading, by section, and not a later read', T, () => {
+  const root = startFixture();
+  const sk = NOS0('p', KNOW);
+  assert.ok(!/^## S0\b/m.test(sk));
+  const r = run(root, ['playbooks']);
+  assert.equal(of(r, 's0-load').length, 1);
+  const section = '## 1. Scope\n\none two three four five\n';
+  const want = wc(sk) + wc('# S\n\nRead when the run starts.\n' + 'alpha beta gamma\n'.repeat(5)) + wc(section);
+  assert.equal(startWords(r), want);
+  assert.equal(of(r, 's0-load')[0].severity, 'info');
+  assert.match(of(r, 's0-load')[0].message, /estimate/);
+  assert.doesNotMatch(of(r, 's0-load')[0].message, /late\.md/);
+});
+
+test('the triggered reads are a separate figure from the data file and leave the start figure unchanged', T, () => {
+  const base = startWords(run(startFixture(), ['playbooks']));
+  const data = { p: [{ read: 'shared/run-contract.md', section: '2' }, { read: 'references/late.md' }] };
+  const root = startFixture({ 'tools/playbooks/start-reads.json': JSON.stringify(data) });
+  const r = run(root, ['playbooks']);
+  assert.equal(startWords(r), base);
+  const trig = wc('## 2. Other\n\n' + 'filler '.repeat(40) + '\n') + wc('# L\n\nRead when the owner answers.\n' + 'late words\n'.repeat(30));
+  assert.match(of(r, 's0-load')[0].message, new RegExp(`triggered reads ${trig.toLocaleString('en-US')} words`));
+  assert.doesNotMatch(of(run(startFixture(), ['playbooks']), 's0-load')[0].message, /triggered reads/);
 });
 
 test('every run-contract section a playbook or shared file cites is a heading of the core or of a declared part', T, () => {

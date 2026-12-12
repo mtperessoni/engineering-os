@@ -1,5 +1,5 @@
 tier: deep
-# Fix brief, part A (step 25)
+# Fix brief, part A (causes and options for the fix sheet)
 
 Rendered by `brief.mjs` into `subagents/fix-r<n>-brief.md` and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]). Part B, the fix from the approved sheet, is `assets/fix-b-brief.md`, a new subagent.
 
@@ -7,8 +7,7 @@ Rendered by `brief.mjs` into `subagents/fix-r<n>-brief.md` and dispatched by its
 
 **Read** (at most 5 paths):
 1. `{run}` (the run folder: `evidence/F<n>.md`, `verification/ac-matrix.md`, `work/specs/`)
-2. `{skill}/references/phases/p6-fix.md` (step 25)
-3. `{skill}/references/fix-to-green.md` (§1 and §2)
+2. `{skill}/references/fix-to-green.md` (§1 and §2)
 Named at a step: `shared/subagents.md` for your records, the project's maps.
 
 **Settled inputs:** anchors and bases {commits}; repositories and main checkouts {repos}; the project's maps {maps}; the baseline in `evidence/checks.md`; the kit card `work/kit-card.md`, when one was written.

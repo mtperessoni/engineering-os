@@ -46,7 +46,7 @@ Each stage ends with its hand-back table and the next stage named, and:
 - Analyzing while the narration still arrives clusters a half-heard product wrong: take notes and restate only when the owner is done. (plan 053)
 - A merge conflict between tasks means the plan's `owns` were wrong: replan, because resolving it by hand hides the overlap the next wave repeats. (plan 053)
 - `verify.mjs checks` and `checks.mjs proof` read a run folder, and a product keeps none: grade through each binding and `verify.mjs ids`, each result with its SHA. (plan 078)
-- A wave past 1.5 times its estimate is no stop here, since this playbook runs attended: the progress line says so and the work goes on (`docs/standards/working-defaults.md` §1). (plan 085)
+- A wave past its budget is no stop here, since this playbook runs attended (`docs/standards/working-defaults.md` §1). (plan 085)
 
 ## Stops
 
@@ -75,11 +75,11 @@ A plan with its coverage check and sheet, the foundation, waves with acceptance 
 
 ## Finish
 
-The run note with the product's slug as subject, `partial` while a later stage is left. Progress line: `product · <stage> · done <n>/<m> · left <what> · ETA <min> · spend <min>`.
+The run note with the product's slug as subject, `partial` while a later stage is left. Progress line: `shared/run-contract.md` §6, subject `product`, the stage as its phase.
 
 ## Know-how
 
-- Read `references/start.md` when the run starts, and `references/product-docs.md` when you take the stage or write any document.
+- Read `references/start.md` when the run starts, `references/product-docs.md §5` and `references/product-docs.md §6` when you take the stage, and the whole of `references/product-docs.md` before you write or change any document.
 - Read `references/define.md` and `references/prd.md` when the owner narrates or changes a requirement, and `assets/decomposition-sheet.md` when you draft G1.9.
 - Read `references/design.md` and `references/trd-and-adr.md` when a PRD goes to design.
 - Read `references/build.md` and `references/orchestration.md` when the owner asks to build, and `assets/plan-sheet.md` when you draft G3.1.

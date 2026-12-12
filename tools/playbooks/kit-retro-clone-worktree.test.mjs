@@ -96,7 +96,7 @@ test('closeWorktree refuses a worktree with uncommitted changes, and --keep merg
   }
 });
 
-test('the command line takes --worktree <branch> on open and close, and retro.md routes steps 1 and 5 through it', T, () => {
+test('the command line takes --worktree <branch> on open and close, and retro.md routes the worktree\'s open and close through it', T, () => {
   const { dir, kit, wt } = worktreeKit();
   const run = (...a) => spawnSync(process.execPath, [path.join(import.meta.dirname, 'kit-retro-clone.mjs'), ...a], { encoding: 'utf8', windowsHide: true });
   try {

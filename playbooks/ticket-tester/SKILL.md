@@ -53,7 +53,7 @@ The verdict is the one `checks.mjs verdict <run>` computes from the records; `le
 
 - **Test plan go-ahead (G-ASK).** The plan sheet (`assets/plan-sheet.md`). Nothing runs before the answer; hyper mode: `shared/hyper.md` §5. A criterion that differs from the design is a D-row (`shared/design-parity.md` §1).
 - **Report (G-REPORT).** The final sheet: the computed verdict, the D-rows, and each outward item on its own answer. Item 2 opens P6 for the findings the owner names; its fix sheet (G-FIX) is that delivery's go-ahead ([R-SCOPE-01]), not a third stop of the test.
-- Ask at once ([R-ASK-01]; `shared/exceptions.md` when one fires) when the stack cannot start or a ready prerequisite is lost (`X-ENV`), the app rejects a credential (`X-BLOCKED`, with no retry), a row needs a deployed write (`X-SAFETY`, the exact action shown), or a fix loop reaches its limit (`X-REPEAT`, because a loop must end). `elapsed_min` past `stop_at_min` (the run's, or the fix's after G-FIX) is `X-BUDGET`: in an attended run the progress line and the next sheet's Time line say so and the run goes on; it stops only under `--hyper`, another autonomous mode or a scheduled job (`docs/standards/working-defaults.md` §1).
+- Ask at once ([R-ASK-01]; `shared/exceptions.md` when one fires) when the stack cannot start or a ready prerequisite is lost (`X-ENV`), the app rejects a credential (`X-BLOCKED`, with no retry), a row needs a deployed write (`X-SAFETY`, the exact action shown), or a fix loop reaches its limit (`X-REPEAT`, because a loop must end). `elapsed_min` past `stop_at_min` (the run's, or the fix's after G-FIX) is `X-BUDGET`, a stop or a note as `docs/standards/working-defaults.md` §1 says; when the run goes on, the next summary message's Time line says so too.
 
 ## S0 Start
 
@@ -89,16 +89,17 @@ Processes and stacks stopped, the report and the closed state (G-DOD).
 
 ## Know-how
 
-The phase files hold the step IDs the ledger, the sheets and the cockpit use (`0` to `31`); each subagent reads its own brief, rendered by `brief.mjs`.
+Each subagent reads its own brief, rendered by `brief.mjs`; the main thread reads what it decides and records.
 
-- Read `references/phases/s0-start.md` when the run starts, with the contract parts it uses: `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2` and `shared/run-contract.md §4`.
-- Read `shared/run-contract.md §1a` when the request names several tickets, `shared/run-contract.md §2d` when a binding is missing, and `shared/run-contract.md §4e` when the run folder is made.
+- Read `references/request-and-bindings.md` when the run starts, with the contract parts the start uses: `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2` and `shared/run-contract.md §4`.
+- Read `shared/run-setup.md §1a` when the request names several tickets, `shared/run-setup.md §2d` when a binding is missing, and `shared/run-records.md §4e` when the run folder is made.
 - Read `shared/hyper.md` when the request asks for `--hyper`.
-- Read `references/phases/p1-plan.md` when the start ends, with `shared/estimating.md`, `shared/subagents.md` and `shared/run-contract.md §6a` when you plan; `references/test-plan.md` is the plan reader's.
-- Read `references/phases/p2-p4-prove.md` when the go-ahead passes; `references/layout.md` when a row compares with a design.
-- Read `references/phases/p5-verdict.md` when the proof returns, with `references/checks-and-proofs.md §5`, `shared/sheets.md`, `shared/outward.md` and `assets/final-sheet.md` when you draft the final sheet; `references/example-final-sheet.md` when a line of it leaves you unsure.
-- Read `references/phases/p6-fix.md` and `references/fix-to-green.md` when the owner picks findings to fix, with `assets/fix-sheet.md` and `shared/review-brief.md §1` when the fix sheet is drafted.
-- Read `references/phases/finish.md` when the run closes, with `shared/dod.md §1` when you close.
+- Read `references/evidence-ids.md` when a ledger line or a sheet needs a step or evidence ID: the numbers the ledger, the sheets and the cockpit use stay there as record names.
+- Read `references/delegation.md` when the start ends, with `shared/run-contract.md §6`, `shared/run-contract.md §8` and `shared/run-contract.md §Before the first sheet`, and `shared/estimating.md` and `shared/subagents.md` when you plan; `references/test-plan.md §8` when the plan subagent returns; `shared/run-clock.md` before the plan sheet (G-ASK, the first gate that waits) or an earlier stop; the rest of `references/test-plan.md` is the plan reader's.
+- Read `references/checks-and-proofs.md §6` when the proof returns; `references/layout.md` when a row compares with a design; the rest of `references/checks-and-proofs.md` is the prover's.
+- Read `references/verdict.md` when the proof returns, with `references/checks-and-proofs.md §5`, `shared/sheets.md`, `shared/outward.md` and `assets/final-sheet.md` when you draft the final sheet; `references/example-final-sheet.md` when a line of it leaves you unsure.
+- Read `references/fix-to-green.md` when the owner picks findings to fix, with `assets/fix-sheet.md` and `shared/review-brief.md §1` when the fix sheet is drafted.
+- Read `references/closing.md` when the run closes, with `shared/dod.md §1` when you close.
 - Read `shared/exceptions.md` when an exit fires.
 
 ## Example

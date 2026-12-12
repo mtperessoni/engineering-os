@@ -222,7 +222,8 @@ test('the agent rewrite takes every agents/*.md name, in a fixture too', T, () =
 
 test('tools carry the runtime tools and none of the tests, fixtures, cockpit or owner-only tools', T, () => {
   const files = [...walk(path.join(P, 'tools'))];
-  for (const must of ['run-state/ledger.mjs', 'run-state/checks.mjs', 'run-log/log.mjs', 'which-lite.mjs', 'plugin/print-rules.mjs']) assert.ok(files.includes(must), must);
+  // product-ticket's quality gate runs its checker at run time (plan 086 S4: it moved out of evals/, which never ships).
+  for (const must of ['run-state/ledger.mjs', 'run-state/checks.mjs', 'run-log/log.mjs', 'which-lite.mjs', 'plugin/print-rules.mjs', 'product-ticket/check.mjs']) assert.ok(files.includes(must), must);
   for (const f of files) {
     assert.doesNotMatch(f, /\.test\.mjs$/, f);
     assert.doesNotMatch(f, /(^|\/)(fixtures?|test)\//, f);

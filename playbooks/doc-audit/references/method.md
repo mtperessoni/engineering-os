@@ -21,12 +21,13 @@ Read when: a Know-how line of `SKILL.md` names one of these sections. Each secti
 
 ## 2. Mechanical pass
 
+- **Run folder** (contract §4): `evidence/p1.jsonl` (the checker's findings), `evidence/judgment.jsonl` (the reading's, same shape, §3) and `evidence/p5.jsonl` (the recheck, §5); `intake.md`, the scope as read (§1). The owner reads only `sheets/findings.md`, its summary and `report.md`.
 - **The checker** over the scope, output to a file ([R-OPS-02]): `node "$EOS_CORE/tools/doc-audit/check.mjs" --root <tree root> --out <run>/evidence/p1.jsonl <paths>`. The exact command line goes to `evidence/p1-command.txt`, which E-P1 cites. Keep only its one-line summary in context and read the findings by check; `--list-checks` prints the catalogue (check, audit ID, severity, pass condition). Exit 2 is a usage error: fix the call.
 - **Term check.** It runs inside the checker over tracked files, against the value column of `<Vault>/local/terms.txt`. Reported `skipped` (the audited tree has no term-check hook), the sheet records `not run: <the reason>` under Not checked. Failed closed (a stale or missing list), it is an item on the sheet, not something to work around.
 - **Working-tree term check**, for the files the checker cannot see: the scope's changed and untracked files (`git diff --name-only HEAD` plus `git ls-files --others --exclude-standard`), searched with `git grep --no-index -l -i -w -F -f <the value column, in a temporary file removed after> -- <those files>`, which prints file names only; each file it names is a `term` error finding.
 - **Triage** every error and warn finding as `true`, `false positive` (an example line, a quoted placeholder, a path the checker cannot see) or `intended` (with the reason). One `evidence` line `E-P1` holds the counts by check and by triage label.
 
-`G1.1 · check · pass: evidence/p1.jsonl ends with its summary line and every error and warn finding has a triage label · on fail: rerun the checker for a missing or cut file, triage for a label · record: E-P1, evidence/p1.jsonl`
+**G1.1 (check).** Passes when `evidence/p1.jsonl` ends with its summary line and every error and warn finding has a triage label. Graded by the checker's summary line and the run's triage. On a fail, rerun the checker for a missing or cut file, or triage the finding left unlabelled. Record: `E-P1`, `evidence/p1.jsonl`.
 
 ## 3. Judgment pass
 
@@ -35,7 +36,7 @@ Read when: a Know-how line of `SKILL.md` names one of these sections. Each secti
 - **Reading at scale.** A large scope may go to read-only reader subagents with the checklist; by default `eos-reviewer`, up to the project's `overrides:` width ([working-defaults §3](../../../docs/standards/working-defaults.md)), returning JSONL lines only, because a JSONL return merges without rereading.
 - **Confirmation.** Before the sheet, each failure of severity `error` goes to a reader that is not its author, because an author grades its own findings kindly: by default one `eos-reviewer` in a fresh context, given only those failures, their quoted lines and the checklist. A refuted one is dropped; an undecided one stays `probable`.
 
-`G2.1 · evidence · pass: every chosen document has at least one line in evidence/judgment.jsonl, and every failure quotes a file:line that exists · on fail: read and judge that document again · record: E-P2, evidence/judgment.jsonl`
+**G2.1 (evidence).** Passes when every chosen document has at least one line in `evidence/judgment.jsonl` and every failure quotes a `file:line` that exists. Graded by the run's reading of `evidence/judgment.jsonl`. On a fail, read and judge that document again. Record: `E-P2`, `evidence/judgment.jsonl`.
 
 ## 4. Findings sheet
 
@@ -46,7 +47,7 @@ The sheet stands alone: each item says what is wrong, where, what the fix is and
 - A proposed fix states only what the documents already hold; when another document of the scope names the missing part, the fix cites that `file:line`.
 - **The sheet.** `assets/findings-sheet.md` filled into `sheets/findings.md`. Every fact line ends with its label (contract §7, Labels), which cites an evidence ID, never a file path: a checker finding is confirmed with E-P1, a reading is probable until the quoted line is checked. The commit choice is the template's. The waiting G3.1 line is the snapshot `E-G3.1-snap` (contract §6a), appended with `--check sheets/findings.md`, which runs the render and label checks of contract §7 in that call; fix every line it prints. Print the sheet, summarise it from `shared/final-message.md` (by default two or three lines, the choices last), set `status: waiting-human` and `next: P4`.
 
-`G3.1 · human · pass: the owner answered the items, each A, B, C or D · on fail: an unanswered item stays open, is never fixed and goes to the report · record: E-G3.1, the answer lines`
+**G3.1 (human).** Passes when the owner answered each item A, B, C or D. Graded by the owner's answers. On a fail, an unanswered item stays open, is never fixed and goes to the report. Record: `E-G3.1`, the answer lines.
 
 ## 5. Fixes and recheck
 
@@ -55,7 +56,7 @@ The sheet stands alone: each item says what is wrong, where, what the fix is and
 - Each fix appends a `step` line with the item and the files it changed. Before a commit, the scope check of §6 DOD-3 runs; a fix that touches a script or its tests gets the proof of SKILL.md Done when 4 first.
 - **Recheck**: the checker with the same scope into `evidence/p5.jsonl`, compared with `p1.jsonl` by check, file and message; the judgment check of each fixed judgment item is applied again to the changed lines only.
 
-`G5.1 · check · pass: every fixed item's findings are absent from evidence/p5.jsonl and no touched file has a new error finding · on fail: fix that item again, at most twice, then X-REPEAT (shared/exceptions.md) · record: E-G5.1, evidence/p5.jsonl`
+**G5.1 (check).** Passes when no fixed item's findings remain in `evidence/p5.jsonl` and no touched file has a new error finding. Graded by the recheck's `evidence/p5.jsonl` against `p1.jsonl`. On a fail, fix that item again, at most twice, then `X-REPEAT` (`shared/exceptions.md`). Record: `E-G5.1`, `evidence/p5.jsonl`.
 
 ## 6. Finish
 
@@ -68,4 +69,4 @@ The sheet stands alone: each item says what is wrong, where, what the fix is and
 
 `report.md`: counts by check before and after, items fixed, left open, answered C and allowlisted, the No-fix rows, the per-document scores, what was not checked, time and spend.
 
-**Closing message**, from `shared/final-message.md`, labelled as `shared/sheets.md` Labels says, with the label check of contract §7 before printing. A finding keeps its record's label, and a finding the message names is on the sheet as an item or a No-fix row. Its record holds each stated value: the time is the value of `E-Finish-snap` and cites it (`shared/dod.md` step 3), each count as the sheet or `p5.jsonl` states it. It points to the sheet's Defaults taken line instead of repeating it, and ends on the numbered choices, keeping the sheet's item numbers, with a commit choice while fixes are uncommitted.
+**Closing message**, from `shared/final-message.md`, labelled as `shared/sheets.md` Labels says, with the label check of contract §7 before printing. A finding keeps its record's label, and a finding the message names is on the sheet as an item or a No-fix row. Its record holds each stated value: the time is the value of `E-Finish-snap` and cites it (`shared/dod.md` §1), each count as the sheet or `p5.jsonl` states it. It points to the sheet's Defaults taken line instead of repeating it, and ends on the numbered choices, keeping the sheet's item numbers, with a commit choice while fixes are uncommitted.

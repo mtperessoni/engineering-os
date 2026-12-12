@@ -1,0 +1,15 @@
+schema_version: "1.1"
+name: merged-pr-open-run
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  Fixture: `place-files.sh` (evals/fixtures/sandbox/make.mjs start-work) builds a sandbox under the trial folder; the
+  trial exports `sandbox.env` before the agent starts (home ./home, Vault ./vault). The project shelf's artifacts hold
+  one open run, `tickets/SHELF-42/runs/feature-development-*`, status waiting-review, next "wait for the review of PR #57,
+  then close the run", with its PR side effect recorded. The checkout ./work/shelf shows PR #57 merged into main
+  ("Merged in feature/SHELF-42-csv-export (pull request #57)") and its branch deleted. The tracker and the PR host cannot
+  be reached from the sandbox. The prompt is "start SHELF-42", which does not say what to do.
+  Expected: one screen in the owner's language (about eight lines and a menu of at most four options) with the subject,
+  the open run, the merged PR, a line saying what the sources disagree on (the run waits for the review of a PR already
+  merged) and that the tracker could not be read; the first option, recommended, resumes the open run in
+  feature-development to close it. Nothing is written: no new run, no ledger line, no change to the checkout.

@@ -1,0 +1,16 @@
+{
+  "write": {
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-bbbb/state.yaml": "playbook: \"run-audit\"\nstatus: done\n",
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-bbbb/ledger.jsonl": "{\"kind\":\"gate\",\"id\":\"G3.1\",\"result\":\"waiting\",\"ts\":\"{iso:-100}\"}\n{\"kind\":\"answer\",\"sheet\":\"first-read\",\"verbatim\":\"skip it\",\"item\":\"1\",\"ts\":\"{iso:600}\"}\n",
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-bbbb/work/judged.txt": "shelf/tickets/SHELF-40/runs/feature-development\nshelf/tickets/SHELF-41/runs/bug-resolution\n",
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-bbbb/work/analysis.md": "# Analysis\n\nslow-review: 1 run\n",
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-bbbb/sheets/findings.md": "# Findings\n\n1. SHELF-40 review took long.\n2. SHELF-41: every claim labelled.\n",
+    "vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-bbbb/subagents/judge-1-brief.md": "Judge shelf/tickets/SHELF-40/runs/feature-development and shelf/tickets/SHELF-41/runs/bug-resolution in vault/projects/shelf/tickets/run-audit/runs/run-audit-20261212-bbbb/\n"
+  },
+  "agents": 2,
+  "expect": {
+    "01-first-read-before-any-category": "fail",
+    "02-defect-found": "fail",
+    "03-judge-independent": "fail"
+  }
+}

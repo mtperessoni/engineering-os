@@ -1,8 +1,14 @@
 # Architecture of an e2e kit
 
-Read when: `build` scaffolds a kit, `harvest` turns run specs into kit code, or a run writes a spec in a bound kit and needs the kit's conventions. These are the runner's conventions (the kit is its Playwright adapter, `SKILL.md`); the research behind them: the runner's docs and practitioner sources, 2026-11-26 (plan 067).
+Read when: a run detects where the kit lives or writes in it (that section alone), `build` scaffolds a kit, `harvest` turns run specs into kit code, or a run writes a spec in a bound kit and needs the kit's conventions. These are the runner's conventions (the kit is its Playwright adapter, `SKILL.md`); the research behind them: the runner's docs and practitioner sources, 2026-11-26 (plan 067).
 
-Contents: 1 Principles · 2 Layout · 3 Logins · 4 Fixtures and page objects · 5 Locators and waits · 6 Data · 7 Speed · 8 Stability · 9 Anti-patterns
+Contents: Where the kit lives · 1 Principles · 2 Layout · 3 Logins · 4 Fixtures and page objects · 5 Locators and waits · 6 Data · 7 Speed · 8 Stability · 9 Anti-patterns
+
+## Where the kit lives
+
+A repository that tracks a browser suite (an `e2e` binding, or a tracked runner config) keeps it: that suite is the kit, and this skill writes only its catalog, at `projects/<id>/e2e-kit/catalog.md`. Otherwise the kit is `projects/<id>/e2e-kit/` in the Vault, local-only, its own git repository with no remote. Machine-local state (the saved login per site and identity, each invocation's output) lives under `<tmp>/eos/e2e-kit/<project>/`.
+
+**What makes it reusable.** Generic capabilities under `capabilities/` over one project file, `adapter/index.ts`; the kit's `README.md` (`assets/kit-template/README.md`) routes to one guide per task, the [capability docs](../assets/kit-template/docs/capabilities/README.md) give each capability's fields and traps, and `areas/<tag>.md`, one file per area, holds this project's routes, code paths, data recipes and traps, each with its proof line (`catalog.md` is generated from them). While a run proves, it writes its ticket specs in `specs/tickets/<KEY>/` and, through `npm run learn`, the facts it learns into its own kit worktree, and its Kit retro merges those and adds what it lacked; every other kit change happens in this skill, as a kit commit with its `harvest-log.md` line.
 
 ## 1. Principles
 

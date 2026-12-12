@@ -1,6 +1,6 @@
 # Ship: {ticket key} {one-line title}
 
-Read when: the Ship phase starts. Fill it into `sheets/ship.md`, in the owner's language, with the bodies in English, and drop this line and every slot that does not apply. Each fact line ends with its label.
+Read when: the Ship phase starts. Fill it into `sheets/ship.md`, in the owner's language, with the bodies in English, and drop this line and every slot that does not apply. Each fact line ends with its label. Time is the progress line's and the summary message's (`shared/final-message.md`), not a line here.
 
 **Safe to ship:** {yes | no}, the answer to the choices below: {why, in one line} ({label}, citing the evidence ID behind it)
 **Proof at {repo}@{sha12}:** `checks.mjs proof` {clean | what it names}; open on the G3.4 line: {each item | none} ({label})
@@ -15,7 +15,6 @@ Read when: the Ship phase starts. Fill it into `sheets/ship.md`, in the owner's 
 **Blocked:** {item: what is missing | none} ({label})
 **Not done:** {item, estimate | none} ({label})
 **Left the machine so far:** {none, or each action} ({label})
-**Time:** {spent} min of the {estimate} min estimate ({label})
 
 Choices (A yes, B yes with your edits, C no; a B is shown again before it runs):
 1. Push {branch} of {repository}.

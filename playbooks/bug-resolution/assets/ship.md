@@ -1,7 +1,7 @@
 # Ship: {ticket key or slug} {one-line title}
 
 Facts (shared/outward.md §3)
-{Labels: `shared/sheets.md`, Labels.}
+{Labels: `shared/sheets.md`, Labels. The IDs: `references/evidence-ids.md`. Time is the progress line's and the summary message's (`shared/final-message.md`), not a line here.}
 - **Safe to ship:** {yes | no}, the answer to the choices below: {why, in one line: `checks.mjs proof` clean or what it names, the reproduction green at HEAD, the callers checked, what is still probable; touched flows unproved when no UI runner is bound} ({label}, E-S20).
 - **ACs:** {confirmed}/{total} confirmed; failed: {rows | none}; untested or partly met: {each row and what would prove it | none} ({label}, E-S20).
 - **Design:** {k}/{m} touched screens, states and breakpoints green by parity spec at {sha12}; not covered: {each, with its reason | none} | no design source, as the go-ahead said | no user-facing UI ({label}, E-S20).
@@ -13,12 +13,11 @@ Facts (shared/outward.md §3)
 - Blocked (X-DEP): {none | item, what is missing, body file} ({label}, {evidence ID}).
 - {Only with an item} Outside the project: {producer or dependency, owner, what the PR does meanwhile; state {state}} ({label}, {evidence ID}).
 - Defaults taken and deviations since the go-ahead:
-  - {each default, with the fact it rests on} ({label}, {evidence ID});
-  - {each `deviation: true` line written since the G2 answer} ({label}, E-{step}-dev-{n});
-  - {or: none, from the gate snapshot (contract §7)} ({label}, {its evidence ID}).
+  - {each default, with the fact it rests on} ({label}, {evidence ID})
+  - {each `deviation: true` line written since the G2 answer} ({label}, E-{step}-dev-{n})
+  - {or none, from the gate snapshot (contract §7)} ({label}, E-G5-snap)
 - Outward so far: {count of side_effect lines by action, or none} ({label}, E-G5-snap).
 - Tracker: {ticket comment offered below | no tracker bound} ({label}, E-S3).
-- Time: {minutes since the G2 answer} of the go-ahead estimate {min} ({label}, E-G5-snap, E-G2 for the approved estimate).
 - Not done, needs no answer: {item, estimate ({label}, {evidence ID})}; {next item, estimate ({label}, {evidence ID})} | none ({label}, {evidence ID}).
 
 Choices (answer by number; A yes, B yes with your edits, C no, which goes to Next; one item per repository and action; the recommended answer is marked)
