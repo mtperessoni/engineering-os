@@ -33,7 +33,7 @@ The run line is derived, never asked of the model (plan 056 slice 2a): `tools/ev
 | Activation rate | Skill, playbook | Runs where it activated / eligible runs (task kind matches routing) | **Unused:** no activation in 90 days while eligible tasks occurred. **Over-trigger:** activation on > 20% of runs of unrelated kinds | Unused is a deprecation input (§6); over-trigger is a trigger-eval case to add |
 | Gate bypass | Gate component | Runs where an owner stop, an outward action's approval or a proof-bar gate is absent from the run state | Any occurrence | Those gates cannot be skippable; immediate case plus enforcement review. Other steps are the model's choice and are graded by outcome |
 
-Time, cost in currency and defect escape are shown in reports but alarm on nothing.
+Time, cost in currency and defect escape are shown in reports but alarm on nothing. So is the owner's gate wait (plan 087): the minutes from a `waiting` gate to the owner's answer, of each run (`kpi.gate_waits` of `collect.mjs`) and the median per playbook, read as a median because a few waits that include time the owner was away dominate the sum; no gate changes on it without the owner ([R-SAFE-01](../../../rules/core.md), [R-ASK-01](../../../rules/core.md)).
 
 ## 4. Regression detection and the review agenda
 

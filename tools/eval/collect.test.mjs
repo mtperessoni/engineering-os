@@ -15,7 +15,7 @@ const MACHINE = (() => {
   fs.writeFileSync(path.join(v, 'local', 'counter-signatures.txt'), MACHINE_ROWS);
   try { return loadSignatures(v); } finally { fs.rmSync(v, { recursive: true, force: true }); }
 })();
-import { loadSignatures, parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, digestCost, summaryLines, classifyCall, coverageCounts, deriveRun, deriveRuns, writeRunLine, recordWaste } from './collect.mjs';
+import { loadSignatures, parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, gateWaits, digestCost, summaryLines, classifyCall, coverageCounts, deriveRun, deriveRuns, writeRunLine, recordWaste } from './collect.mjs';
 
 const T = { timeout: 10000 };
 const OWN = 'p1/tickets/run-audit/runs/run-audit-r1';
@@ -422,6 +422,31 @@ test('phaseMinutes: review starts at the first review line when no S19 step came
   assert.equal(phaseMinutes([ev('10:00', { kind: 'step', step: 'S0' }), { kind: 'step', step: 'S1' }, ev('10:10', { kind: 'step', step: 'S2' })], null).work, 10, 'a line with no time is skipped');
 });
 
+// Plan 087: owner minutes per gate, read from the ledger alone.
+test('gateWaits: a waiting gate ends at the first answer or the next line of the same gate; open, late and untimed lines are skipped', T, () => {
+  const w = gateWaits([
+    ev('10:00', { kind: 'gate', id: 'G1.9', result: 'waiting' }),
+    ev('10:12', { kind: 'answer', sheet: 'plan', item: 1 }),
+    ev('10:20', { kind: 'gate', id: 'G1.9', result: 'pass' }),
+    ev('10:30', { kind: 'gate', id: 'G4.4', result: 'waiting' }),
+    ev('10:50', { kind: 'gate', id: 'G4.4', result: 'pass' }),
+    ev('11:00', { kind: 'gate', id: 'G-ASK', result: 'waiting' }),
+    { ts: '2026-11-02T11:05:00Z', kind: 'answer', late: true },
+    { kind: 'gate', id: 'G-ASK', result: 'pass' },
+  ]);
+  assert.deepEqual(w, [{ id: 'G1.9', min: 12 }, { id: 'G4.4', min: 20 }], 'G-ASK was never answered on a timed, non-late line');
+  // Hyper mode writes a standing answer a second after the gate; the wait is still the owner's, so it ends at the real reply.
+  const h = gateWaits([
+    ev('10:00', { kind: 'gate', id: 'G5', result: 'waiting' }),
+    { ts: '2026-11-02T10:00:01Z', kind: 'answer', sheet: 'hyper', item: 'mode', standing: true },
+    { ts: '2026-11-02T10:01:00Z', kind: 'answer', sheet: 'x', item: 'revoked' },
+    ev('10:25', { kind: 'answer', sheet: 'x', item: 1 }),
+  ]);
+  assert.deepEqual(h, [{ id: 'G5', min: 25 }], 'a standing answer and a revoke end no wait');
+  assert.deepEqual(gateWaits([]), []);
+  assert.deepEqual(gateWaits([ev('10:00', { kind: 'gate', id: 'G2', result: 'waiting' }), ev('10:00', { kind: 'answer', sheet: 'x' })]), [{ id: 'G2', min: 0 }]);
+});
+
 test('plan 073: a line written late is no time point for phases and no first failure', T, () => {
   // G1 was written at 10:50, after the fact: when it really passed is unknown, so 10:30 to 11:00 stays in the phase before it
   const p = phaseMinutes([
@@ -466,6 +491,11 @@ test('collect: each run has cost.usd and kpi.phase_min; an unpriced run is left 
     assert.equal(by['T-2'].cost.usd, 8);
     assert.equal(by['T-3'].cost.usd, null);
     assert.deepEqual(by['T-1'].kpi.phase_min, { ...ZERO_BR, intake: 10, repro: 5, owner_wait: 30, idle: 140 });
+    assert.deepEqual(by['T-1'].kpi.gate_waits, [{ id: 'G-PRE', min: 30 }], 'plan 087: the wait from the waiting gate to its pass');
+    assert.equal(out.playbooks['bug-resolution'].gate_wait_samples, 3);
+    assert.equal(out.playbooks['bug-resolution'].median_gate_wait_min, 30);
+    assert.match(summaryLines(out)[1], /gate wait 30 min over 3;/);
+    assert.match(summaryLines({ ...out, playbooks: { x: { runs: 1, status: {}, contract_fail: {}, contract_unknown: {}, median_gate_wait_min: null, gate_wait_samples: 0, median_cost_usd: null } } })[1], /gate wait \?;/, 'no wait: a question mark');
     assert.equal(out.playbooks['bug-resolution'].median_cost_usd, 7, 'median of 6 and 8; the unpriced run is left out');
     assert.match(summaryLines(out)[1], /median 1200 tokens, \$7\.00 \(2 of 3 priced\), 90 min/);
     assert.match(summaryLines({ ...out, playbooks: { x: { ...out.playbooks['bug-resolution'], runs: 2, priced: 2 } } })[1], /\$7\.00, 90 min/, 'all priced: unchanged');
