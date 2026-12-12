@@ -21,6 +21,7 @@ Read when: a Know-how line of `SKILL.md` names one of these sections. Each secti
 
 ## 2. Mechanical pass
 
+- **Run folder** (contract §4): `evidence/p1.jsonl` (the checker's findings), `evidence/judgment.jsonl` (the reading's, same shape, §3) and `evidence/p5.jsonl` (the recheck, §5); `intake.md`, the scope as read (§1). The owner reads only `sheets/findings.md`, its summary and `report.md`.
 - **The checker** over the scope, output to a file ([R-OPS-02]): `node "$EOS_CORE/tools/doc-audit/check.mjs" --root <tree root> --out <run>/evidence/p1.jsonl <paths>`. The exact command line goes to `evidence/p1-command.txt`, which E-P1 cites. Keep only its one-line summary in context and read the findings by check; `--list-checks` prints the catalogue (check, audit ID, severity, pass condition). Exit 2 is a usage error: fix the call.
 - **Term check.** It runs inside the checker over tracked files, against the value column of `<Vault>/local/terms.txt`. Reported `skipped` (the audited tree has no term-check hook), the sheet records `not run: <the reason>` under Not checked. Failed closed (a stale or missing list), it is an item on the sheet, not something to work around.
 - **Working-tree term check**, for the files the checker cannot see: the scope's changed and untracked files (`git diff --name-only HEAD` plus `git ls-files --others --exclude-standard`), searched with `git grep --no-index -l -i -w -F -f <the value column, in a temporary file removed after> -- <those files>`, which prints file names only; each file it names is a `term` error finding.

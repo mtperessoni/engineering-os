@@ -49,17 +49,15 @@ It ignores `--hyper` (`shared/hyper.md` §1).
 
 ## Order
 
-The order validates: facts are verified before anyone drafts on them, and nothing is published before the gate and the yes.
-1. **Intake**: the request verbatim; type **bug** (something worked or should work and does not), **story** (new or changed behaviour for a user) or **task** (anything else, on the story template); the tracker is the `tracker` binding (in `<project_file>`, which `node "$EOS_CORE/tools/which-lite.mjs"` prints). None bound, or "no tracker": draft only, no Dedup and no Publish.
-2. **Dedup** in the bound tracker (open and recently closed, by the symptom's or outcome's words), then **Recon** (the stamp and its pointers), then **Clarify** (draft now, or ask).
-3. **Draft** in the schema's order from the type's template, to the file the owner named or the sheet; then the quality gate.
-4. **Approve**: one sheet in the owner's language, its facts labelled (`shared/sheets.md` Labels); without a tracker, the sheet is the hand-back.
-5. **Publish** through the `tracker` binding with the context's own account ([R-ACCT-01]): one Markdown body with the fixed H2 sections plus the native fields the tracker reference maps; read it back (Done when 2); then the run note, with the new ticket key as subject.
+Verify before you draft, and publish only after the quality gate and the owner's yes: Dedup, Recon and Clarify come before the Draft because every consumer acts on what the draft states, and the gate and the yes come before Publish because a published ticket reaches other people.
+- The tracker is the `tracker` binding (in `<project_file>`, which `node "$EOS_CORE/tools/which-lite.mjs"` prints). None bound, or "no tracker": draft only, no Dedup and no Publish, and the sheet is the hand-back.
+- Publish with the context's own account ([R-ACCT-01]): one Markdown body with the fixed H2 sections plus the native fields the tracker reference maps; then the run note, with the new ticket key as subject.
 
 ## Know-how
 
 - Read `references/tracker-jira.md` or `references/tracker-clickup.md`, the bound one, before Dedup and again before Publish.
 - Read `references/recon.md` when you stamp the draft and verify its pointers, and `references/clarify.md` with `assets/clarify-stop.md` when a question may block.
+- Read `references/ticket-schema.md §5` when you take the request and pick its type (bug, story or task).
 - Read `references/ticket-schema.md` and `assets/ticket-bug.md` or `assets/ticket-story.md` when you draft.
 - Read `references/quality-gate.md` when the draft is written, and `assets/approval-sheet.md` when you write the sheet.
 

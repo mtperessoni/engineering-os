@@ -43,5 +43,11 @@
   ],
   "product": [
     { "read": "references/product-docs.md" }
+  ],
+  "e2e-kit": [
+    { "read": "references/architecture.md", "section": "Where the kit lives" }
+  ],
+  "product-ticket": [
+    { "read": "references/ticket-schema.md", "section": "5" }
   ]
 }

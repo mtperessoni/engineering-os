@@ -4,7 +4,7 @@ Read when: you start the lens passes of step 14 for the first time in a session,
 
 Each pass reads the change map and the code at the head. Something a pass notices becomes a candidate (step 15) only when you can write its failure path: the input or state, and the wrong outcome it produces.
 
-**Order.** Correctness and tests come first, because a defect there is what the author most needs to hear. Design comes last among the core passes, because its findings rarely block. Run all the passes in one context, so each pass can reuse what the earlier ones read.
+Cover each lens below; the project's lens file adds its own. Run all the passes in one context, so each pass can reuse what the earlier ones read.
 
 ## Core passes
 
@@ -26,7 +26,7 @@ What each pass must cover here, beyond a reviewer's usual checks and the areas o
 ## Project lenses
 
 The project's lens file (`<Vault>/` + the `review.lenses` binding) lists lenses, the paths that trigger each, and the questions each adds.
-- Apply every lens whose triggers match a changed path, after the core passes.
+- Apply every lens whose triggers match a changed path.
 - Name the lenses applied on the sheet.
 - With no lens file, the sheet says "core passes only" under Defaults taken.
 
