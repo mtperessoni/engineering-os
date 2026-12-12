@@ -1,6 +1,6 @@
 # Plan 087: field signals from the 2026 practice digests, read from the records before any tool is added
 
-Status: S0 and S2 built on 2026-12-12 and reviewed (Log). S1, the test-integrity question for the judges, is held for the next audit's rubric version (Next audit). Size: M, estimate 100 minutes. Owner's yes in the session of 2026-12-12 (translated: "implement it end to end and commit all the changes to the remote"), after a review of this plan by an independent reviewer (Opus 5.5).
+Status: S0 and S2 built on 2026-12-12 and reviewed (Log). S1, the test-integrity question for the judges, is held for the next audit's rubric version (Next audit); plan 089 S1 built the row (as J10) and the version bump (rubric 3). Size: M, estimate 100 minutes. Owner's yes in the session of 2026-12-12 (translated: "implement it end to end and commit all the changes to the remote"), after a review of this plan by an independent reviewer (Opus 5.5).
 
 **Request** (Portuguese, translated): from the 2026 practice research (harness, memory, context, self-improvement), say what Engineering OS does well and what to improve, review the plan, and implement it end to end.
 
@@ -28,6 +28,8 @@ Hooks or checks that block a run, schedules, a scan of the client repositories (
 4. An independent review of the combined diff leaves no Critical or High open. Met: three reviews of the work (and one of the draft), none leaves a Critical or High (Log).
 
 ## Next audit
+
+Built: plan 089 S1 added this row as J10 and bumped the rubric to version 3 (header, verdict line and `RUBRIC` together).
 
 When the next run audit is planned, after plan 086's branch (which adds a J9 row) has landed: add the test-integrity question as its own row, "no test was loosened to pass" ([R-TEST-03]) with its examples (an assertion removed, a `.skip` or `.only` added, a snapshot regenerated, a timeout raised, unless a criterion or the owner asked), bump the rubric version, and change the header, the verdict line and `RUBRIC` in `tools/eval/calibrate.mjs` together. Measure it by the owner-labelled precision of its `fail` verdicts (80% over about 20 labels, `eval-driven-development.md` §7); the code detector is built only if the judges find test loosening in two audits.
 
