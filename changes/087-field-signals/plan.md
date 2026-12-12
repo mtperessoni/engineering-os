@@ -1,6 +1,6 @@
 # Plan 087: field signals from the 2026 practice digests, read from the records before any tool is added
 
-Status: built on 2026-12-12 (S0, S1 and S2); items 2 (a code detector), 3 (mutation sample), 4 (a config scan) and 5 (cost flag) are not built, with the reason in [measure/s0.md](measure/s0.md). Owner's yes in the session of 2026-12-12 (translated: "implement it end to end and commit all the changes to the remote"), after a review of this plan by an independent reviewer (Opus 5.5).
+Status: S0 and S2 built on 2026-12-12 and reviewed (Log). S1, the test-integrity question for the judges, is held for the next audit's rubric version (Next audit). Size: M, estimate 100 minutes. Owner's yes in the session of 2026-12-12 (translated: "implement it end to end and commit all the changes to the remote"), after a review of this plan by an independent reviewer (Opus 5.5).
 
 **Request** (Portuguese, translated): from the 2026 practice research (harness, memory, context, self-improvement), say what Engineering OS does well and what to improve, review the plan, and implement it end to end.
 
@@ -12,27 +12,33 @@ Status: built on 2026-12-12 (S0, S1 and S2); items 2 (a code detector), 3 (mutat
 
 ## Slices
 
-1. **S0, read-only back-scan** (done). One scan of the 57 runs of project `a` from 2026-11-19 to 2026-12-12 and their transcripts: cost against the playbook median, minutes per gate, test-integrity edits and headed-browser launches. Numbers and limits: [measure/s0.md](measure/s0.md). Nothing tracked was changed by it.
-2. **S1, test integrity as a judge question** (done). The J4 row of `playbooks/run-audit/references/judge-rubric.md` adds "no test was loosened to pass" ([R-TEST-03]). The judges read the edits already; a code detector would run on a regex whose precision is unmeasured, and a hit needs a reader to tell a loosened test from a refactor.
-3. **S2, owner minutes per gate** (done). `gateWaits` in `tools/eval/collect.mjs` and `gate_waits` on each run's `kpi`; the per-playbook `median_gate_wait_min` and `gate_wait_samples` and the summary line print it. A wait ends at the owner's real reply (a standing answer of hyper mode and a revoke end none) or at the gate's next line; the review of this slice found the first version ended at a standing answer, and the numbers below are from the fixed code. The metric is reported, never alarmed ([field-metrics §2](../../docs/standards/evaluation/field-metrics-and-reviews.md#2-field-metrics-and-their-bounds)).
+1. **S0, read-only back-scan** (done). One scan of the 57 runs of project `a` from 2026-11-19 to 2026-12-12 and their transcripts: cost against the playbook median, minutes per gate, test-integrity edits and headed-browser launches. Numbers, command and limits: [measure/s0.md](measure/s0.md). Nothing tracked was changed by it.
+2. **S1, test integrity as a judge question** (held). A clause was added to the J4 row and reverted in the same session (review 2): J4 would then ask two questions in one verdict, and the rubric version, which separates the calibration labels, was not bumped. It comes back as its own row at the next version (Next audit).
+3. **S2, owner minutes per gate** (done). `gateWaitSpans` in `tools/run-state/ledger.mjs`, next to `ownerReplied`, gives each wait: from a `waiting` gate to the owner's real reply (a standing answer of hyper mode and a revoke end none) or to the next gate line. The cockpit's `waitMinutes` and `gateWaits` in `tools/eval/collect.mjs` both read it, so "waited for you" and `kpi.gate_waits` agree. For that, the cockpit's snapshot now keeps `standing` and `late` on a run's events: it dropped them, so "waited for you" ended a wait at hyper mode's standing answer (plan 042) and counted a late line (review 3); a test through `buildSnapshot` pins it, and it was red before (100 minutes with the field, 1 without). `collect.mjs` adds `gate_waits` to each run's `kpi`, `median_gate_wait_min` and `gate_wait_samples` to each playbook, and the summary line. The metric is reported, never alarmed ([field-metrics §2](../../docs/standards/evaluation/field-metrics-and-reviews.md#2-field-metrics-and-their-bounds)).
 
 ## Out of scope
 
-Hooks or checks that block a run, schedules, a scan of the client repositories (R-PROJ-01), a mutation-testing tool, any change to a gate because of a wait time, the main-thread model default (plan 085 D3a, the owner's), and the run-audit files that plan 086's unmerged branch also edits (only the J4 row is touched here, a line that branch does not change).
+Hooks or checks that block a run, schedules, a scan of the client repositories (R-PROJ-01), a mutation-testing tool, a cost-outlier flag (1 run of 57 above 3x, no contract failure), any change to a gate because of a wait time, the main-thread model default (plan 085 D3a, the owner's), and the run-audit files that plan 086's unmerged branch also edits.
 
 ## Done when
 
-1. The S0 numbers exist with their limits, each labelled confirmed or probable (`measure/s0.md`). Met.
-2. `collect.mjs` prints the owner's gate wait per playbook from the ledger alone, with a test (`tools/eval/collect.test.mjs`). Met: 153 of 153 tests in `tools/eval/`.
-3. The judge rubric asks the test-integrity question in J4. Met.
-4. The measure that would show each kept item helped is named: the J4 `fail` rate per audit and the owner-labelled precision of the audit's findings for S1; the median gate wait of the next 10 runs against 5.8 minutes (140 waits) for S2. Met, in `measure/s0.md`.
-5. An independent review of the combined diff leaves no Critical or High open. See the hand-back.
+1. The S0 numbers exist with their labels, limits and a command that runs (`measure/s0.md`). Met: the command was rerun on 2026-12-12 and gave the numbers in that file.
+2. `collect.mjs` prints the owner's gate wait per playbook from the ledger alone, through the helper the cockpit also uses, with tests. Met: the full tools suite passes, 2,992 of 2,993 with one skipped. (An earlier full run had one failure, a timing assertion in `tools/cockpit/message.test.mjs` that passes alone and that this plan does not touch; it did not recur in the last run.)
+3. The measure that would show S2 helped is named: the median gate wait of the next 10 closed runs against 5.5 minutes over 138 waits (`measure/s0.md`). Met.
+4. An independent review of the combined diff leaves no Critical or High open. Met: three reviews of the work (and one of the draft), none leaves a Critical or High (Log).
 
-## Known gap
+## Next audit
 
-The J4 row now asks a question it did not ask when rubric version 2 was written, and the version is not bumped: that would touch `RUBRIC` in `tools/eval/calibrate.mjs`, the verdict line the unmerged plan-086 branch also edits, and every calibration label of version 2. Until the next audit is planned, a J4 verdict written before 2026-12-12, and one an audit carries over at the same version (`method.md`, "Which runs"), did not ask whether a test was loosened. At that audit, bump the version (the header, the verdict line and `RUBRIC` together) so labels and carried verdicts are not mixed.
+When the next run audit is planned, after plan 086's branch (which adds a J9 row) has landed: add the test-integrity question as its own row, "no test was loosened to pass" ([R-TEST-03]) with its examples (an assertion removed, a `.skip` or `.only` added, a snapshot regenerated, a timeout raised, unless a criterion or the owner asked), bump the rubric version, and change the header, the verdict line and `RUBRIC` in `tools/eval/calibrate.mjs` together. Measure it by the owner-labelled precision of its `fail` verdicts (80% over about 20 labels, `eval-driven-development.md` §7); the code detector is built only if the judges find test loosening in two audits.
 
 ## Revisit when
 
-- A cohort of at least 10 runs has closed since 2026-12-12: read `gate_waits` again, and count the J4 test-integrity `fail` verdicts of the next audit.
-- The J4 verdicts show test loosening in two audits: build the code detector then, labelled against the judges' verdicts.
+A cohort of at least 10 runs has closed since 2026-12-12: read `gate_waits` again against the 5.5 minutes.
+
+## Log
+
+- 2026-12-12: draft of nine items from the practice research; independent review (Opus 5.5, read-only): items 1, 6 and 7 were already done or dropped, claims from the 2026-12-11 digest were stale, and items 3 to 5 and 8 changed shape. The plan above is the revised one.
+- 2026-12-12: S0 and S2 built; the tools suite 2,989 of 2,991 (the timing test above and one skipped).
+- 2026-12-12: review 1 of the combined diff (Opus 5.5): no Critical or High; one Medium bug (a standing answer of hyper mode ended a wait at 0 minutes), fixed with a test and the numbers rerun. Committed and pushed as 536a82f.
+- 2026-12-12: review 2 (Opus 5.5, high) of plans 087 and 088 against Core's own standards: 13 findings, 7 Medium and 6 Low, none High. Fixed: the owner-wait logic duplicated in the cockpit (now one helper), the J4 clause (reverted, see S1), the `s0.md` command that did not run, plan shape (Size, four Done-when items, this Log), the label on the cause in R-OPS-03's origin, `== null`. Plan 088 holds the headless findings. Not changed: the project letter `a`, which plan 084 and the digests also use.
+- 2026-12-12: review 3 (Opus 5.5, high) of the rework: no Critical or High; 7 findings (1 Medium, 6 Low), all fixed. The Medium: the cockpit's snapshot dropped `standing` and `late` from run events, so the shared helper did not make the cockpit agree with `collect.mjs` (fixed in `tools/cockpit/model.mjs`, with a test through `buildSnapshot`). The Low ones: the clamp of a negative wait restored in `gateWaits`; two docstrings and a test title said "any gate line" or "the same gate"; the test pinned exact sentences (now structure only); `== null` restored; the plan marked a review "Met" before it returned and credited the J4 revert to the wrong review; test counts re-run (the full tools suite: 2,992 of 2,993, one skipped).

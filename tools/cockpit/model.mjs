@@ -499,7 +499,7 @@ export function buildSnapshot(opts) {
     subjects: [...subjects.values()].sort((a, b) => ms(b.last) - ms(a.last)),
     sessions,
     // `dir` stays for the server's file reader; the page never receives it (serve.mjs lite and /api/run drop it).
-    runs: runs.map(({ events, ...r }) => ({ ...r, events: events.map(({ ts, kind, step, id, result, sheet, item, action, target, status, claim, session, milestone, summary }) => ({ ts, kind, step, id, result, sheet, item, action, target, status, claim, session, milestone, summary })) })),
+    runs: runs.map(({ events, ...r }) => ({ ...r, events: events.map(({ ts, kind, step, id, result, sheet, item, action, target, status, claim, session, milestone, summary, standing, late }) => ({ ts, kind, step, id, result, sheet, item, action, target, status, claim, session, milestone, summary, standing, late })) })),
     alerts,
     alerts_quality: life.quality,
     alerts_resolved: life.resolved,

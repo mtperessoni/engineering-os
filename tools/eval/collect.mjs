@@ -20,7 +20,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parse } from '../lib/yaml-subset.mjs';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
-import { readLedger, ownerReplied } from '../run-state/ledger.mjs';
+import { readLedger, gateWaitSpans } from '../run-state/ledger.mjs';
 import { auditRun } from '../run-state/audit.mjs';
 import { kpiRow } from '../run-state/kpi.mjs';
 import { labelProblems, ledgerIds, ledgerKinds, outsideList, uncitedEvidence } from '../run-state/checks.mjs';
@@ -154,20 +154,11 @@ export function phaseMinutes(entries, playbook) {
   return out;
 }
 
-/** Minutes the owner took at each gate (plan 087): from a `gate` line with result `waiting` to the first owner reply
- *  (`ownerReplied`: not a standing answer, which hyper mode writes at once, and not a revoke) or the next line of the same
- *  gate id after it, whichever comes first. A gate nobody answered, a line with no time and a late line (plan 073) are skipped.
- *  The wait includes any time the owner was away, so read it as a median per gate, never a sum. Known limit: a gate left open
- *  ends at a later gate's reply, and a gate asked twice with no reply between gives two samples. */
+/** Minutes the owner took at each gate (plan 087): the closed spans of `gateWaitSpans` (ledger.mjs), which end at the owner's
+ *  real reply or at the next gate line that is not `waiting`. A wait still open at the last line is left out. The wait includes any time the owner
+ *  was away, so read it as a median per gate, never a sum. */
 export function gateWaits(entries) {
-  const lines = entries.filter((e) => e.late !== true && !Number.isNaN(ms(e.ts)));
-  const out = [];
-  lines.forEach((e, i) => {
-    if (e.kind !== 'gate' || e.result !== 'waiting') return;
-    const end = lines.slice(i + 1).find((x) => ownerReplied(x) || (x.kind === 'gate' && x.id === e.id));
-    if (end) out.push({ id: e.id, min: Math.round(Math.max(0, ms(end.ts) - ms(e.ts)) / 6000) / 10 });
-  });
-  return out;
+  return gateWaitSpans(entries).filter((s) => s.to != null).map((s) => ({ id: s.id, min: Math.round(Math.max(0, s.to - s.from) / 6000) / 10 }));
 }
 
 // Plan 077 slice 3 (M4): the windows between a playbook's gates, for the per-phase cost of the derived line. A phase is named

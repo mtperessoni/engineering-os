@@ -889,6 +889,25 @@ const quoted = (v) => `"${String(v).replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\
 const LONG_SILENCE_MS = 2 * 60 * 60000;
 export const ownerReplied = (e) => e.kind === 'answer' && e.standing !== true && e.item !== 'revoked';
 
+/** The owner's waits in a run's ledger lines (plan 087): each `waiting` gate until the owner's real reply (`ownerReplied`) or
+ *  the next gate line that is not `waiting`, whichever comes first; a `waiting` line while one is open does not restart it
+ *  (the wait counts under the first gate's id). A line with no
+ *  time and a late line (plan 073: its time is when it was written) are skipped. `to` is null for a wait still open at the last
+ *  line. The cockpit's "waited for you" (its snapshot keeps `standing` and `late` on each event for this) and `collect.mjs`'s
+ *  `gate_waits` both read it, so the two agree. */
+export function gateWaitSpans(entries) {
+  const out = [];
+  let open = null;
+  for (const e of entries ?? []) {
+    const at = Date.parse(e.ts);
+    if (e.late === true || !Number.isFinite(at)) continue;
+    if (e.kind === 'gate' && e.result === 'waiting') { open ??= { id: e.id, from: at }; continue; }
+    if (open && (ownerReplied(e) || e.kind === 'gate')) { out.push({ ...open, to: at }); open = null; }
+  }
+  if (open) out.push({ ...open, to: null });
+  return out;
+}
+
 /** The run's clock (run contract §6): minutes from `started` to `end`, less the time nobody could work on the run: the gap
  *  after a `waiting` gate line, the gap before a session new to the run takes over, and any silence past two hours. Without
  *  this a run resumed the next day was over budget at its first check. `session` is the session asking, for the stretch

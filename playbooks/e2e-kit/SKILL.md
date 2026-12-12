@@ -37,7 +37,7 @@ metadata:
 - No write to a deployed environment beyond signing in, except a promotion's tagged and swept writes the G-KIT sheet named (`references/harvest.md` §4), because other people's data lives there. Prose only.
 - A defect a spec finds is reported for a delivery, never fixed here ([R-SCOPE-03]). Prose only.
 - An installed kit's `node_modules` changes only in `build`, or in a `harvest` when the template's `package.json` moved, asked on the G-KIT sheet, because another session's run may be using it. Prose only.
-- Runs are headless ([R-OPS-03]): the template's config sets `headless: true`, pinned by `tools/playbooks/e2e-kit-skill.test.mjs`; a spec config you write or copy elsewhere does the same, never a variable or a "first run headed" step that defaults to a window, and a window only when the owner asks to watch in the session.
+- Runs are headless ([R-OPS-03]): the template's config sets `headless: true`, pinned by `tools/playbooks/e2e-kit-skill.test.mjs`; a config written elsewhere is headless too (prose only).
 
 ## Gotchas
 
