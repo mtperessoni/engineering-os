@@ -50,7 +50,7 @@ metadata:
 1. **The review sheet** (G3.1). The request is the yes for a read-only review, so there is no go-ahead sheet; the sheet's answers govern only outward actions. It ignores `--hyper` (`shared/hyper.md` §1).
 2. **Posting** (G4.1): each item waits for its own answer.
 
-Ask at once ([R-ASK-01]) when the round would pass the cap or the previous round ended in a `stop` ([R-REV-01]; read the round step of `references/phases/p1-p3-find-refute.md` when you word that ask), or the PR or branch cannot be reached after one retry (ask for the branch name or a patch file). `elapsed_min` past `stop_at_min` is `X-BUDGET` of `shared/exceptions.md`, handled as `docs/standards/working-defaults.md` §1 says; when the review goes on, the sheet's Time line says so too. Information missing before the sheet takes a default, listed under Defaults taken (contract §8).
+Ask at once ([R-ASK-01]) when the round would pass the cap or the previous round ended in a `stop` ([R-REV-01]; read the round step of `references/phases/p1-p3-find-refute.md` when you word that ask), or the PR or branch cannot be reached after one retry (ask for the branch name or a patch file). `elapsed_min` past `stop_at_min` is `X-BUDGET` of `shared/exceptions.md`, handled as `docs/standards/working-defaults.md` §1 says; when the review goes on, the summary message's Time line says so too. Information missing before the sheet takes a default, listed under Defaults taken (contract §8).
 
 ## S0 Scope and project
 

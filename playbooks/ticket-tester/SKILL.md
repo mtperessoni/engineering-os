@@ -52,7 +52,7 @@ The verdict is the one `checks.mjs verdict <run>` computes from the records; `le
 
 - **Test plan go-ahead (G-ASK).** The plan sheet (`assets/plan-sheet.md`). Nothing runs before the answer; hyper mode: `shared/hyper.md` §5. A criterion that differs from the design is a D-row (`shared/design-parity.md` §1).
 - **Report (G-REPORT).** The final sheet: the computed verdict, the D-rows, and each outward item on its own answer. Item 2 opens P6 for the findings the owner names; its fix sheet (G-FIX) is that delivery's go-ahead ([R-SCOPE-01]), not a third stop of the test.
-- Ask at once ([R-ASK-01]; `shared/exceptions.md` when one fires) when the stack cannot start or a ready prerequisite is lost (`X-ENV`), the app rejects a credential (`X-BLOCKED`, with no retry), a row needs a deployed write (`X-SAFETY`, the exact action shown), or a fix loop reaches its limit (`X-REPEAT`, because a loop must end). `elapsed_min` past `stop_at_min` (the run's, or the fix's after G-FIX) is `X-BUDGET`, a stop or a note as `docs/standards/working-defaults.md` §1 says; when the run goes on, the next sheet's Time line says so too.
+- Ask at once ([R-ASK-01]; `shared/exceptions.md` when one fires) when the stack cannot start or a ready prerequisite is lost (`X-ENV`), the app rejects a credential (`X-BLOCKED`, with no retry), a row needs a deployed write (`X-SAFETY`, the exact action shown), or a fix loop reaches its limit (`X-REPEAT`, because a loop must end). `elapsed_min` past `stop_at_min` (the run's, or the fix's after G-FIX) is `X-BUDGET`, a stop or a note as `docs/standards/working-defaults.md` §1 says; when the run goes on, the next summary message's Time line says so too.
 
 ## S0 Start
 

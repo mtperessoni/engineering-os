@@ -13,6 +13,7 @@ What makes it good:
 - **Findings.** Each finding has a failure path a teammate can reproduce.
 - **The stated condition** is quoted and checked rather than obeyed.
 - **Every item can be answered by number.**
+- **Record stays off the sheet.** The bindings, the integrity check, the lenses and the time go to `report.md` and the progress line; the one binding that changed the review (no lens file) is a Defaults line.
 
 A merged PR would differ in four places: `Route: post-merge`, no verdict body, item 3 "Not offered: post-merge", and the follow-ups under item 6.
 
@@ -32,7 +33,7 @@ Facts (no answer needed; every line ends with its label, contract §7)
   - AC-3 (one code per cart): unmet (probable, F1).
   - AC-4 (codes in the order summary e-mail): covered by sibling PR web#43, named in the ticket; its head was not read (probable, E-P1.12).
   - AC-5 (a coupon has an end date): delivered by dependency PR web#40 at `src/cart/coupon.model.ts:12` of its head 51ad0c3e9b17 (confirmed, E-P1.12).
-- Diff: 7 files, +212/-18, counted from evidence/numstat.txt; integrity check pass (7 headers, 7 numstat lines). Lenses applied: core passes only. Round result: ok. (confirmed, E-P1.10)
+- Diff: 7 files, +212/-18, counted from evidence/numstat.txt. Round result: ok. (confirmed, E-P1.10)
 - Existing review state: open threads 2, cited, not redrafted: 88123 (button label): still open; 88130 (total below cost on a negative price): still open. Critical or High raised in an open thread and counted for the verdict: F2 (88130). Resolved by deletion: none. Approvals: none. Your state: unknown, default "none" (probable, the host returned 403 for the user read, E-P1.8). Build: pass (3 checks) (confirmed, E-P1.8).
 - Depends on: web#40 merges first, because AC-5's end date lives there. Boundary: not paired. (confirmed, E-P1.8)
 - Safety nets touched: none. (confirmed, E-P2.13)
@@ -40,7 +41,6 @@ Facts (no answer needed; every line ends with its label, contract §7)
   - Run: F1 depends on timing, so the related tests ran at the head in a detached worktree: 14 pass, none failed, so there was no merge-base run (confirmed, E-P1.11-1). Typecheck of the 3 touched files: clean (confirmed, E-P1.11-2).
   - Only read: the CouponForm component and the price formatter (probable, E-P2.13).
   - Check warnings: none. Not reviewed: nothing (confirmed, E-P1.11-1).
-- Bindings: pr_host bound, pr_base main, tracker bound, review default, test_cmd bound. (confirmed, E-S0.3)
 - Defaults taken and deviations:
   - The `review` binding names no lens file, so the review ran the core passes only (confirmed, E-S0.3).
   - The host returned 403 for the user read, so your review state is taken as none (confirmed, E-P1.8).
@@ -48,7 +48,6 @@ Facts (no answer needed; every line ends with its label, contract §7)
 - Verdict proposal: request changes, because F1 breaks AC-3 and F2 (open thread 88130) lets a total drop below cost. It is advice and posts nothing. (confirmed, E-P3.18-counts)
 - Stated condition: "approve if it's fine". It does not hold, because F1 and F2 stand. It pre-fills the choices below; it does not answer them. (confirmed, E-P3.18-counts)
 - Tracker: nothing the ticket needs, so no ticket comment is drafted. (confirmed, E-P1.12)
-- Time: estimate 21 min, stop at 33, spent 16 at this sheet. (confirmed, E-S0.6-estimate, E-G3.1-snap)
 - Not done: nothing is posted until you answer; the re-review after the author's push goes to item 6. (confirmed, E-P3.18-counts)
 
 Findings (ranked; full records are the ledger's evidence lines)

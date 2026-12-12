@@ -3,14 +3,12 @@
 {Hyper mode only (`references/go-ahead-to-finish.md` §1), one of: "Hyper: going ahead with the recommended answers; reply to stop or change (confirmed, E-G2)" | "Hyper mode paused: {each stop that holds} (confirmed, E-G2). Waiting for your answer."}
 
 Facts (no answer needed)
-{Labels: `shared/sheets.md`, Labels.}
+{Labels: `shared/sheets.md`, Labels. The IDs: `references/evidence-ids.md`. The fidelity of each ticket item, the repositories and bases, and the planned outward actions are the run's record (`assets/closing.md`, Go-ahead record), not lines here.}
 - Reproduction: {method}, evidence/repro/{file}, red {k}/{N} at {sha12}: expected {value}, actual {value}{; forced condition: what} ({label}, E-G1). {Static path: not run or not reproduced, G-REPRO answer B; every cause below stays probable until the regression test fails as predicted.}
-- Fidelity: {per item of the intake's Items table: ID performed as quoted | ID deviates: what differs, accepted by {answer line: sheet/item, verbatim}}; judge {all performed | the lines the owner answered} ({label}, E-G1).
 - Diagnosis: {root cause}, confidence {low | medium | high} ({label}, E-S13-n).
   - Refuted: {candidate ({label}, {evidence ID})}; {next candidate ({label}, {evidence ID})}.
   - Attribution: {pre-existing | introduced: {commit or change}}, {layer}, {repository} ({label}, E-S14). {When the forced input came from the ticket's own capture: "input from the ticket's capture, not an independent check", and the label is probable.}
 - Ticket claims checked: {claim: holds | wrong ({label}, {evidence ID})} | none ({label}, E-S4).
-- Repositories and bases: {repo: pr_base (binding | default) at {sha12}, fetched {age}} ({label}, E-S5).
 - Fix map:
   | Fix | Cause it removes | Recommended option (item 2) | Files | Regression test (promoted path) | Min | Label |
   |---|---|---|---|---|---|---|
@@ -20,8 +18,7 @@ Facts (no answer needed)
 - Depth: {the ceremony proposed (QA scope, a research subagent, owner questions) and why, from the layers, shared components, data and repositories the fix reaches; the proof bars stay whole} ({label}, {evidence ID}).
 - Safety net touched (guardrail, alarm, rollback switch, tenant configuration; R-SAFE-01): {no | yes: which, how} ({label}, {evidence ID}).
 - {Only with an item} Outside the project: {producer or dependency: what the fix needs from it, owner {team}, meanwhile {stub | handoff | wait}; state {state}} ({label}, {evidence ID}).
-- Planned outward actions, decided only at the ship sheet: {push and PR per repository; ticket comment | no ticket comment: no tracker bound} ({label}, E-S3).
-- Defaults taken and deviations: {the lines of `ledger.mjs defaults <run>`, as printed, each with ({label}, {evidence ID}); other missing item: default, resting on {the fact: a 403} ({label}, {evidence ID})}; {deviation: step changed or skipped: why ({label}, {evidence ID})} | none ({label}, E-S3).
+- Defaults taken and deviations: {each default the owner may want to change (a base, environment, identity or role, tenant or repository, a pr_base that is a default), with the fact it rests on ({label}, {evidence ID})}; {each deviation: step changed or skipped: why ({label}, {evidence ID})}; {the other {n} lines of `ledger.mjs defaults <run>` ({label}, E-S3)} | none ({label}, E-S3).
 - Other findings, not in this fix: {none | finding, estimate} ({label}, {evidence ID}).
 
 Choices, as defaults (answer only the numbers you change). Each item ends `Default {letter}: {one-line reason}`, except items 0, 5, 6 and 8, which the owner decides.

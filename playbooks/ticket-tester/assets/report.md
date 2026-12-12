@@ -6,7 +6,7 @@
 {done | partial | abandoned}. Verdict {FAIL | BLOCKED | PASS WITH NOTES | PASS}{ (partial: …)}, recomputed after the design answers. ({confirmed}, E-{id})
 
 ## Facts
-- Subject commits, the base, and the environment with the commit it served. ({confirmed}, E-{id})
+- Subject commits, the base, and the environment with the commit it served, its flags and identities (by variable name). ({confirmed}, E-{id})
 - Matrix counts: criteria by status; QA findings by severity and cause. ({confirmed}, E-G-AC; after a fix, E-G-GREEN)
 - Checks with each failure's classification, and what was `not run` with its reason. ({confirmed}, E-G-BUILD; after a fix, E-G-GREEN)
 - Findings by severity, each with its row and reproduction (evidence/F<n>.md). ({confirmed | probable}, F{n})
