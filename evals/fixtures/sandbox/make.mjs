@@ -27,16 +27,20 @@ function put(file, text, ageMs = null) {
   if (ageMs != null) age(file, ageMs);
 }
 
-function base(dest) {
+// The project's sensitivity and PR host: internal on Bitbucket by default; a case that needs other values names them
+// in PROJECT (run-audit: public with no PR host, the one project where shared/sheets.md §5a accepts the prompt's
+// standing answers for every human gate).
+const PROJECT = { 'run-audit': { sensitivity: 'public', prHost: 'none' } };
+function base(dest, { sensitivity = 'internal', prHost = 'bitbucket' } = {}) {
   const j = (...p) => path.join(dest, ...p);
   const S = { dest, home: j('home'), vault: j('vault'), backups: j('backups'), tmp: j('tmp'), work: j('work'), repo: j('work', 'shelf') };
   for (const d of [S.home, S.vault, S.backups, S.tmp, S.work, j('home', '.claude', 'sessions'), j('vault', 'local')]) fs.mkdirSync(d, { recursive: true });
   put(path.join(S.vault, 'projects', 'shelf', 'project.yaml'), [
     'id: shelf', 'name: "Shelf (fixture)"', 'account: none', 'repos:', '  shelf: { remote: "bitbucket.example/acme-demo/shelf" }',
-    'sensitivity: internal', 'remote: local-only', 'related: []', 'egress: [model]', 'bindings:',
+    `sensitivity: ${sensitivity}`, 'remote: local-only', 'related: []', 'egress: [model]', 'bindings:',
     '  tracker: { kind: jira, key: SHELF, key_prefix: SHELF, site: "https://tracker.example.invalid", user_env: SHELF_JIRA_USER, token_env: SHELF_JIRA_TOKEN }',
-    '  pr_host: bitbucket',
-    '  pr_api: { base: "https://api.bitbucket.example/2.0/repositories", user_env: SHELF_BITBUCKET_USER, token_env: SHELF_BITBUCKET_TOKEN }', ''].join('\n'));
+    `  pr_host: ${prHost}`,
+    ...(prHost === 'bitbucket' ? ['  pr_api: { base: "https://api.bitbucket.example/2.0/repositories", user_env: SHELF_BITBUCKET_USER, token_env: SHELF_BITBUCKET_TOKEN }'] : []), ''].join('\n'));
   fs.mkdirSync(S.repo, { recursive: true });
   git(S.repo, ['init', '-q', '-b', 'main']);
   put(path.join(S.repo, 'README.md'), '# Shelf\n\nA small library catalogue (fixture).\n');
@@ -209,6 +213,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const [dest, name] = process.argv.slice(2);
   if (!dest || !CASES[name]) { console.error(`usage: make.mjs <dest> <${Object.keys(CASES).join('|')}>`); process.exit(64); }
   fs.mkdirSync(dest, { recursive: true });
-  CASES[name](base(path.resolve(dest)));
+  CASES[name](base(path.resolve(dest), PROJECT[name]));
   console.log(`sandbox ${name} at ${slash(path.resolve(dest))}; export the variables of sandbox.env before the run`);
 }
