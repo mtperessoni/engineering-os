@@ -68,7 +68,7 @@ test('every browser runs headless unless the owner asks to watch: in the rule an
   assert.match(read('_shared', 'qa.md'), /on top of the `shared\/brief-common\.md` Never block/);
 });
 
-// Owner request 2026-12-12 (plan 088): per-ticket spec configs defaulted to a window. The rule names the config once
+// Owner request 2026-12-12 (plan 090): per-ticket spec configs defaulted to a window. The rule names the config once
 // (core.md, its detail in browser-testing §3); each skill that drives a browser only cites it under its Hard limits.
 test('R-OPS-03 names the runner config once, and each skill that drives a browser cites it under its Hard limits', T, () => {
   assert.match(fs.readFileSync(path.join(CORE, 'rules', 'core.md'), 'utf8').split('\n').find((l) => l.startsWith('R-OPS-03:')), /runner config/);
