@@ -15,7 +15,7 @@ The tail of a run (the report, the label fixes, the final-message draft, the run
 
 ## 2. G-DOD
 
-**G-DOD (evidence).** Passes when every DOD-n of the playbook has an evidence ID in the ledger and H-1 to H-5 hold. Graded by `ledger.mjs validate` for H-1 to H-5 and the run's DoD table for the rest. On a fail, complete the item, or list it under Not done with outcome `partial`. Record: `E-G-DOD`, the DoD table in `report.md`.
+**G-DOD (evidence).** Passes when every DOD-n of the playbook has an evidence ID in the ledger and H-1 to H-5 hold. Graded by `ledger.mjs validate` for H-1, H-2, H-3 and H-5 (it prints H-4 as the run's own judgement) and the run's DoD table for the rest. On a fail, complete the item, or list it under Not done with outcome `partial`. Record: `E-G-DOD`, the DoD table in `report.md`.
 
 | ID | Run-hygiene item |
 |---|---|

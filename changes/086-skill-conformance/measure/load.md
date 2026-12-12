@@ -111,3 +111,7 @@ The plan's other targets, checked against these figures (probable, since SKILL c
 - e2e-kit, about 3,100: the 192-word preamble move gives 3,180.
 - product, about 2,050: holds (2,046 with §5, §6 and the intro).
 - pr-feedback, about 3,200: holds (3,916 − 699 for host §4 = 3,217).
+
+## After S8 (gates.md grew from 422 to 467 words)
+
+Meter figures (words, start, `start-load.mjs`) at the S8 commit: housekeeping 2,064; cron 1,413; alert-resolution 1,532; bug-resolution 6,036 (+ triggered); e2e-kit 3,173 (+ 177 read at Detect); doc-audit 3,118. Each is within 5% of the row above it; the three light playbooks that read `gates.md` at start gained 45 words (design review of S6 to S8, finding 4).
