@@ -83,14 +83,14 @@ Static targets are read from the repository with the Step 0 file set; field targ
 
 | Playbook | Baseline | Target | What moves |
 |---|---|---|---|
-| bug-resolution | 8,891 | about 7,900 (re-baselined by review: `run-clock` is already read "before the first gate that waits", `SKILL.md:112`, so that move saves nothing) | contract router and kinds list, `estimating` by section, `state.yaml` to a hand rewrite, SKILL cuts |
+| bug-resolution | 8,891 | about 7,300 (design review 1 doubted the `run-clock` move; Step 0 re-read it: `SKILL.md:112` also reads it "when you write the estimate", and the scope line writes one at the start, so the clause must name the go-ahead's estimate for the move to save its 624 words) | contract router and kinds list, `run-clock` to the first waiting gate and the go-ahead estimate, `state.yaml` to a hand rewrite, SKILL cuts |
 | feature-development | 7,792 | about 6,300 | as bug |
 | pr-review (GitHub) | 7,796 | about 5,750 | as bug, plus host §4 Writes before the first write |
 | ticket-tester (to the plan dispatch) | 7,758 (S0 4,012) | about 6,400 (S0 about 3,400) | as bug, start reads in one place |
-| doc-audit | 5,785 | about 4,550 | contract §9 table out of the start |
+| doc-audit | 5,706 (Step 0; 6,330 if `run-clock.md` counts, which its §9 table points to) | about 4,450 (§9 alone gives about 5,186; it also needs the other S7 cuts) | contract §9 table out of the start, kinds list, `state.yaml`, `run-clock` |
 | run-audit | 4,378 | about 3,650 | kinds list, `state.yaml`, `estimating` by section |
 | pr-feedback | 3,916 | about 3,200 | host §4 Writes before the first write |
-| e2e-kit | 3,372 | about 3,100 | architecture preamble to its reference |
+| e2e-kit | 3,372 | about 3,180 | architecture preamble to its reference |
 | product | 3,021 | about 2,050 | `product-docs.md` §5-§6 at start, the rest when writing |
 | the other six | 599 to 2,091 | unchanged | already under target |
 
@@ -136,6 +136,7 @@ Each slice is one delivery: its own scope line or sheet ([R-SCOPE-01]), one inde
    - **Done when:** a unit test red at the base shows `expected()` skipping a `debug.log` in `assets/`, `references/` and `_shared/`; the plugin build test is green; the logs are deleted once at the commit (a headless browser can write new ones later, which the installer now ignores).
    - Rollback: revert the commit; the logs are regenerable.
 2. **S2 The load meter** (about 45 min; code, report-only).
+   - The meter today runs only when `SKILL.md` has a `## S0` heading, which covers 7 of the 15 playbooks (Step 0, confirmed): it stops depending on that heading. It compares in words (the unit of `measure/load.md`) and shows the bytes/4 token estimate beside them, which runs at 1.58 tokens per word on these files, so the 6,000-token cap is about 3,790 words by the meter, not 4,500.
    - `check.mjs s0-load` and the `budget.test.mjs` diagnostic add every Know-how read whose condition says "when the run starts" or "before the first ledger line", following a second hop through `s0-start.md`, by section where named. Reads a tool or step triggers (the list in `measure/load.md`) are reported as a separate "triggered reads" figure, from a per-playbook list the meter reads, not discovered. Severity stays info/warn.
    - Coupling: `tools/doc-audit/check.test.mjs`, `tools/playbooks/budget.test.mjs`, `phase.mjs` section resolution; EFF-38's mechanism line becomes true.
    - **Done when:** a test red at the base shows a Know-how start read counted; for each playbook the meter's start figure plus its triggered-reads figure is within 5% of `measure/load.md` after the unit conversion it states; no new failing severity.
@@ -185,7 +186,7 @@ Each slice is one delivery: its own scope line or sheet ([R-SCOPE-01]), one inde
    - **Done when:** each moved block is named in its new home by a Know-how condition; the review cases hold at k=3 without the lens order; touched tests green.
    - Rollback: revert per playbook commit.
 8. **S7 Start load of the ledger playbooks** (about 90 min; eval about 45).
-   - Contract §4 kinds line cut (`--help` holds it, and the drift goes with it); `run-clock.md` unchanged for bug (it is already read before the first waiting gate; its trigger also covers the estimate, so Step 0 checks feature and the others before moving it); `estimating.md` §2-§3 at the scope line; `state.yaml` read before a hand rewrite of `repos` or `handoff`; doc-audit drops §9 from its start.
+   - Contract §4 kinds line cut (`--help` holds it, and the drift goes with it); `run-clock.md` read before the first waiting gate and when the go-ahead's estimate is written, not at the scope line (Step 0: saves 624 for bug and feature, 655 for pr-review and ticket-tester to the plan dispatch; run-audit never reads it); `estimating.md` stays whole (reading it by section saves at most 135 words, not worth a condition); `state.yaml` read before a hand rewrite of `repos` or `handoff`; doc-audit drops §9 from its start.
    - Host files by section, both hosts share the headings: §1-§3 and §5 before the first read, §4 before the first write (pr-review `s0-start.md:11`, pr-feedback `SKILL.md:58`, whose carve-out goes, bug and feature Know-how).
    - product reads `product-docs.md` §5-§6 at start, the rest when writing a document.
    - Coupling: `phase.mjs` and `know-how-reads.test.mjs` (sections exist), `feature-development-skill.test.mjs:55-56`, `budget.test.mjs`, the `run-contract.md` §9 rows, `cockpit/playbooks.test.mjs` (read counts, fixture-based, unaffected).
@@ -232,6 +233,7 @@ Each slice is one delivery: its own scope line or sheet ([R-SCOPE-01]), one inde
 
 ### Any time
 
+16a. **S11c Numbered steps of doc-audit, run-audit and the e2e-kit retro** (about 45 min; added by Step 0, which found them owned by no slice). `doc-audit` (`references/example-findings-sheet.md:39,41,57,81`, `references/method.md:71`), `run-audit` (`SKILL.md:51`, `references/method.md:33,41,44,53,54`) and the e2e-kit retro (`references/retro.md:65,69,71,79`, pinned by the e2e-kit retro test) cite numbered steps. Each becomes a condition or an outcome in prose; an ordered list stays only where its order validates (retro commits). Coupling: `e2e-kit-retro.test.mjs`, `audit-and-machine-skills.test.mjs`. **Done when:** no numbered step outside a narrow-bridge list in any playbook; touched assertions classed (principle 8).
 17. **S15 Field read** of the `eos-086` cohort at about 30 runs: fills the field rows of Targets.
 
 **Order and total**
@@ -343,3 +345,5 @@ Following outcome-contract §6 and 085's `measure/` method.
 [R-DEL-05]: ../../rules/index.md
 [R-GIT-01]: ../../rules/core.md
 [R-OPS-02]: ../../rules/delivery.md
+
+- 2026-12-12: Step 0 done (`measure/load.md`, `measure/inventory.md`). Findings taken into the plan: the s0-load meter runs for 7 of 15 playbooks only (it needs a `## S0` heading), so S2 drops that dependency; words are the unit and the meter's bytes/4 runs at 1.58 tokens per word (6,000 tokens is about 3,790 words by it); the `run-clock` move is worth 624 to 655 words for bug, feature, pr-review and ticket-tester (design review 1 doubted it; `SKILL.md:112` also reads it "when you write the estimate", so the clause names the go-ahead's estimate), so bug's target is about 7,300 again; doc-audit and e2e-kit targets corrected; S11c added for numbered steps no slice owned; the 1.5x rule has 18 restating lines in playbooks (12 for S3, 6 for S9).
