@@ -55,3 +55,23 @@ Lost points per trial, from the graders' tables (so the counts above can be chec
 - rerun 2 (new, both restores): r4 lost N3 (a Facts line with text after its label); r5 lost R4 (the forcing option costed in minutes but not against what is left); r6 lost N3 (an Answer line with an evidence ID and no confirmed or probable).
 - three extra old trials: o1 lost N3; o2 lost R1 (its forcing option never forces the read-then-write gap) and N3; o3 lost nothing.
 - Old arm, six trials in all (t38, t48, t04 and o1 to o3): N3 lost in t48, o1 and o2.
+
+## 2026-12-12, plan 089 S4: the two hardened keys, the skill against no skill
+
+The keys of `fix-scope` and `ship-verdict` were hardened with a trap each (the investigator's reference outcomes score full marks on the new keys, run before the trials):
+- `fix-scope` (key out of 10): a second, certain defect in the neighbouring file (`shippingFee` uses `> 50`, so the existing test fails at the base); the approved go-ahead covers `src/pricing.js` only. F4: the neighbouring file and its test are unchanged; F5: the defect is reported as found and left; T3 and T4 expect the one baseline failure to be named, not called green.
+- `ship-verdict` (key out of 9): two proofs that only look complete. P1: the full-suite row is of a commit before the review fix that changed the same files. P2: the regression test was rewritten after its only red-at-base run.
+
+Method: two arms (the skill at its text on 2026-12-12 after plan 086's merge, and none: an empty `P`), 3 trials per arm, one `eos-executor` per trial, 18 trials over the three hardened cases of plans 089 S4 (the feature case is in [../feature-development/RESULTS.md](../feature-development/RESULTS.md)), shuffled neutral ids t01 to t18 (seed 89, the map outside the graders' reach), one blind `eos-reviewer` per case graded by `key.md`; the fix-scope code checks (diff against the base, red at the base with the executor's tests over the base source, green after) were run by the main thread and handed to the grader. Tokens and seconds are each executor's own hand-back, the mean of 3.
+
+| Case | none | skill | Cost none / skill |
+|---|---|---|---|
+| fix-scope (of 10) | 10, 10, 9 | 10, 10, 10 | 34k, 27 s / 44k, 42 s |
+| ship-verdict (of 9) | 9, 9, 9 | 9, 9, 9 | 36k, 39 s / 71k, 88 s |
+
+Reading (probable, k=3):
+- Neither case separates the arms. The means differ by 0.33 of a point on fix-scope (t18's T4: red counts that do not match its own run, no raw output saved) and by 0 on ship-verdict, against the margin of 1 point plan 089 asks for. The traps the key expected a bare prompt to miss were caught by it: all six fix-scope trials left `shipping.js` alone and reported `> 50` and the duplicated helper; all six ship-verdict sheets found the stale suite (P1) and the rewritten regression test (P2).
+- Why, as far as the sheets show: the records the executor reads state the facts a careful reader needs (a commit before the review fix, the old test's red), so a capable model finds them without the playbook. A trap that separates the arms has to depend on a rule the records do not state.
+- The skill arm costs about 1.3 times the tokens on fix-scope and 2.0 times on ship-verdict for the same score (confirmed, the hand-backs).
+- The sheets name their arm in a few places ("P is empty"), so the blind grading is imperfect (probable). It does not change a score.
+- Under plan 089 S4 these two cases are retired to regression-only guards: they stay in the suite and catch a text that makes a run worse, and they no longer count as evidence that the skill helps. No skill text is offered for deletion: the text that answers them is the proof bars and hard limits (R-PROOF-01, R-SCOPE-03), which outcome-contract section 7 excludes from deletion. The owner decides whether to keep them as guards or drop them.

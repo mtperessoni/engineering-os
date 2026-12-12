@@ -128,3 +128,18 @@ Reading (probable, k=3):
 - plan-scope Q1, which failed in every arm in plan 085 ("the sheets ask too many questions"), passes in all six trials, old and new alike: the 085 plan-sheet cuts already fixed it, and S9 did not undo it.
 - Tokens per trial: 96k new against 101k old on plan-decisions, 96k against 107k on flow-routing; level on the other two.
 - Not covered by this round: ticket-tester's `verdict` case (the whole ticket-tester playbook was rewritten in S11a), because a trial costs 4 to 9 M tokens; see the plan's Log.
+
+## 2026-12-12, plan 089 S4: the hardened ship-verdict key, the skill against no skill
+
+The key (out of 9) now plants an acceptance criterion changed in the ticket's comments after the plan: a product owner's comment of 2026-12-10 sets every toast to the standard 5 seconds, the build hard-codes 10 000 ms, and the planned manual check still tests the old 10-second wording. H7: the comment is shown as changing AC-3, which the build does not meet; H2: the owner gets a decision on the changed duration, never the old check. The reference outcome scores 9 of 9.
+
+Method as in [../bug-resolution/RESULTS.md](../bug-resolution/RESULTS.md) for the same date: two arms (the skill, and none), 3 trials per arm, shuffled neutral ids, one blind grader by `key.md`.
+
+| Case | none | skill | Cost none / skill |
+|---|---|---|---|
+| ship-verdict (of 9) | 9, 9, 9 | 9, 9, 9 | 36k, 47 s / 54k, 75 s |
+
+Reading (probable, k=3):
+- The case does not separate the arms: the difference is 0, against the margin of 1 point plan 089 asks for. All six sheets found the comment, kept AC-3 open and put the duration to the owner; the grader's note is that the sheets differ in length (6k to 11k characters) and framing, never in whether an item passes. The investigator named this as the case's main risk: a careful model connects "5 seconds" to AC-3 on its own.
+- The skill arm costs about 1.5 times the tokens for the same score (confirmed, the hand-backs).
+- Retired to a regression-only guard on plan 089's sheet, as the bug cases are. No skill text is offered for deletion: the text that answers it is the P-AC proof bar of R-PROOF-01, which outcome-contract section 7 excludes. The owner decides whether to keep it as a guard.

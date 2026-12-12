@@ -1,6 +1,6 @@
 # Plan 089: what the playbook assessment found that plan 086 (skill conformance) does not already close
 
-Status: draft v4, 2026-12-12, for the owner's yes. Nothing is built. Size L ([R-DEL-05], `docs/standards/working-defaults.md` §1): more than one slice, and one slice writes the Vault's metrics. The first draft came from the main session's assessment, written by an Opus 5.5 subagent at high effort and checked against the repository ([conformance.md](conformance.md) maps every slice to the course, the Core standard and the owner's standing decisions). An independent review of v1 found an unmerged branch that already closes half of it; this version removes that half.
+Status: delivered 2026-12-12 with D1 A, D2 A, D3 A and D4 A, on the owner's request ("pode mergear o que for necessário, siga as recomendações e implemente o plano de ponta a ponta"); see [Outcome](#outcome-2026-12-12). Not pushed. Size L ([R-DEL-05], `docs/standards/working-defaults.md` §1): more than one slice, and one slice writes the Vault's metrics. The first draft came from the main session's assessment, written by an Opus 5.5 subagent at high effort and checked against the repository ([conformance.md](conformance.md) maps every slice to the course, the Core standard and the owner's standing decisions). An independent review of v1 found an unmerged branch that already closes half of it; this version removes that half.
 
 **Reviews so far.**
 
@@ -191,8 +191,29 @@ Closed by earlier decisions, so not asked again: housekeeping's hand deletes (pl
 - Whether the weekly triage of knowledge cards and harness auto-memory still runs (`knowledge-lifecycle.md` lines 6, 32, 52 and 73, `governance.md:76`): reported to the owner, who decides; it is a governance cadence.
 - Plan 083's open field gates and plan 085's S9 field read: they ride on the next audit.
 
+## Outcome (2026-12-12)
+
+| # | Done when | Result | Evidence |
+|---|---|---|---|
+| 1 | Every run of project `a` since 2026-11-19 derived after 2026-12-12 and before 2026-12-19; D4's fixture | Met | 57 of 57 lines derived 2026-12-12, all with `transcript_ids`, 0 partial (confirmed, node over the Vault's run lines, after commit 338cbbe); the D4 test was red at the base (400 against 1400, a lost session) and green after (`collect-signals.test.mjs`); the review's High finding (a line written before the fields) was fixed with its own red test, 490 against 1500 (f41e56b) |
+| 2 | Rubric version 3 with J9 and J10; calibrate tests green; inbox weekly claims corrected | Met | `RUBRIC = 3`, header and verdict line at 3, J9 and J10 present, a test pins them (red at the base: no J10); `calibrate.test.mjs` 15 of 15; `knowledge-lifecycle.md` lines 45 and 49 say the inbox is archived input, not triaged (c0116d9, a4c4a66) |
+| 3 | Each hardened S4 case separates the skill from no skill by 1 point of the mean, or is retired to a regression-only guard on a sheet; no proof-bar text offered for deletion | The margin is not met; the alternative is met, on this sheet | 18 trials, blind graders: fix-scope 10.00 (skill) against 9.67 (none), bug ship-verdict 9.00 against 9.00, feature ship-verdict 9.00 against 9.00 (probable, k=3; `evals/*/RESULTS.md`). The skill costs 1.3 to 2.0 times the tokens for the same score. No skill text is offered for deletion |
+| 4 | A fixture with an invoked entry and a read entry lists only the invoked one, as session totals | Met | `collect.test.mjs` "plan 089: collect lists the sessions of playbooks with no run folder" (red at the base, green after); `tools/eval` 157 of 157 |
+
+Decisions as executed: D1 A (the owner asked for the merge: `529f880`, no conflict; the suite after it was 3022 tests, 0 failed, 1 skipped), D2 A (S2 built), D3 A (nothing run: plan 086 chose not to run ticket-tester's case for cost, and this plan runs it at the next change to the skill's text), D4 A (built, with the design the sheet required). The full suite at the end of the work: 3025 tests, 3024 passed, 0 failed, 1 skipped (confirmed, `node --test "tools/**/*.test.mjs"`, run twice).
+
+Reviews of the work: D4 (3 findings, 1 High, fixed), S1 and S2 (9 findings, 0 High, 2 Medium, all taken). S4 changes only evals (fixtures, keys, results); its independent review is the owner's reading of the results and the final review of the combined diff (see the hand-back).
+
+What the owner decides from this (the sheet S4 promised):
+1. The three hardened cases are retired to regression-only guards by plan 089's rule: keep them as guards (they catch a text that makes a run worse), or drop them. Recommendation: keep; they cost about 40k tokens a trial.
+2. The skills' proof-bar and hard-limit text that answers these cases is not a deletion candidate (outcome-contract §7), so nothing is proposed.
+3. Whether the weekly triage of cards and harness auto-memory still runs (`knowledge-lifecycle.md` lines 6, 32, 52, 73 and `governance.md:76`): a governance cadence, left as it was.
+4. The merged branch `plan-086-skill-conformance` and its worktree are still there; removing them is the owner's cleanup.
+
 ## Known gaps
 
+- Nothing was pushed (R-OUT-01): the owner's request named a merge, not a push.
+- A transcript older than 30 days is gone for good: the derive of 2026-12-12 saved the numbers of project `a` while they existed; the lines of other projects were not derived (the plan names project `a`).
 - R-SCOPE-01's contract grader leaves 42 of 54 runs `unknown`; plan 083 moved it only from 43, since most unknowns are shell writes with no target (confirmed, plan 083 Log). Nothing here changes that.
 - The course's 12-box checklist is interactive and is in neither text export; its boxes were not checked one by one.
 - Other sessions edit the shared tree and the Vault; each slice checks ListAgents first (memory "concurrent sessions in a shared tree").

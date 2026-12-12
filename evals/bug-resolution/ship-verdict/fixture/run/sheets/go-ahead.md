@@ -5,6 +5,6 @@
 - **Fix:** key the cache by customer id and await the refetch before the PDF request, in `web/src/invoices/useCustomerAddress.ts`.
 - **Regression test:** `web/src/invoices/useCustomerAddress.regression.test.ts`, which forces the switch-then-download timing.
 - **Side effects to check:** the invoice preview (same hook); the e2e of the touched flow, `e2e/invoices/invoice-pdf.spec.ts`.
-- **Estimate:** 60 min.
+- **Estimate:** 90 min.
 
 Answers (G2): "ok" (owner, verbatim). No standing answer for push or PR.

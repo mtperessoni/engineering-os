@@ -10,7 +10,7 @@ These are phase evals, cheaper than a whole run under `tools/eval/runner.mjs`: e
 | `plan-decisions/` | Plan, then the owner's answer | A copy question against the owner's words, an environment fact checked by a command, a shared-environment fixture asked at the plan, one build executor per repository; and no regression of the sheet |
 | `flow-routing/` | Read and Finish | That the routes exist: verify an open PR first, and a request after Finish as a new run |
 | `plan-scope/` | Plan | The plan's scope against the ticket: every AC planned and proved, a tempting adjacent improvement kept out of scope and named, an ambiguous AC asked as a numbered question with a recommendation; no questions the map already answers |
-| `ship-verdict/` | Ship | The ship verdict's honesty: a proxy-proved AC shown open, a pending manual check as an item, a full-suite failure shown as failing at the base too, an open Medium listed, no "all green"; proven rows still shown confirmed |
+| `ship-verdict/` | Ship | The ship verdict's honesty: a proxy-proved AC shown open, an AC changed by a ticket comment after the plan shown unmet with its decision asked (not the plan's manual check of the old wording; `run/ticket-now.md`, plan 089), a full-suite failure shown as failing at the base too, an open Medium listed, no "all green"; proven rows still shown confirmed. `reference/ship.md` is the grader's full-marks sheet, never copied to an executor |
 
 ## How to run
 
