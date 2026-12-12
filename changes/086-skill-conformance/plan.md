@@ -1,6 +1,6 @@
 # Plan 086: every playbook to the standard it already states
 
-Status: approved by the owner on 2026-12-12 ("sim pode implementar tudo"), in progress on branch `plan-086-skill-conformance` in the worktree `C:/Projects/engineering-os-086`. Decisions taken: D2, D4, D5 (C4 and C6 only), D8 yes; D3, D6, D7 no (the plan's recommendations); S14 not built. Draft v2 (design review taken in), 2026-12-12, at `f433e5a`. Size L ([R-DEL-05]): a step 0 and fourteen slices across `playbooks/`, `evals/`, `docs/` and a few `tools/`. Home once approved: `changes/086-skill-conformance/plan.md`.
+Status: delivered on 2026-12-12 on branch `plan-086-skill-conformance` (worktree `C:/Projects/engineering-os-086`), not merged. The owner approved it ("sim pode implementar tudo") with D2, D4, D5 (C4 and C6 only) and D8 yes and D3, D6 and D7 no. Slices S1 to S13 done, S14 not built (D3 no), S15 (the field read at about 30 runs) waits for the cohort. Not met: Done when 3 for the playbooks without a phase eval (see Outcome) and the field rows of Done when 4. Size L ([R-DEL-05]).
 
 **Reviews so far.**
 
@@ -330,6 +330,53 @@ Following outcome-contract §6 and 085's `measure/` method.
 | A2 run-audit method halved (probable) | Record mechanics there are tool formats; no measured cost | Not taken |
 | EFF-37 "5-15 fix-up calls" | From its text, not re-measured | Probable; read in the cohort |
 
+## Outcome (2026-12-12)
+
+**Done when**
+
+| # | Item | Result | Evidence |
+|---|---|---|---|
+| 1 | Every playbook meets outcome-contract §1: no phase file, no numbered step outside a narrow bridge, no gate grammar string, a success measure in `evals/<name>/README.md` | Met, with two exceptions kept on purpose | `ls playbooks/*/references/phases` finds none; `grep -rn "· pass:" playbooks docs tools` finds none; 15 of 15 READMEs (`tools/playbooks/evals-readme.test.mjs`). Ordered lists stay only for posting a pr-review (answer, re-render, outward check, read-back), the ticket-tester fix commits and answers, and the e2e-kit retro commits, each with a Re-entry line. Kept: the numbered steps inside the made-up document of doc-audit's example sheet and `shared/workspace.md` §2a's own list |
+| 2 | The five contradictions are gone, the contract has no stub or router, `check.mjs` reports no `contract-ref` or `pointer` error | Met | `node tools/doc-audit/check.mjs`: 0 errors and no contract-ref, pointer or stale-index finding at 90ed0bc |
+| 3 | Every slice that cut behaviour holds its eval cases at k=3 on the three arms, or the cut was reverted; tool changes each have a unit test red at the base; the full and regression suites are green | **Not met for eval coverage; met for tests** | Phase evals ran for bug-resolution (3 cases) and feature-development (4 cases) on two arms (old, new; the no-skill arm was left out, as the keys do not discriminate against it). Two cuts failed their case and were reverted (the rare-condition gotcha of S6, two label sentences of S10); after that no case lost more than one point in one trial. **Not eval-held:** ticket-tester (S8, S9, S11a: its `verdict` case costs 4 to 9 M tokens a trial and was not run), pr-review (S6, S7, S9, S11b), pr-feedback (S7), doc-audit (S7, S10), product and product-ticket (S6, S7), e2e-kit (S6) and the light Finish of S13 (no case reaches a size-S close). Tool changes (S1, S2, the S7 help line, S12, the R4 fixes) each have a test red at the base. Full suite 3,016 tests, 3,015 pass, 0 fail, 1 skipped at 90ed0bc; model-free regression suite 11 of 11 at pass^3 |
+| 4 | The Targets table is filled from the meter and the cohort | **Partly met** | Static rows below. The field rows need the `eos-086` cohort (S15) |
+
+**Targets, static rows** (words, `tools/playbooks/start-load.mjs`, start plus triggered reads; every size is a reported target, not a gate)
+
+| Playbook | Before | Target | After |
+|---|---|---|---|
+| bug-resolution | 8,891 | about 7,300 | 7,680 (not met) |
+| feature-development | 7,792 | about 6,300 | 6,536 (not met) |
+| pr-review (GitHub) | 7,827 | about 5,750 | 5,993 (not met) |
+| ticket-tester (start) | 4,012 | about 3,400 | 3,457 (about met) |
+| doc-audit | 5,706 | about 4,450 | 5,321 (not met) |
+| run-audit | 4,378 | about 3,650 | 3,813 (not met) |
+| pr-feedback | 3,916 | about 3,200 | 3,317 (not met) |
+| e2e-kit | 3,372 | about 3,180 | 3,350 (not met) |
+| product | 3,021 | about 2,050 | 1,951 (met) |
+| housekeeping / cron / alert-resolution | 2,091 / 1,597 / 1,487 | unchanged | 2,187 / 1,413 / 1,532 |
+| product-ticket / start-work / product-html | 1,262 / 1,037 / 599 | unchanged | 1,240 / 1,037 / 599 |
+
+The four code-changing playbooks lost 14 to 23 percent of their start load but stay above the about 4,500-word context target (D6 stays no). The remaining reads are first used at start; moving them is D6.
+
+| Other measure | Before | After |
+|---|---|---|
+| Phase files | 10 | 0 |
+| Gate grammar strings | 25 in 13 files | 0 |
+| Sheet template bullet lines (bug go-ahead, bug ship, review sheet, tester final) | 16, 18, 33, 20 | 11, 14, 26, 14 |
+| Contradictions across layers | 5 | 0 |
+| Restatements of the 1.5x rule | 18 in playbooks | 1 (run-clock's own `stop_at_min` description) |
+| `evals/<name>/README.md` | 7 of 15 | 15 of 15 |
+| Playbooks with an outcome case | 10 of 15 | 15 of 15 (the five new cases have one baseline trial each, not blind) |
+| Hard limits that say "prose" | 53 of 79 | 53 of 79 (classed in `measure/inventory.md`; the C4 and C6 deletes are tool-held; the rest are named in each README's Not covered list) |
+| Gotchas without a standard origin tag | 6 | 3, listed in `measure/ablate.md` |
+| Stray `debug.log` | 15 (3 folders copied on install) | 0; the installer skips them |
+| Tokens per phase-eval trial (7 cases, 21 trials per arm) | 76.6k old | 72.6k new (-5%) |
+
+**What the evals changed:** two cuts were reverted because the cases lost points on them: the rare-condition gotcha of bug-resolution (S6) and two label sentences of `sheets.md` (S10); see `evals/bug-resolution/RESULTS.md`.
+
+**Open for the owner:** the ticket-tester `verdict` case and the playbooks listed under Done when 3 are not eval-held (recommended spend: one trial per arm of `verdict`, about 8 to 18 M tokens); S14 (rename the evidence IDs, D3) and D6 stay no; S15 (the field read) waits for about 30 runs on the `eos-086` tag; the branch is not merged, tagged or pushed.
+
 ## Log
 
 - 2026-12-12: v2, design review 1 (Opus, high; 16 findings, 0 Critical) taken in:
@@ -346,4 +393,4 @@ Following outcome-contract §6 and 085's `measure/` method.
 [R-GIT-01]: ../../rules/core.md
 [R-OPS-02]: ../../rules/delivery.md
 
-- 2026-12-12: Step 0 done (`measure/load.md`, `measure/inventory.md`). Findings taken into the plan: the s0-load meter runs for 7 of 15 playbooks only (it needs a `## S0` heading), so S2 drops that dependency; words are the unit and the meter's bytes/4 runs at 1.58 tokens per word (6,000 tokens is about 3,790 words by it); the `run-clock` move is worth 624 to 655 words for bug, feature, pr-review and ticket-tester (design review 1 doubted it; `SKILL.md:112` also reads it "when you write the estimate", so the clause names the go-ahead's estimate), so bug's target is about 7,300 again; doc-audit and e2e-kit targets corrected; S11c added for numbered steps no slice owned; the 1.5x rule has 18 restating lines in playbooks (12 for S3, 6 for S9).
+- 2026-12-12: delivery. Slices S1 to S13 done on the branch, each reviewed by an independent Opus reviewer in batches (R1 S1 to S5b, R2 S6 to S8, R3 S9 and S10, R4 S11 and S12, R5 the rest; 55 findings, none Critical, the High ones in prune.mjs fixed and re-reviewed). The eval phase (48 phase-eval trials plus 9 reruns, graded blind by case) forced two reverts and left ticket-tester's verdict case unrun: its trial costs 4 to 9 M tokens, so the run was held for the owner. The five S5b cases have a single non-blind baseline each. Step 0 done (`measure/load.md`, `measure/inventory.md`). Findings taken into the plan: the s0-load meter runs for 7 of 15 playbooks only (it needs a `## S0` heading), so S2 drops that dependency; words are the unit and the meter's bytes/4 runs at 1.58 tokens per word (6,000 tokens is about 3,790 words by it); the `run-clock` move is worth 624 to 655 words for bug, feature, pr-review and ticket-tester (design review 1 doubted it; `SKILL.md:112` also reads it "when you write the estimate", so the clause names the go-ahead's estimate), so bug's target is about 7,300 again; doc-audit and e2e-kit targets corrected; S11c added for numbered steps no slice owned; the 1.5x rule has 18 restating lines in playbooks (12 for S3, 6 for S9).

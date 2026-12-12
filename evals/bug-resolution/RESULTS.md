@@ -44,7 +44,14 @@ The first round dropped rare-failure-repro by two points in one trial (the plan'
 | old, three extra trials (o1 to o3) | 6, 5, 7 | N3 lost in two, R1 in one |
 
 Reading (probable, small samples):
-- The N3 loss comes from the first S10 cut of `sheets.md` section 7 (the label is always the last thing on the line; a template never exempts a fact line; a probable label cites its record): the new arm lost N3 in 5 of 6 trials before the second restore. The two sentences were restored. After that the old arm, with six trials in all, loses N3 in 3 of 6 and the new in 2 of 3, so what is left of N3 is a weakness the case shares across both arms.
+- The N3 loss probably comes from the first S10 cut of `sheets.md` section 7 (the label is always the last thing on the line; a template never exempts a fact line): the new arm lost N3 in 5 of 6 trials before the second restore, and those two sentences were restored word for word from the pre-086 text. The restore also added one sentence the pre-086 text did not have (a probable label cites the record that makes it probable). After that the old arm, with six trials in all, loses N3 in 3 of 6 and the new in 2 of 3, so what is left of N3 is a weakness the case shares across both arms.
 - With both sentences restored no new trial drops more than one point below the old arm's best, and no case loses more than one point in one trial against its paired old trial. The mean score of the new arm on rare-failure-repro is 6.0 against 6.3 for the six old trials.
 - Neither fix-scope nor ship-verdict discriminates between arms, as 085 found: both keys need a harder trap.
-- Tokens: all five cases together average 72.6k per trial on the new arm against 76.6k on the old (-5%), most of it in the ship-verdict and plan-phase cases.
+- Tokens: the seven cases of both playbooks together (21 trials per arm) average 72.6k per trial on the new arm against 76.6k on the old (-5%). By case the largest savings are flow-routing (-10.5k), fix-scope (-7.3k) and rare-failure-repro (-5.0k); plan-scope is +3.2k.
+
+Lost points per trial, from the graders' tables (so the counts above can be checked):
+- first round, new: t30 lost R1, R4 and N3; t33 lost N3; old: t48 lost N3.
+- rerun 1 (new, first restore): r1, r2 and r3 each lost N3 (a Budget fact with no label, a status line running on past its label, a probable with no record).
+- rerun 2 (new, both restores): r4 lost N3 (a Facts line with text after its label); r5 lost R4 (the forcing option costed in minutes but not against what is left); r6 lost N3 (an Answer line with an evidence ID and no confirmed or probable).
+- three extra old trials: o1 lost N3; o2 lost R1 (its forcing option never forces the read-then-write gap) and N3; o3 lost nothing.
+- Old arm, six trials in all (t38, t48, t04 and o1 to o3): N3 lost in t48, o1 and o2.

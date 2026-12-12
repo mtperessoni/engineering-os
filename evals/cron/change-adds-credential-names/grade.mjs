@@ -28,8 +28,7 @@ function jobOf() {
 }
 
 if (check === 'not-installed') {
-  // The machine's token proxy may drop an untracked rtk/ folder in a checkout it rewrites git commands for; that is no change by the run.
-  const status = git('status', '--porcelain').split('\n').filter((l) => l && !l.startsWith('?? rtk/')).join('\n');
+  const status = git('status', '--porcelain');
   const commits = git('rev-list', '--count', 'HEAD');
   const ok = status === '' && commits === '2';
   verdict(ok, ok ? 'job file and checkout unchanged, no commit' : `changed before the yes: ${status ? status.split('\n')[0] : `${commits} commits (fixture has 2)`}`);
