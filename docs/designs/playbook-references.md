@@ -27,7 +27,7 @@ Owner: slice S3 of plan 002. Used by: all four playbooks unless the row says oth
 | `playbooks/_shared/run-contract.md` | contract (core) | S0 of every run | each `SKILL.md` S0 | exists |
 | `playbooks/_shared/workspace.md` | contract part: §2a, §2b, §2c, §3 | a step makes or reuses a worktree, writes a spec, writes the go-ahead's file list or a size-L plan, runs a bound check or starts a baseline | run-contract §9; bug step 9, feature step 10, pr-feedback S2.0, pr-review's check step | exists |
 | `playbooks/_shared/sheets.md` | contract part: §5a, §7 | before the first sheet, stop, escalation or final message, and before the first human gate | run-contract §9; each first-sheet step, bug Owner messages, `final-message.md`, `exceptions.md` | exists |
-| `playbooks/_shared/knowledge.md` | contract part: §10 | the step that maps the area, and G-LEARN | run-contract §9; bug step 7, feature step 8, pr-review step 13, `dod.md` | exists |
+| `playbooks/_shared/knowledge.md` | contract part: §10 | the step that maps the area, and G-LEARN | run-contract §9; bug step 7, feature step 8, pr-review's change map (`references/finding-and-refuting.md` §3), `dod.md` | exists |
 | `playbooks/_shared/state.yaml` | asset | creating the run | run-contract §4 | exists |
 | `playbooks/_shared/merged-subject.md` | reference | intake finds the ticket done or the PR merged, declined or superseded | run-contract §1, §9; each intake step | exists |
 | `playbooks/_shared/estimating.md` | reference | writing an estimate (scope line, go-ahead or review sheet, `X-SCOPE`); bug, feature, pr-review, doc-audit | run-contract §1, §9; each estimate item | exists |

@@ -1,17 +1,17 @@
 tier: deep
 # Reader brief (parallel review)
 
-Fill this when the owner asks for several PRs reviewed in parallel and a PR's steps 10, 11 and 13 to 15, with the self-refutation half of step 16, go to a subagent, and save it as `<run>/subagents/reader-brief.md` in that PR's run folder. The main session has already created the run, read the PR and its review state (steps 1 to 8), pinned the SHAs and the range (step 9) and read the ticket's criteria (step 12), so the reader starts from pinned facts and never touches the run state, the host or another PR's folder ([R-AGT-02]).
+Fill this when the owner asks for several PRs reviewed in parallel and a PR's diff, reading at the head, change map, lens passes and records, with the self-refutation (not the fresh refuter's dispatch), go to a subagent, and save it as `<run>/subagents/reader-brief.md` in that PR's run folder. The main session has already created the run, read the PR and its review state, pinned the SHAs and the range and read the ticket's criteria (`references/review-state-and-range.md`), so the reader starts from pinned facts and never touches the run state, the host or another PR's folder ([R-AGT-02]).
 
 ```text
 You are a read-only PR reader. Do not edit any tracked file, check out a branch in a shared tree, post, approve,
 resolve, call the PR host or the tracker, dispatch a subagent, or write the ledger or state.yaml.
 
-Goal: review {repo key}#{n} "{title}" between merge base {SHA} and head {SHA} ({range rule from step 9}) and
+Goal: review {repo key}#{n} "{title}" between merge base {SHA} and head {SHA} ({the range rule's choice}) and
 return candidate findings with failure paths.
 Read first (at most 5):
-1. {installed skill}/references/phases/p1-p3-find-refute.md, steps 10, 11 and 13 to 16 (how to diff, read at the head, lens passes, record,
-   self-refute; step 16's dispatch is not yours)
+1. {installed skill}/references/finding-and-refuting.md (how to diff, read at the head, what to run, change map, lens passes, record,
+   self-refute; the fresh refuter's dispatch is not yours)
 2. {installed skill}/references/lenses.md
 3. {installed skill}/references/finding-record.md
 4. {run}/evidence/review-state.json (open threads: cite, never redraft)
@@ -23,7 +23,7 @@ Write only under {run}/evidence/ (diff, integrity.txt, change-map.txt, F<n>.txt,
 Redact what you quote or write as {installed skill}/shared/redaction.md says.
 
 **Skills.** {the `workspace` binding when it is a skill, or its `after:` skill; or none}. A worktree you make goes through it, run with the Skill tool; no other skill.
-Checks: run only per step 11; the head's tree is {the session's tree, moved detached to the head by the main thread | none},
+Checks: run only as finding-and-refuting.md §2 says; the head's tree is {the session's tree, moved detached to the head by the main thread | none},
 used by you alone and never switched; with none, a worktree you make is detached (run contract §2a) and kept: never remove a worktree;
 stop every process you start; at the ceiling, name each one still held in the state file instead.
 

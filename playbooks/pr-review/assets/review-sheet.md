@@ -4,7 +4,7 @@ Run: {the run folder as `<subject>/runs/<run>` (contract §4), or the folder the
 
 {Several PRs in one message: every item below carries its PR prefix, like "412/2A".}
 
-{The bindings, the diff's integrity check and the lenses applied are `report.md`'s (`references/phases/p4-finish.md`); time is the progress line's and the summary message's. A binding taken as a default is a line of Defaults taken below.}
+{The bindings, the diff's integrity check and the lenses applied are `report.md`'s (`references/posting-and-finish.md` §3); time is the progress line's and the summary message's. A binding taken as a default is a line of Defaults taken below.}
 
 Facts (no answer needed; every line ends with its label, contract §7)
 - PR: {repository key}, {source} into {destination}, state {open | merged as {SHA} on {date} | declined | superseded by {PR}}, merge base {SHA}, head {SHA}. Head moved since the previous round: {first round | no | yes, from {SHA}}. Head compared with the newest existing review: {no earlier review | unchanged | moved from {SHA}}. ({confirmed | probable}, E-{id})

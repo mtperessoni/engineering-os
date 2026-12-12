@@ -1,22 +1,22 @@
 # Lens passes
 
-Read when: you start the lens passes of step 14 for the first time in a session, or the boundary pass of two paired PRs.
+Read when: you start the lens passes for the first time in a session, or the boundary pass of two paired PRs.
 
-Each pass reads the change map and the code at the head. Something a pass notices becomes a candidate (step 15) only when you can write its failure path: the input or state, and the wrong outcome it produces.
+Each pass reads the change map and the code at the head. Something a pass notices becomes a candidate (a record, `references/finding-record.md`) only when you can write its failure path: the input or state, and the wrong outcome it produces.
 
 Cover each lens below; the project's lens file adds its own. Run all the passes in one context, so each pass can reuse what the earlier ones read.
 
 ## Core passes
 
 What each pass must cover here, beyond a reviewer's usual checks and the areas of `shared/review-standards.md` (correctness takes what its areas 6 and 7 say about behaviour, such as states, contracts, retries and migrations; tests take its area 10; security and performance its areas 8 and 9, and design the rest):
-- **Correctness.** Check every acceptance criterion of the ticket, or with no ticket what the description promises, and give each one a state (step 12).
+- **Correctness.** Check every acceptance criterion of the ticket, or with no ticket what the description promises, and give each one a state (`references/review-state-and-range.md` §4).
   - A criterion the diff does not touch is `unmet`, not "not reviewed", unless another PR carries it. A sibling PR of the same ticket makes it `covered by sibling PR <n>`. The stacked dependency below the range makes it `delivered by dependency PR <n>`.
-  - A conflicting base whose branch-side resolution would revert base work is a candidate of this pass (step 9).
+  - A conflicting base whose branch-side resolution would revert base work is a candidate of this pass (`references/review-state-and-range.md` §3).
 - **Tests.** Each changed behaviour needs a test that would fail if the change were reverted.
   - A loosened assertion, a test skipped or deleted, or a snapshot regenerated to get green ([R-TEST-03]) is at least Medium. It is High when it guards changed logic.
   - A test the diff adds that depends on the machine's time zone, locale or test order is a finding.
 - **Security.** A secret is cited as `references/finding-record.md` says.
-  - Read an earlier pushed head the host still serves when step 9 names one.
+  - Read an earlier pushed head the host still serves when the pin names one (`references/review-state-and-range.md` §3).
   - A new dependency is named, with whether it is maintained.
   - A security observation outside the diff is an adjacent observation.
 - **Performance.** Area 9 of `shared/review-standards.md`, with its bar: a plausible cost on a real path.

@@ -51,8 +51,6 @@ export const KEEP = [
     why: 'the brief is the plan drafter\'s whole prompt, and the sheet it drafts must pass the label check of the G1.9 append' },
   { rule: 'labels', re: /^playbooks\/feature-development\/SKILL\.md$/,
     why: 'feature-development\'s main thread loads no shared sheet file, so its one label line is its whole rule' },
-  { rule: 'dup-sentence', re: /^playbooks\/pr-review\/references\/phases\/s0-start\.md$/,
-    why: 'step 0 of each playbook gives its own contract read order, and a run reads only its own playbook\'s S0' },
   { rule: 'dup-sentence', re: /^agents\/eos-(executor|investigator)\.md$/,
     why: 'an agent file is its subagent\'s whole system prompt, and a subagent loads only its own type' },
   { rule: 'dup-sentence', re: /^playbooks\/e2e-kit\/(references\/api-kit|assets\/kit-template\/docs\/capabilities\/api)\.md$/,

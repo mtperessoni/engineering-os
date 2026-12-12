@@ -1,6 +1,6 @@
 # Finding record
 
-Read when: you record the first finding, question, adjacent observation or dropped candidate of a session (step 15), and again in a follow-up round. The refuter brief is `assets/refuter-brief.md`.
+Read when: you record the first finding, question, adjacent observation or dropped candidate of a session (`references/finding-and-refuting.md` §4), and again in a follow-up round. The refuter brief is `assets/refuter-brief.md`.
 
 ## Where a finding lives
 
@@ -18,11 +18,11 @@ Required by the ledger: `id`, `claim`, `status`, `artifact`. Added by this playb
 | `fp` | `<lens>/<path>/<enclosing symbol>/<root-cause slug>`; never a line number, so the same root cause keeps the same `fp` in every round even when lines move |
 | `lens` | `correctness`, `tests`, `security`, `performance`, `design`, a project lens name, `open`, `boundary` |
 | `severity` | `Critical`, `High`, `Medium`, `Low` (scale in `shared/review-standards.md`; the pr-review specifics are below) |
-| `class` | `bug`, `risk`, `improvement`, `convention`; `improvement` and `convention` never block. A conflicting base that would revert base work (step 9) is `risk` with `fp` `correctness/<pr_base>/merge/revert-base-work` |
+| `class` | `bug`, `risk`, `improvement`, `convention`; `improvement` and `convention` never block. A conflicting base that would revert base work (`references/review-state-and-range.md` §3) is `risk` with `fp` `correctness/<pr_base>/merge/revert-base-work` |
 | `location` | `<path>:<line>` at the head, with `head` (first 12 hex digits), `side` (`new` or `old`) and `in_diff` (`yes` or `adjacent`) |
-| `thread` | Only when an open thread already raises it (step 8): the thread id; the sheet cites the thread and no comment is drafted, and the finding still counts for the verdict |
+| `thread` | Only when an open thread already raises it (`references/review-state-and-range.md` §2): the thread id; the sheet cites the thread and no comment is drafted, and the finding still counts for the verdict |
 | `thread_cause` | Only with `thread`: `as stated`, or `corrected: <the cause>` when the thread names the wrong cause; the summary then gives the corrected one |
-| `at_head` | Only for an adjacent observation on an earlier pushed head (step 9): that head's SHA (12 hex digits) |
+| `at_head` | Only for an adjacent observation on an earlier pushed head (`references/review-state-and-range.md` §3): that head's SHA (12 hex digits) |
 | `introduced_by` | Only when the range carries another PR's commits: that PR, from `git log -L` or blame at the head |
 | `failure_path` | The failure scenario of the standards: input or state, then the wrong outcome; it must meet the severity's criterion |
 | `suggestion` | A concrete change, or a question; no patch over 10 lines |
