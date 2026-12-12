@@ -16,6 +16,7 @@ const MACHINE = (() => {
   try { return loadSignatures(v); } finally { fs.rmSync(v, { recursive: true, force: true }); }
 })();
 import { loadSignatures, parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, gateWaits, digestCost, summaryLines, classifyCall, coverageCounts, deriveRun, deriveRuns, writeRunLine, recordWaste } from './collect.mjs';
+import { gateWaitSpans } from '../run-state/ledger.mjs';
 
 const T = { timeout: 10000 };
 const OWN = 'p1/tickets/run-audit/runs/run-audit-r1';
@@ -423,7 +424,7 @@ test('phaseMinutes: review starts at the first review line when no S19 step came
 });
 
 // Plan 087: owner minutes per gate, read from the ledger alone.
-test('gateWaits: a waiting gate ends at the first answer or the next line of the same gate; open, late and untimed lines are skipped', T, () => {
+test('gateWaits: a waiting gate ends at the owner\'s reply or the next gate line that is not waiting; open, late and untimed lines are skipped', T, () => {
   const w = gateWaits([
     ev('10:00', { kind: 'gate', id: 'G1.9', result: 'waiting' }),
     ev('10:12', { kind: 'answer', sheet: 'plan', item: 1 }),
@@ -443,8 +444,21 @@ test('gateWaits: a waiting gate ends at the first answer or the next line of the
     ev('10:25', { kind: 'answer', sheet: 'x', item: 1 }),
   ]);
   assert.deepEqual(h, [{ id: 'G5', min: 25 }], 'a standing answer and a revoke end no wait');
+  assert.deepEqual(gateWaits([ev('10:10', { kind: 'gate', id: 'G3', result: 'waiting' }), ev('10:00', { kind: 'answer', sheet: 'x', item: 1 })]), [{ id: 'G3', min: 0 }], 'lines out of time order: never a negative wait');
   assert.deepEqual(gateWaits([]), []);
   assert.deepEqual(gateWaits([ev('10:00', { kind: 'gate', id: 'G2', result: 'waiting' }), ev('10:00', { kind: 'answer', sheet: 'x' })]), [{ id: 'G2', min: 0 }]);
+});
+
+test('gateWaitSpans: one wait per run of waiting lines; it ends at the owner\'s reply or the next gate line that is not waiting; an open wait has no end', T, () => {
+  const s = gateWaitSpans([
+    ev('10:00', { kind: 'gate', id: 'G1.9', result: 'waiting' }),
+    ev('10:05', { kind: 'gate', id: 'G1.9', result: 'waiting' }), // asked again: still the same wait
+    ev('10:20', { kind: 'gate', id: 'G2', result: 'pass' }),      // the run moved on: a gate line that is not waiting ends it
+    ev('10:30', { kind: 'gate', id: 'G4.4', result: 'waiting' }),
+  ]);
+  const t = (hhmm) => Date.parse(`2026-11-02T${hhmm}:00Z`);
+  assert.deepEqual(s, [{ id: 'G1.9', from: t('10:00'), to: t('10:20') }, { id: 'G4.4', from: t('10:30'), to: null }]);
+  assert.deepEqual(gateWaits([ev('10:00', { kind: 'gate', id: 'G4.4', result: 'waiting' })]), [], 'an open wait is not a sample');
 });
 
 test('plan 073: a line written late is no time point for phases and no first failure', T, () => {

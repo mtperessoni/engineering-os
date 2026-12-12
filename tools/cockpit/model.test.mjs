@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { toYaml } from '../run-log/log.mjs';
+import { waitMinutes } from './analytics.mjs';
 import { parseFlowYaml, phasesOf, laneOf, buildSnapshot, createCache, transcriptSlug, usageOf, planTitles, openLinks, ranOf, askOf, relationOf } from './model.mjs';
 import { NOW, iso, digest, state, ledger, fixture } from './test/fixture.mjs';
 
@@ -251,6 +252,23 @@ test('plan 028: a session a run names works on the run\'s task, wherever the ses
   assert.equal(s.subjects.find((x) => x.subject === 'ABC-1').sessions.includes(live), true, 'the session stays under its own subject');
   const alone = s.subjects.find((x) => x.subject === 'pr-fe-78');
   assert.deepEqual([alone.linked_sessions, alone.stage.holder], [[], 'nobody'], 'no session named: nobody is still the truth');
+});
+
+// Plan 087 review: the snapshot dropped `standing` and `late` from a run's events, so the cockpit's "waited for you" ended a
+// wait at hyper mode's standing answer (plan 042) and counted a late line as a time point.
+test('plan 087: a run\'s events keep `standing` and `late`, so a standing answer ends no wait in the snapshot', T, () => {
+  const { vault, opts } = fixture();
+  write(vault, {
+    'projects/a/tickets/pr-fe-95/runs/pr-feedback-r1/state.yaml': state({ playbook: 'pr-feedback', subject: 'pr-fe-95', status: 'waiting-human', next: 'S2.6' }),
+    'projects/a/tickets/pr-fe-95/runs/pr-feedback-r1/ledger.jsonl': ledger([
+      { ts: iso(100), kind: 'gate', id: 'G5', result: 'waiting' },
+      { ts: iso(99), kind: 'answer', sheet: 'hyper', item: 'mode', standing: true },
+      { ts: iso(98), kind: 'step', step: 'S9', result: 'late line', late: true },
+    ]),
+  });
+  const r = buildSnapshot(opts).runs.find((x) => x.id === 'a/pr-fe-95/pr-feedback-r1');
+  assert.deepEqual(r.events.map((e) => [e.kind, e.standing === true, e.late === true]), [['gate', false, false], ['answer', true, false], ['step', false, true]]);
+  assert.equal(waitMinutes(r.events, NOW), 100, 'the standing answer ends no wait: it runs from the gate (100 minutes before NOW) to NOW');
 });
 
 test('plan 028: a PR joins its task by the code host, else by the one task its run\'s session works on; else it stands alone', T, () => {
