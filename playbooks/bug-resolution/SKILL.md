@@ -43,6 +43,7 @@ A run that ends at a sheet (analysis only, handoff, no reproduction) holds 1 and
 - No push, PR or ticket comment without that item's answer ([R-OUT-01]): `checks.mjs outward` before each, `ledger.mjs validate` on its `side_effect` line. Merging, transitioning the ticket and deploying are the owner's: the [R-OUT-01] `ask` rules prompt for a shell merge and tracker writes; a deploy and a host call from a Node script are prose only.
 - Only the approved files, and no safety net without the owner's explicit yes ([R-SCOPE-03], [R-SAFE-01]): `checks.mjs files` before each commit; go-ahead item 5.
 - Identities by env-var name only, no secret in a record or body ([R-ACCT-01]): `ledger.mjs` refuses credential-shaped values; `checks.mjs render` runs before a body is shown.
+- The reproduction and the regression test run headless, their config with `headless: true` outright, never a variable that defaults to a window ([R-OPS-03], `shared/browser-testing.md` §3); a window only when the owner asks to watch in the session. Prose only.
 - A security defect's exploit detail (payload, working steps, identities and records reached) stays in `work/diagnosis/` and `evidence/repro/`; bodies name the area, the fix and the test, because a PR or ticket is read by more people than the run. Prose; go-ahead item 6.
 
 ## Gotchas

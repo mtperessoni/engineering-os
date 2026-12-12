@@ -68,6 +68,18 @@ test('every browser runs headless unless the owner asks to watch: in the rule an
   assert.match(read('_shared', 'qa.md'), /on top of the `shared\/brief-common\.md` Never block/);
 });
 
+// Owner request 2026-12-12: per-ticket spec configs defaulted to a window; the rule names the config, and every skill that
+// drives a browser carries it as a hard limit.
+test('every skill that drives a browser says its spec config is headless outright, and the shared method and brief say how', T, () => {
+  assert.match(fs.readFileSync(path.join(CORE, 'rules', 'core.md'), 'utf8'), /runner config you write or copy sets `headless: true` outright, never a variable that defaults to a window/);
+  for (const skill of ['bug-resolution', 'feature-development', 'ticket-tester', 'pr-feedback', 'product']) {
+    assert.match(read(skill, 'SKILL.md'), /runs? headless, [^\n]*`headless: true` outright[^\n]*\[R-OPS-03\], `shared\/browser-testing\.md` §3\); a window only/, skill);
+  }
+  assert.match(read('e2e-kit', 'SKILL.md'), /Runs are headless \(\[R-OPS-03\]\)[^\n]*never a variable or a "first run headed" step/);
+  assert.match(read('_shared', 'browser-testing.md'), /Config: the runner config you write or copy sets `headless: true` outright[^\n]*A run adds no `--headed`, `--ui` or `--debug`/);
+  assert.match(read('_shared', 'brief-common.md'), /A runner config you write or copy sets `headless: true` outright[^\n]*\[R-OPS-03\]/);
+});
+
 // Plan 074 slice 1: runs queue only on a single-holder resource; widths are project-overridable defaults.
 test('several runs go side by side and queue only for a single-holder resource', T, () => {
   const c = read('_shared', 'run-setup.md'); // contract §1a moved to run-setup.md (plan 085 S2a)
