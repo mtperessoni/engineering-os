@@ -84,10 +84,10 @@ None since v0.5: it is a one-file skill. Its only read beyond `SKILL.md` is the 
 
 | File | Kind | Read when | Status |
 |---|---|---|---|
-| `playbooks/doc-audit/references/judgment-checklist.md` | reference | judging the first document (step 8), and scoring a document or setting an item's priority (step 9) | exists |
-| `playbooks/doc-audit/references/fix-patterns.md` | reference | proposing the first fix on a findings sheet (step 9) | exists |
-| `playbooks/doc-audit/references/example-findings-sheet.md` | reference | writing the first findings sheet of a session (step 10) | exists |
-| `playbooks/doc-audit/assets/findings-sheet.md` | asset | writing the findings sheet (step 10) | exists |
+| `playbooks/doc-audit/references/judgment-checklist.md` | reference | judging the first document (P2), and scoring a document or setting an item's priority (P3) | exists |
+| `playbooks/doc-audit/references/fix-patterns.md` | reference | proposing the first fix on a findings sheet (P3) | exists |
+| `playbooks/doc-audit/references/example-findings-sheet.md` | reference | writing the first findings sheet of a session (P3) | exists |
+| `playbooks/doc-audit/assets/findings-sheet.md` | asset | writing the findings sheet (P3) | exists |
 
 ## 4. Where the v0.2 run contract went
 

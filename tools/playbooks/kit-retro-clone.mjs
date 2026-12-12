@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The Kit retro's disposable clone (playbooks/e2e-kit/references/retro.md §4, steps 1 and 5), so the clone, the link to
+// The Kit retro's disposable clone (playbooks/e2e-kit/references/retro.md §4, the run's kit worktree and its clean-up), so the clone, the link to
 // the kit's node_modules, the unlink and the removal are held by code, not by platform commands typed from prose.
 // Plan 078 (A-8): a delete through the link would empty the kit's install for every session that uses it.
 //
