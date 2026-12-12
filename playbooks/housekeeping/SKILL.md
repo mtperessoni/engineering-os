@@ -68,27 +68,27 @@ The order carries the proof, so it holds:
 
 Whatever their age or size:
 
-- **The Vault's record of work** (the Vault is the `vault:` line of `node "$EOS_CORE/tools/which-lite.mjs"`): everything under `projects/` (tickets, `logs/*.yaml` digests and `notes.yaml`, `runs/` with `state.yaml`, `ledger.jsonl`, sheets and evidence, `project.yaml`, `inbox.md`, `learnings/`, archived memory), `promotion-queue.md`, `os-plan/`, `metrics/logs/`, `metrics/reports/`, `metrics/history/`, `hooks/`, the ignore files, `.git`, and in `local/` the run-log cursor and error log, `core.path`, `roots.yaml`, `terms.txt` and `backups/`. A Vault path not named here and not matched by C6 is protected too. The one exception is what C8 to C10 name.
+- **The Vault's record of work** (the Vault is the `vault:` line of `node "$EOS_CORE/tools/which-lite.mjs"`): everything under `projects/` (tickets, digests, runs, learnings), `promotion-queue.md`, `os-plan/`, `metrics/logs/`, `metrics/reports/`, `metrics/history/`, `hooks/`, the ignore files, `.git`, and in `local/` the run-log cursor and error log, `core.path`, `roots.yaml`, `terms.txt` and `backups/`. A Vault path not named here and not matched by C6 is protected too. The one exception is what C8 to C10 name.
 - The Vault's backups: the destination `node "$EOS_CORE/tools/vault/backup.mjs" status` names (rotation is that tool's job).
 - Core and every project repository: tracked files, branches, worktrees, stashes.
 - Harness memory and settings: `~/.claude/projects/*/memory/`, `~/.claude/settings*.json`, `~/.claude/skills/`, `~/.claude/CLAUDE.md`.
 - Anything belonging to a live session: a transcript whose session is in `~/.claude/sessions/<pid>.json` with a live PID.
 
-Compressing in place (C7) is not a deletion: every reader gets the same bytes, so the record of work and the backups may be compressed.
+Compressing in place (C7) is not a deletion, so the record of work and the backups may be compressed.
 
 ## Candidates and the proof each needs
 
 | # | Candidate | Safe only when | What the owner loses |
 |---|---|---|---|
-| C1 | Session transcripts `~/.claude/projects/<slug>/<session>.jsonl`, with their `<session>/` folder (subagents, tool results) | older than the retention (default 30 days; its floor is in Gotchas), **and** digested, **and** not live | `/resume` of that session; the raw transcript. The digest in the Vault keeps the work's record. |
-| C2 | Folders in `~/.claude/projects/` whose working directory no longer exists (eval runs in the temp folder, deleted worktrees) | every transcript in it meets C1's digest and live conditions; age does not matter | nothing the cockpit reads |
+| C1 | Session transcripts `~/.claude/projects/<slug>/<session>.jsonl`, with their `<session>/` folder (subagents, tool results) | older than the retention (default 30 days; its floor is in Gotchas), **and** digested, **and** not live | `/resume` of that session; the raw transcript |
+| C2 | Folders in `~/.claude/projects/` whose working directory no longer exists | every transcript in it meets C1's digest and live conditions; age does not matter | nothing the cockpit reads |
 | C3 | `~/.claude/file-history/<session>/` (rewind checkpoints) | the session's transcript is gone or older than the retention, and not live | rewind of old edits |
 | C4 | Old session scratchpads under the temp folder's `claude/`, and the browser tool's output folders `<temp>/eos/mcp/<pid>/` (snapshots of signed-in pages and request lists) | older than 7 days (an `eos/mcp` folder: older than 1 day and its PID not alive), and no live process uses them | nothing |
 | C5 | The harness's own retention, `cleanupPeriodDays` in `~/.claude/settings.json` | proposed as a setting change, never a deletion: the value is at least the retention above | as C1, from then on, automatically |
 | C6 | Vault leftovers that serve no record: eval workspaces and snapshots under `metrics/evals/<suite>/<folder>/`, and `*.tmp` files left by a dead process | a folder: older than 30 days **and** cited by nothing (a search of Core's `changes/`, `docs/`, `playbooks/` and of the Vault for its path or name finds no hit); a `.tmp`: prune.mjs's `tmp` class | the raw eval output; the plan's own write-up keeps the result |
-| C7 | Cold files compressed in place by the file system: transcripts, file history, closed run folders, `metrics/evals/`, backup snapshots | `compress.mjs scan` chooses them (its header has the thresholds and the undo); never a run's `state.yaml` or `ledger.jsonl`; the tool proves each file's sha256 unchanged | nothing: same bytes for every reader, `/resume` included |
-| C8 | A closed run's raw output and scratch under `evidence/` and `work/` | prune.mjs's `raw` and `scratch` classes: a raw output a record cites is reduced in place, so the citation still resolves; pinned files, reasoning, findings, specs and images are never listed | the raw output; the run's records, reasoning and proofs stay |
-| C9 | The runs of a ticket done and merged | prune.mjs's `merged` class: what each run keeps is in its header; the run gets `pruned: <date>` | evidence, work and subagent files; the report, ledger, sheets and digests keep the story |
+| C7 | Cold files compressed in place by the file system: transcripts, file history, closed run folders, `metrics/evals/`, backup snapshots | `compress.mjs scan` chooses them; never a run's `state.yaml` or `ledger.jsonl`; the tool proves each file's sha256 unchanged | nothing: same bytes for every reader, `/resume` included |
+| C8 | A closed run's raw output and scratch under `evidence/` and `work/` | prune.mjs's `raw` and `scratch` classes (a cited raw output is reduced in place, so the citation resolves) | the raw output; the run's records, reasoning and proofs stay |
+| C9 | The runs of a ticket done and merged | prune.mjs's `merged` class | evidence, work and subagent files; the report, ledger, sheets and digests stay |
 | C10 | An eval workspace's `review.html` and `outputs/` | prune.mjs's `evals` class | the viewer (regenerable) and the cases' runs; benchmark, grading, snapshots and cases stay |
 
 A C6 folder that some file cites goes under **Other** with the citing files, and the owner decides. Anything else found big or old goes under **Other** with size and path. On request, `node "$EOS_CORE/tools/housekeeping/closeable.mjs"` lists runs still open whose PRs are all merged or closed; it closes nothing, the list goes under **Other**, and each run is closed through its own playbook.

@@ -19,7 +19,9 @@ test('it is a skill with no run of its own, and its three modes', T, () => {
 
 test('login state and test output never enter the Vault, and two sessions sharing a kit do not collide', T, () => {
   const s = read('SKILL.md');
-  assert.match(s, /<tmp>\/eos\/e2e-kit\/<project>\//);
+  // Plan 086 S6: where the kit and its machine-local state live moved to architecture.md, read on a Know-how condition.
+  assert.match(s, /`references\/architecture\.md §Where the kit lives`/);
+  assert.match(read('references/architecture.md'), /<tmp>\/eos\/e2e-kit\/<project>\//);
   const env = fs.readFileSync(path.join(TEMPLATE, 'support', 'env.ts'), 'utf8');
   assert.match(env, /os\.tmpdir\(\)/, 'the state folder defaults outside the kit');
   assert.match(env, /'auth', SITE/, 'a saved login works only on its origin, so state is kept per site');
@@ -74,7 +76,10 @@ test('a repository that tracks a suite gets only the catalog, and the sheet come
   const s = read('SKILL.md');
   // Plan 078: the hard limit is guarded, not the wording of the steps (outcome-contract §6).
   assert.match(s.split('## Hard limits')[1].split('## Gotchas')[0], /Nothing is written in a client repository: a tracked suite gets only the catalog/, 'a build or harvest keeps out of the client repository');
-  const at = (x) => { const i = s.indexOf(x); assert.ok(i >= 0, x); return i; };
+  // Plan 086 S6: SKILL.md states the order's validating edge in one sentence; the steps stay in modes.md §2.
+  assert.match(s.split('## Stops')[1].split('## Know-how')[0], /Nothing is scaffolded, installed or written before the G-KIT yes/, 'the owner sees the plan before the kit is written');
+  const m = read('references/modes.md');
+  const at = (x) => { const i = m.indexOf(x); assert.ok(i >= 0, x); return i; };
   assert.ok(at('**G-KIT sheet**') < at('**Scaffold**'), 'the owner sees the plan before the kit is written');
 });
 

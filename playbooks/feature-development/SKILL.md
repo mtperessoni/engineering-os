@@ -66,7 +66,7 @@ The run state and `intake.md` (the criteria, the design links, a product-ticket 
 
 ## P1 Map
 
-`work/impact-map.txt`, read-only at `origin/<pr_base>`, and for a user-facing change `verification/design-parity.md` begun: by default one `eos-investigator` on the deep tier from the rendered `assets/map-brief.md` (EFF-34); a small change may map inline. Its return goes to `subagents/map.txt`; the main thread reads the map by range and leaves item 6, the design spec, to Build and QA.
+`work/impact-map.txt`, read-only at `origin/<pr_base>`, and for a user-facing change `verification/design-parity.md` begun: by default one `eos-investigator` on the deep tier from the rendered `assets/map-brief.md` (EFF-34); a small change may map inline. Its return goes to `subagents/map.txt`.
 
 ## P2 Plan (G1.9)
 

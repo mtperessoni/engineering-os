@@ -53,8 +53,6 @@ metadata:
 
 **Exits.** A scope outside the active project is not audited and goes on the scope line ([R-PROJ-01]). A checker that cannot run is `X-DEP`: G1.1 records `not run`, P2 reads every document in scope, and the sheet says so. Over about 40 documents to read: the process documents and those with error findings first, the rest under Not checked with a follow-up estimate. `X-BUDGET` as `shared/exceptions.md` and `docs/standards/working-defaults.md` §1 say; when it stops the run, or the context nears its limit, P4 stops even mid-item and the report lists what was fixed and what is left.
 
-**Run folder** (contract §4): `evidence/p1.jsonl` (the checker's findings), `judgment.jsonl` (the reading's, same shape) and `p5.jsonl` (the recheck); `intake.md`, the scope as read. The owner reads only `sheets/findings.md`, its summary and `report.md`. Progress line: contract §6, subject the scope slug.
-
 ## S0 Scope and project
 
 The project, the run state (subject a slug of the scope), `intake.md` with the scope as asked or defaulted, and the scope line with its estimate as the first progress line.
@@ -86,7 +84,7 @@ Each item answered A, B or D as the smallest change, inside `approved-files.txt`
 ## Know-how
 
 - `node "$EOS_CORE/tools/run-state/ledger.mjs" --help` prints the ledger formats: run it before the first ledger line. Read `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §8` and `shared/run-contract.md §9` when the run starts, and `shared/estimating.md` when you write the estimate.
-- Read `references/method.md §1` when you set the scope, `references/method.md §2` when the checker runs, `references/method.md §3` when you choose the documents to read, `references/method.md §4` when you group findings into items, `references/method.md §5` when the owner answers an item A, B or D, and `references/method.md §6` when the run closes.
+- Read `references/method.md §1` when you set the scope, `references/method.md §2` when the checker runs or you lay out the run folder, `references/method.md §3` when you choose the documents to read, `references/method.md §4` when you group findings into items, `references/method.md §5` when the owner answers an item A, B or D, and `references/method.md §6` when the run closes.
 - Read `references/judgment-checklist.md` before you judge the first document, and again when you score a document or set an item's priority; `shared/subagents.md` before the reading or the confirmation goes to a subagent.
 - Read `references/fix-patterns.md` before you propose the first fix, `references/example-findings-sheet.md` before the first sheet of a session, and `shared/run-contract.md §Before the first sheet`, `shared/sheets.md` and `assets/findings-sheet.md` when you write the sheet.
 - Read `shared/dod.md` and `shared/final-message.md` when the run closes; `shared/exceptions.md` when the checker cannot run, the budget is spent or a failure repeats; `shared/hyper.md` when the request asks for `--hyper`.
