@@ -119,3 +119,7 @@ Meter figures (words, start, `start-load.mjs`) at the S8 commit: housekeeping 2,
 ## After S12 (housekeeping's C4 and C6 deletes through `prune.mjs`)
 
 housekeeping 2,112 (SKILL.md 1,645 + `gates.md` 467), +48 from 2,064 at `3c327f4`, both from `start-load.mjs`: the Hard limits and Order name `prune.mjs` for C4 and C6 and its class names, and the C6 note says `scan` lists a cited folder apart. Within 5% of the S8 figure.
+
+## After S13 (a light Finish for size S)
+
+feature-development 4,929 (SKILL.md 2,399), +5 from 4,924 at `d19ec93`, both from `start-load.mjs`: the Finish line says `dod.md` §1 by depth, and the dod reads line says §3 is the main thread's at light depth. bug-resolution (6,036) and ticket-tester (3,457) unchanged: their edits are in files read at the go-ahead, the plan or Finish. `dod.md` is read at Finish, so no start figure moves with it.
