@@ -1,6 +1,6 @@
 # Design parity: build and measure against the design's values
 
-Read when: a run changes or tests a user-facing screen (feature-development Map, Build and Tests; ticket-tester steps 11 and 20; bug-resolution when the symptom or the fix shows in the UI), or writes `verification/design-parity.md`, the record `checks.mjs design` reads.
+Read when: a run changes or tests a user-facing screen (feature-development Map, Build and Tests; ticket-tester's design source and layout; bug-resolution when the symptom or the fix shows in the UI), or writes `verification/design-parity.md`, the record `checks.mjs design` reads.
 
 **The bar** is [R-PROOF-01] P-DESIGN (layout included), on every touched screen, on its bound frames, at the states and widths those frames show (plan 079, decision 4). A parity spec that the project's e2e runner executes proves it at the shipping SHA (§3). `checks.mjs design` (inside `checks.mjs proof`, the proof gate's refusal) refuses while a listed screen, state or breakpoint has no parity spec that `verify.mjs` stamped green at that SHA (§6); it checks the mapping and the stamps, and the spec measures the values.
 
@@ -22,7 +22,7 @@ Read when: a run changes or tests a user-facing screen (feature-development Map,
   | A known good commit (a visual regression with no design: the parent of the change that broke it) | the rendered values at that commit, measured as §3 does | yes |
   | An image the owner supplies (a screenshot, an exported frame image) | none | no: structure and order only, and the sheet and the record say the values were not measured |
 
-- **Who.** The agent that holds the `design` binding reads the design, once: the Map in feature-development, the design source step (11) in ticket-tester, the diagnosis in bug-resolution. The main thread does not open the design context or the spec, and executors read only the spec and the frame image, not the design tool, so the design's large context is read once.
+- **Who.** The agent that holds the `design` binding reads the design, once: the Map in feature-development, the plan subagent's design source in ticket-tester, the diagnosis in bug-resolution. The main thread does not open the design context or the spec, and executors read only the spec and the frame image, not the design tool, so the design's large context is read once.
 - **How.** List the elements first (the connector's metadata or outline read, when it has one), then read the values of each element the change adds or changes, never the whole frame or page. Map each design variable to the project's token when one exists.
 - **Rows.** Only for the elements the change adds or changes, in each state and at each breakpoint of the next bullet. One row per element, state and breakpoint: `S-<n> | screen / state / breakpoint | element id | element (selector hint) | property: value; ... | scope`. The properties a row gives when the design defines them:
   - copy, exactly;

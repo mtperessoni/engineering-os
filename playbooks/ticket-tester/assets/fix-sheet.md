@@ -17,10 +17,10 @@ Fixes (one block per finding, in the order they are fixed)
 - F{n} {severity} {row}: {what fails, one line}.
   - Cause: {file:line or rule, what it does}. ({confirmed | probable: read, the red test confirms it}, E-{id})
   - Options: A) {smallest change} B) {alternative}. Recommended: A, because {one clause}.
-  - Regression test: {the run's spec | the failing test | a new unit test} promoted to {path}; red at the anchor: {E-AC-{n} | runs at step 27}.
+  - Regression test: {the run's spec | the failing test | a new unit test} promoted to {path}; red at the anchor: {E-AC-{n} | runs before the fix}.
   - Files: {paths}. Callers and risks: {caller, flow, covered by {row | test} | probable: read only | none outside the flow}. Minutes: {n}.
 
-Regression guard (step 30): at the fix HEAD, build, lint, typecheck and, in each repository the fix changed, the full suite with the baseline's command; every row re-proved or carried; flag-off for the gated rows a fix touches; layout for the screens it changes; the verdict recomputed. At most two fix rounds, then the final sheet with what is open.
+Regression guard: at the fix HEAD, build, lint, typecheck and, in each repository the fix changed, the full suite with the baseline's command; every row re-proved or carried; flag-off for the gated rows a fix touches; layout for the screens it changes; the verdict recomputed. At most two fix rounds, then the final sheet with what is open.
 
 Done when:
 1. {each fixed row confirmed N/N at the fix HEAD, by its regression test}.

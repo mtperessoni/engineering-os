@@ -62,7 +62,7 @@ engineering-os/
 │   └── evals/                 trigger cases, fixtures, rubric, baseline definition (results: Vault projects/<id>/metrics/evals/, or metrics/evals/core/)
 ├── playbooks/<name>/          Agent Skills format with metadata.eos-kind: playbook
 │   ├── SKILL.md               objective, phases, gates, DoD, step-scoped loads
-│   ├── phases/                one file per phase, loaded when the phase starts (L3)
+│   ├── references/            know-how by topic, loaded when its Know-how condition holds (L3)
 │   ├── assets/                report and handoff templates
 │   ├── workflows/             optional executable implementation (after `validated`)
 │   └── evals/                 scenario fixtures and results

@@ -1,6 +1,6 @@
 # Example final sheet
 
-Read when: before the first final sheet of a session (step 23). A filled `assets/final-sheet.md` for an invented ticket, SHOP-412 "Limit a cart to 10 items", front-end and back-end, one QA finding failing. It shows the level of detail, not values to copy. The flags, identities, traceability, specs written and time are not on it: they change no answer, and `report.md` and the progress line hold them.
+Read when: before the first final sheet of a session (`references/verdict.md` §3). A filled `assets/final-sheet.md` for an invented ticket, SHOP-412 "Limit a cart to 10 items", front-end and back-end, one QA finding failing. It shows the level of detail, not values to copy. The flags, identities, traceability, specs written and time are not on it: they change no answer, and `report.md` and the progress line hold them.
 
 ```markdown
 # Test result: SHOP-412 Limit a cart to 10 items

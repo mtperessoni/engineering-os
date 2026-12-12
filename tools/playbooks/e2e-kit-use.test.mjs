@@ -24,9 +24,9 @@ test('a deployed verification cites the CI or the dev run instead of rerunning l
   assert.match(c, /always run here \(the build serves the stack\), except under \*\*Deployed verification\*\*/);
   assert.match(c, /whose scope, named on the scope line, includes that check/);
   assert.match(c, /A check no source covers[^\n]*runs here/);
-  const p = read('ticket-tester', 'references', 'phases', 'p2-p4-prove.md');
-  assert.match(p, /Under \*\*Deployed verification\*\* \(reference §1\) a check its source covers is cited, not rerun/, 'step 14 points to it');
-  assert.match(p, /under \*\*Deployed verification\*\* \(reference §1\) no subject stack starts/, 'step 16 points to it');
+  const p = read('ticket-tester', 'references', 'checks-and-proofs.md');
+  assert.match(p, /Under \*\*Deployed verification\*\* \(§1\) a check its source covers is cited, not rerun/, 'the existing checks point to it');
+  assert.match(p, /under \*\*Deployed verification\*\* \(§1\) no subject stack starts/, 'the stack points to it');
 });
 
 // Review 2/5: a spec in a local Vault kit is no regression test CI runs, so the fix still ships one in the repository.
