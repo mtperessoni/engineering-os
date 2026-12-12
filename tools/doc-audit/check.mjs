@@ -361,7 +361,7 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
     const over = [];
     if (s.lines.length > 500) over.push(`${s.lines.length} lines, over 500`);
     if (bodyTokens > cap) over.push(`body about ${fmt(bodyTokens)} tokens, over ${fmt(cap)}`);
-    if (over.length) add('skill-size', s.rel, 1, 'warn', `${over.join('; ')} (LC-03); move detail to references/ or phases/ read on demand`);
+    if (over.length) add('skill-size', s.rel, 1, 'warn', `${over.join('; ')} (LC-03); move detail to references/ read on its Know-how condition`);
 
     // Pointers inside the bundle.
     const bundleFiles = new Set();

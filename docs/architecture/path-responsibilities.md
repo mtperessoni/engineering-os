@@ -11,7 +11,7 @@
 | `skills/<n>/SKILL.md` | Capability | Canonical | Agent drafts; owner approves from `validated` (C1) | L1 description, L2 body | skill name |
 | `skills/<n>/references/*` | Detail | Canonical | as above | L3 on demand | relative path |
 | `playbooks/<n>/SKILL.md` | Process core | Canonical | C1 | L1/L2 | playbook name |
-| `playbooks/<n>/phases/*` | Phase detail | Canonical | C1 | L3 when the phase starts | relative path |
+| `playbooks/<n>/references/*` | Know-how by topic | Canonical | C1 | L3 when its Know-how condition holds | relative path |
 | `agents/<n>.md` | Role profile | Canonical | C1 | Harness agent listing (L1) | agent name |
 | `profiles/*.yaml` | Install bundles | Canonical | C1 | Not loaded; drives adapters | profile name |
 | `knowledge/**` (Core) | Generic knowledge | Canonical | Agent proposes, owner merges (C1) | L4 search | path |

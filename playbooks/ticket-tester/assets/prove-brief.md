@@ -1,16 +1,15 @@
 tier: balanced
-# Proof brief (steps 14 to 20, or step 30)
+# Proof brief (P2 to P4, or the re-test after a fix)
 
 Rendered by `brief.mjs` into `subagents/{name}-brief.md`, `{name}` being `prove`, or `prove-r<n>` on a re-test, and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]).
 
-**Goal.** At {commits}, run every check, prove each row of `work/test-plan.md` by executing it, hunt for the defects the rows miss as `shared/qa.md` says, and measure the screens against the design, so the verdict tool has every record it reads. The steps of the phase file describe each part; the order is yours where the evidence allows (the base batch runs last, because the two stacks share ports). **Re-test form** (step 30, round {n}): the same work at the fix HEAD {fix_head}, as `references/fix-to-green.md` §5 says, with your records under `evidence/fix/round-<n>/`, where item 6 replaces item 1; the baseline and the fixed rows are {retest_inputs}.
+**Goal.** At {commits}, run every check, prove each row of `work/test-plan.md` by executing it, hunt for the defects the rows miss as `shared/qa.md` says, and measure the screens against the design, so the verdict tool has every record it reads. `references/checks-and-proofs.md` and `references/layout.md` describe each part; the order is yours where the evidence allows (the base batch runs last, because the two stacks share ports). **Re-test form** (P6, round {n}): the same work at the fix HEAD {fix_head}, as `references/fix-to-green.md` §5 says, with your records under `evidence/fix/round-<n>/`, where item 6 replaces item 1; the baseline and the fixed rows are {retest_inputs}.
 
 **Read** (at most 5 paths):
 1. `{run}` (the run folder: `work/test-plan.md`, `state.yaml`, the `E-S0.3` line of `ledger.jsonl` with the bindings, and on a re-test the matrix and findings it names)
-2. `{skill}/references/phases/p2-p4-prove.md` (the steps)
-3. `{skill}/references/checks-and-proofs.md` (§1 for the checks, §2 to §4 for the rows)
-4. `{skill}/shared/ac-verify.md` (§2 to §4 for the rows)
-5. `{skill}/shared/qa.md` (the QA layer: its mission, outcome and limits, for the hunt after the rows; its tests contract, B1 to B7, binds every proof you run)
+2. `{skill}/references/checks-and-proofs.md` (§1 for the checks, §2 to §4 for the stack, the rows and the hunt)
+3. `{skill}/shared/ac-verify.md` (§2 to §4 for the rows)
+4. `{skill}/shared/qa.md` (the QA layer: its mission, outcome and limits, for the hunt after the rows; its tests contract, B1 to B7, binds every proof you run)
 Named at a step: `references/test-plan.md` §7 on a re-test or continuation, `shared/workspace.md`, `references/layout.md`, `shared/design-parity.md`, `shared/exceptions.md`, `shared/subagents.md` for your records, the project's maps.
 
 **Settled inputs:** repositories and main checkouts {repos}; the project's maps {maps}; QA **Scope** {affected flows | open} (`work/test-plan.md`, QA inputs), passed to the QA brief as is; the `dev` source's run folder {dev_run | none}; environment {environment}; identity env-var names {identities}; the e2e kit {the run's kit worktree and its commit, or none} (`{skill}/shared/ac-verify.md` §2, Bound kit: the specs you write go in its `specs/tickets/{KEY}/`, and are still copied to `work/specs/`), with the touched areas {the areas `npm run brief -- --from-diff <base>` prints there, or none}: your first read is the brief of each (`shared/qa.md` B6); the kit card `work/kit-card.md` (`{skill}/shared/ac-verify.md` §2, Kit card): on the first proof, write it once your first spec has run; on a re-test or a continuation, it is the common block's kit card; flags {flags}; prerequisites the owner answered "run without" {without}; a deployed write the owner answered {answered_writes}; the session's tree the main thread moved to a subject commit (`shared/workspace.md` §2a step 0, commit form): {session_tree | none}, which is that commit's tree, so you make no other there; the detached trees the main thread made, subject and base, when the `workspace` binding is a skill or has an `after:` skill {trees | none: you make them}; defaults {defaults}.

@@ -37,9 +37,10 @@ for (const [skill, want] of Object.entries(SPLIT)) {
   });
 }
 
-// pr-review and ticket-tester still number their steps in their phase files (the ledger and the sheets cite them): none is
-// dropped or written twice. The count is what each skill had before its split.
-for (const [skill, count] of Object.entries({ 'ticket-tester': 32, 'pr-review': 22 })) {
+// pr-review still numbers its steps in its phase files (the ledger and the sheets cite them): none is dropped or written
+// twice. The count is what it had before its split. ticket-tester's steps became know-how (plan 086 S11a): its IDs are rows
+// of references/evidence-ids.md, which ticket-tester-skill.test.mjs checks.
+for (const [skill, count] of Object.entries({ 'pr-review': 22 })) {
   test(`${skill}: every step of its index is written once, in a phase file`, T, () => {
     const dir = path.join(CORE, 'playbooks', skill, 'references', 'phases');
     const written = fs.readdirSync(dir).flatMap((f) => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/^(\d+)\.\s/gm)].map((m) => Number(m[1])));
@@ -49,7 +50,6 @@ for (const [skill, count] of Object.entries({ 'ticket-tester': 32, 'pr-review': 
 
 test('a run resumed at any step finds the file that holds it', T, () => {
   const holds = {
-    'ticket-tester': { 'P2 to P4 Prove': 'p2-p4-prove.md' },
     'pr-review': { 'P1 Scope the change': 'p1-p3-find-refute.md', 'P2 Find': 'p1-p3-find-refute.md', 'P3 Refute and sheet': 'p1-p3-find-refute.md' },
   };
   for (const [skill, rows] of Object.entries(holds)) {

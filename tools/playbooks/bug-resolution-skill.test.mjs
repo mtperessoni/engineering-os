@@ -170,9 +170,8 @@ test('the shared suite, build and exit rules the playbook cites hold', T, () => 
   assert.doesNotMatch(shared('exceptions.md'), /the tracker, a login, an egress entry/);
   assert.match(read('playbooks', 'ticket-tester', 'references', 'checks-and-proofs.md'), /A credential the app rejects is `X-BLOCKED`/);
   assert.match(read('playbooks', 'ticket-tester', 'assets', 'prove-brief.md'), /`X-BLOCKED`/);
-  const tt = read('playbooks', 'ticket-tester', 'references', 'phases', 'p2-p4-prove.md');
+  const tt = read('playbooks', 'ticket-tester', 'references', 'checks-and-proofs.md');
   assert.match(tt, /A rejected login is `X-BLOCKED` and is not retried/);
-  assert.match(tt, /A credential the app rejects stops as in step 16/);
   assert.doesNotMatch(tt, /A row failing on a selector, a login or the environment/);
   assert.match(read('rules', 'index.md'), /20 defaults[\s\S]*27 pack/);
   const b = shared('browser-testing.md');

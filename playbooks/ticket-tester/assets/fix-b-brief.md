@@ -1,22 +1,21 @@
 tier: balanced
-# Fix brief, part B (steps 26 to 28)
+# Fix brief, part B (the approved fixes)
 
-Rendered by `brief.mjs` into `subagents/fix-r<n>-b-brief.md` and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]). A new subagent, started from part A's records after G-FIX passes (`references/phases/p6-fix.md` says why).
+Rendered by `brief.mjs` into `subagents/fix-r<n>-b-brief.md` and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]). A new subagent, started from part A's records after G-FIX passes (`references/delegation.md` §3 says why).
 
 **Goal.** Make the fixes the owner approved on `sheets/fix.md`, each with its regression test red before the edit and green after it, and nothing the sheet does not approve.
 
 **Read** (at most 5 paths):
 1. `{run}` (the run folder: `sheets/fix.md`, the answer, `approved-files.txt`, `work/fix/options.md`, `evidence/F<n>.md`, `work/specs/`)
-2. `{skill}/references/phases/p6-fix.md` (steps 26 to 28)
-3. `{skill}/references/fix-to-green.md` (§3 and §4)
-4. `{skill}/shared/workspace.md` (§2a and §2c)
+2. `{skill}/references/fix-to-green.md` (§3 and §4)
+3. `{skill}/shared/workspace.md` (§2a and §2c)
 Named at a step: `shared/subagents.md` for your records, the project's maps.
 
 **Settled inputs:** anchors and bases {commits}; repositories and main checkouts {repos}; the project's maps {maps}; the baseline in `evidence/checks.md`; the bound commands {commands}; for a regression test that needs the app: environment {environment}, identity env-var names {identities}, flags {flags}; the kit card `work/kit-card.md`, when one was written.
 
 **Acceptance items.**
 1. Each finding's regression test ran red before the edit and green after it, with its record in `evidence/fix/F<n>.md`, and one commit per finding, the message through a file.
-2. The related checks of step 28 are in `evidence/fix/`, and every failure there is in the baseline.
+2. The related checks (`references/fix-to-green.md` §4) are in `evidence/fix/`, and every failure there is in the baseline.
 
 **Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks apply here as if written out.
 
