@@ -20,7 +20,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parse } from '../lib/yaml-subset.mjs';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
-import { readLedger } from '../run-state/ledger.mjs';
+import { readLedger, ownerReplied } from '../run-state/ledger.mjs';
 import { auditRun } from '../run-state/audit.mjs';
 import { kpiRow } from '../run-state/kpi.mjs';
 import { labelProblems, ledgerIds, ledgerKinds, outsideList, uncitedEvidence } from '../run-state/checks.mjs';
@@ -151,6 +151,22 @@ export function phaseMinutes(entries, playbook) {
     for (const l of lateAfter.get(e)) move(l);
   }
   for (const [k, v] of Object.entries(total)) out[k] = Math.round(v);
+  return out;
+}
+
+/** Minutes the owner took at each gate (plan 087): from a `gate` line with result `waiting` to the first owner reply
+ *  (`ownerReplied`: not a standing answer, which hyper mode writes at once, and not a revoke) or the next line of the same
+ *  gate id after it, whichever comes first. A gate nobody answered, a line with no time and a late line (plan 073) are skipped.
+ *  The wait includes any time the owner was away, so read it as a median per gate, never a sum. Known limit: a gate left open
+ *  ends at a later gate's reply, and a gate asked twice with no reply between gives two samples. */
+export function gateWaits(entries) {
+  const lines = entries.filter((e) => e.late !== true && !Number.isNaN(ms(e.ts)));
+  const out = [];
+  lines.forEach((e, i) => {
+    if (e.kind !== 'gate' || e.result !== 'waiting') return;
+    const end = lines.slice(i + 1).find((x) => ownerReplied(x) || (x.kind === 'gate' && x.id === e.id));
+    if (end) out.push({ id: e.id, min: Math.round(Math.max(0, ms(end.ts) - ms(e.ts)) / 6000) / 10 });
+  });
   return out;
 }
 
@@ -1405,7 +1421,7 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       const tierRule = sessions.length && paths.length === sessions.length && !missingDigests ? tierVerdict(tiers.dispatches, agentTiers(path.join(CORE_DIR, 'agents'))) : { v: 'unknown', why: `${sessions.length - paths.length + missingDigests} session(s) with no transcript or digest` };
       runs.push({
         run: rel, playbook: state.playbook ?? null, subject: state.subject ?? subject, status: state.status ?? null, started: state.started, ended,
-        kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects, phase_min: phaseMinutes(entries, state.playbook) },
+        kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects, phase_min: phaseMinutes(entries, state.playbook), gate_waits: gateWaits(entries) },
         counters: { ...(parts.length ? runCounters(parts,{ others: machineAnalyses(transcripts, start, ids).map(analysisOf), from: start, to: lastMs }, entries) : {}),
           // what every comparison must carry beside it: the main thread's model, the subject's size, and the knowledge the run
           // cited (kpi.knowledge_hits counts only evidence citing knowledge/, never what the run read)
@@ -1442,16 +1458,17 @@ export function collect({ projects, project, since, until, transcripts = path.jo
   runs.sort((a, b) => ms(a.started) - ms(b.started));
   const playbooks = {};
   for (const r of runs) {
-    const p = (playbooks[r.playbook ?? 'unknown'] ??= { runs: 0, status: {}, contract_fail: {}, contract_unknown: {}, matrix: {}, _t: [], _m: [], _o: [], _c: [], _u: [] });
+    const p = (playbooks[r.playbook ?? 'unknown'] ??= { runs: 0, status: {}, contract_fail: {}, contract_unknown: {}, matrix: {}, _t: [], _m: [], _o: [], _c: [], _u: [], _g: [] });
     p.runs++; p.status[r.status] = (p.status[r.status] ?? 0) + 1;
     for (const [rule, { v }] of Object.entries(r.contract)) { if (v === 'fail') p.contract_fail[rule] = (p.contract_fail[rule] ?? 0) + 1; if (v === 'unknown') p.contract_unknown[rule] = (p.contract_unknown[rule] ?? 0) + 1; }
     if (r.first_failure) { const k = `${r.first_failure.last_pass ?? 'start'} -> ${r.first_failure.first_fail}`; p.matrix[k] = (p.matrix[k] ?? 0) + 1; }
     if (r.cost.sessions && r.cost.shared !== 'whole-session') { p._t.push(r.cost.tokens); p._m.push(r.cost.active_min); p._c.push(r.cost.peak_context); p._u.push(r.cost.usd); }
     p._o.push(r.kpi.owner_turns);
+    p._g.push(...(r.kpi.gate_waits ?? []).map((g) => g.min));
   }
   for (const p of Object.values(playbooks)) {
-    Object.assign(p, { median_tokens: median(p._t), median_active_min: median(p._m), median_owner_turns: median(p._o), median_peak_context: median(p._c), median_cost_usd: median(p._u, false), priced_runs: p._u.filter((x) => typeof x === 'number').length });
-    delete p._t; delete p._m; delete p._o; delete p._c; delete p._u;
+    Object.assign(p, { median_tokens: median(p._t), median_active_min: median(p._m), median_owner_turns: median(p._o), median_peak_context: median(p._c), median_cost_usd: median(p._u, false), priced_runs: p._u.filter((x) => typeof x === 'number').length, gate_wait_samples: p._g.length, median_gate_wait_min: median(p._g, false) });
+    delete p._t; delete p._m; delete p._o; delete p._c; delete p._u; delete p._g;
   }
   return { v: 1, project, since, until, generated: new Date().toISOString(), runs, skipped, playbooks };
 }
@@ -1460,7 +1477,7 @@ export function summaryLines(out) {
   const L = [`collect: ${out.project} ${out.since}..${out.until}: ${out.runs.length} run(s), ${out.skipped.length} skipped`];
   for (const [name, p] of Object.entries(out.playbooks)) {
     const list = (o) => Object.entries(o).map(([k, n]) => `${k} ${n}`).join(', ') || 'none';
-    L.push(`  ${name}: ${p.runs} run(s), median ${p.median_tokens ?? '?'} tokens, ${p.median_cost_usd === null ? '$?' : `$${p.median_cost_usd.toFixed(2)}${p.priced_runs !== undefined && p.priced_runs < p.runs ? ` (${p.priced_runs} of ${p.runs} priced)` : ''}`}, ${p.median_active_min ?? '?'} min, ${p.median_owner_turns ?? '?'} owner turns; contract fails: ${list(p.contract_fail)}; unknown: ${list(p.contract_unknown)}`);
+    L.push(`  ${name}: ${p.runs} run(s), median ${p.median_tokens ?? '?'} tokens, ${p.median_cost_usd === null ? '$?' : `$${p.median_cost_usd.toFixed(2)}${p.priced_runs !== undefined && p.priced_runs < p.runs ? ` (${p.priced_runs} of ${p.runs} priced)` : ''}`}, ${p.median_active_min ?? '?'} min, ${p.median_owner_turns ?? '?'} owner turns, gate wait ${p.median_gate_wait_min == null ? '?' : `${Math.round(p.median_gate_wait_min * 10) / 10} min over ${p.gate_wait_samples}`}; contract fails: ${list(p.contract_fail)}; unknown: ${list(p.contract_unknown)}`);
   }
   for (const s of out.skipped) L.push(`  skipped ${s.run}: ${s.why}`);
   return L;
