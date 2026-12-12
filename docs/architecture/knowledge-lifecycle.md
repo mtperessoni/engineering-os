@@ -42,7 +42,7 @@ The global entry is its own canonical source (rewritten, not copied), so SSOT ho
 | Problem | Prevention |
 |---|---|
 | Redundant memories | Search-before-write, consolidation operations, near-duplicate lint ([ssot.md](ssot.md)). |
-| Low-value learnings | The gate test, the three-candidate cap, the owner's drop of a card. The lessons inbox is archived input to run-audit (plan 060 D3), not triaged. |
+| Low-value learnings | The gate test, the three-candidate cap, weekly triage discards. The lessons inbox is archived input to run-audit (plan 060 D3), not triaged. |
 | Stale information | `review_by` (default 6 months), `valid_to` on invalidation, monthly staleness report. |
 | Conflicting knowledge | `SUPERSEDE` instead of overwrite; conflict lint; runtime precedence ([ssot.md §5](ssot.md#5-precedence-when-sources-disagree-at-runtime)). |
 | Wrong promotions | Owner approval, `not_applies_when`, ≥2 observations, scan. |

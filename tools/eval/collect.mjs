@@ -67,21 +67,23 @@ export function parseDigest(text) {
     checks: (Array.isArray(y.checks) ? y.checks : []).map((c) => ({ kind: c.kind, ts: c.ts, exit: typeof c.exit === 'number' ? c.exit : null })),
     commits: (Array.isArray(y.commits) ? y.commits : []).map((c) => ({ ts: c.ts })),
     // the skills a session used: `via` is `command` (typed), `tool` (the model called it) or `read` (a file read, often a subagent's)
-    skills: (Array.isArray(y.skills) ? y.skills : []).filter((s) => s && typeof s.name === 'string').map((s) => ({ name: s.name, via: typeof s.via === 'string' ? s.via : null, result: typeof s.result === 'string' ? s.result : null })),
+    skills: (Array.isArray(y.skills) ? y.skills : []).filter((s) => s && typeof s.name === 'string').map((s) => ({ name: s.name, via: typeof s.via === 'string' ? s.via : null, result: typeof s.result === 'string' ? s.result : null, by: typeof s.by === 'string' ? s.by : null })),
   };
 }
 
 // Plan 089 S2: playbooks that keep no run folder and no ledger are read from the run-log digests. An entry counts when the
-// skill was invoked (`via` tool or command); a file read is not a run. A digest's owner turns, tokens and minutes belong to
-// its whole session, so they are reported as session totals, never as the playbook's own.
+// session itself invoked the skill (`via` tool or command, not `by` a subagent); a file read is not a run. A session that
+// overlaps the period counts, as a run does. A digest's owner turns, tokens and minutes belong to its whole session, so they
+// are reported as session totals, never as the playbook's own, and a session that invoked two of these playbooks adds its
+// totals to both rows. `with_run_line` counts the ledger's session ids: a run whose ledger names none shows as having none.
 const NO_LEDGER = new Set(['product', 'product-html', 'product-ticket', 'alert-resolution', 'housekeeping', 'cron', 'start-work', 'pr-feedback', 'e2e-kit']);
 const INVOKED = new Set(['tool', 'command']);
 export function noLedgerRows(digests, lo, hi, runSessions = new Set()) {
   const out = {};
   for (const d of digests) {
-    const t = ms(d.started);
-    if (Number.isNaN(t) || t < lo || t > hi) continue;
-    const mine = (d.skills ?? []).filter((s) => NO_LEDGER.has(s.name) && INVOKED.has(s.via));
+    const t = ms(d.started); const end = ms(d.ended);
+    if (Number.isNaN(t) || (Number.isNaN(end) ? t : end) < lo || t > hi) continue;
+    const mine = (d.skills ?? []).filter((s) => NO_LEDGER.has(s.name) && INVOKED.has(s.via) && !String(s.by ?? '').startsWith('agent:'));
     for (const name of new Set(mine.map((s) => s.name))) {
       const p = (out[name] ??= { sessions: 0, invoked: 0, results: {}, with_run_line: 0, session_totals: { owner_turns: 0, tokens: 0, active_min: 0 } });
       p.sessions++;
@@ -1532,7 +1534,7 @@ export function summaryLines(out) {
   }
   for (const [name, p] of Object.entries(out.no_ledger ?? {})) {
     const res = Object.entries(p.results).map(([k, n]) => `${k} ${n}`).join(', ');
-    L.push(`  no run folder: ${name}: ${p.sessions} session(s) with an invoked entry (${p.with_run_line} with a run folder), results ${res}; session totals: ${p.session_totals.owner_turns} owner turns, ${p.session_totals.tokens} tokens, ${p.session_totals.active_min} min`);
+    L.push(`  no run folder: ${name}: ${p.sessions} session(s) with ${p.invoked} invoked entr${p.invoked === 1 ? 'y' : 'ies'} (${p.with_run_line} with a run folder), entry results ${res}; session totals: ${p.session_totals.owner_turns} owner turns, ${p.session_totals.tokens} tokens, ${p.session_totals.active_min} min`);
   }
   for (const s of out.skipped) L.push(`  skipped ${s.run}: ${s.why}`);
   return L;
