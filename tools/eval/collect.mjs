@@ -984,14 +984,18 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
   };
 }
 
-// Fields only a transcript gives (transcripts expire after 30 days): a derive that finds fewer transcripts than the earlier
-// line (none included) keeps the earlier line's values and marks the line `partial: true`.
+// Fields only a transcript gives (transcripts expire after 30 days). A derive that finds fewer transcripts than the earlier
+// line (none included) and no new session keeps the earlier line's values and marks the line `partial: true`; a line that
+// names its sessions (plan 089) and gained one while another expired keeps the expired one's tokens, `carryLostSessions`.
 const TRANSCRIPT_FIELDS = ['transcripts', 'transcript_ids', 'session_tokens', 'tokens', 'models', 'minutes', 'records_share', 'product_share', 'minutes_agents', 'agents', 'calls', 'phase_cost', 'tests_signals'];
 
 /** Plan 089 (D4). A line that stores which sessions' transcripts it covers (`transcript_ids`) and each one's tokens
- *  (`session_tokens`) tells a session that expired from one that was added, which a count cannot. The earlier line's
- *  sessions with no transcript now keep their tokens, and `lost_sessions` names them; the line's other transcript values
- *  cover `transcript_ids` only. A derive that has fewer sessions than the line and none new keeps the earlier values whole. */
+ *  (`session_tokens`) tells a session that expired from one that was added, which a count cannot.
+ *  - `lost_sessions`: sessions with no transcript now whose tokens the line still includes.
+ *  - `transcript_ids`: the sessions the line's other transcript values (minutes, phase_cost, models, calls, owner turns and
+ *    unprompted turns, transcripts) cover. After a merge those values cover the sessions found now only, and `tokens` is the
+ *    one total that spans the lost ones as well; after `keepEarlier` they are the earlier line's.
+ *  A derive with fewer sessions than the line and none new keeps the earlier values whole. */
 function carryLostSessions(line, before) {
   const N = line.transcript_ids; const B = before.transcript_ids;
   const gone = B.filter((id) => !N.includes(id));
@@ -1007,6 +1011,9 @@ function carryLostSessions(line, before) {
 function keepEarlier(line, before, lost = null) {
   line = { ...line, owner: line.owner && { ...line.owner }, partial: true }; // the caller's line stays as derived
   for (const k of TRANSCRIPT_FIELDS) if (k in before) line[k] = before[k];
+  // a line written before plan 089 names no sessions: the kept line must not claim the new derive's list, or the next
+  // derive would take the session path and replace the fuller earlier values (review finding)
+  for (const k of ['transcript_ids', 'session_tokens']) if (!(k in before)) delete line[k];
   if (before.owner && line.owner) { line.owner.turns = before.owner.turns ?? null; line.owner.unprompted = before.owner.unprompted ?? null; }
   if (lost) line.lost_sessions = lost;
   return line;

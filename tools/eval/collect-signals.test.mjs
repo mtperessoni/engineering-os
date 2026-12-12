@@ -287,5 +287,14 @@ test('writeRunLine (plan 089, D4): a session whose transcript expired while anot
     assert.equal(r.partial, true);
     assert.deepEqual(r.lost_sessions, ['A']);
     assert.deepEqual(r.transcript_ids, ['A', 'B']);
+    // a line written before the fields existed: the count rule keeps holding, however many derives follow (review finding)
+    const old = { run: 'p1/tickets/A-1/runs/r3', started: '2026-11-02T10:00:00Z', transcripts: 2, tokens: { main: 1500, agents: 0, total: 1500 }, phase_cost: { phases: { plan: { calls: 1500 } } }, owner: { turns: 2, unprompted: [], answers: 1 }, refusals: { total: 1 } };
+    writeRunLine(out, old);
+    writeRunLine(out, line({ B: 480 }, 'r3'));
+    writeRunLine(out, line({ B: 490 }, 'r3'));
+    r = rows().find((x) => x.run.endsWith('/r3'));
+    assert.equal(r.tokens.total, 1500, 'the old line\'s fuller total survives a second derive');
+    assert.equal(r.partial, true);
+    assert.equal('transcript_ids' in r, false, 'the kept line does not claim a session list it never had');
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
