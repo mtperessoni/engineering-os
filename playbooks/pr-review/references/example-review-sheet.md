@@ -13,7 +13,7 @@ What makes it good:
 - **Findings.** Each finding has a failure path a teammate can reproduce.
 - **The stated condition** is quoted and checked rather than obeyed.
 - **Every item can be answered by number.**
-- **Record stays off the sheet.** The bindings, the integrity check, the lenses and the time go to `report.md` and the progress line; the one binding that changed the review (no lens file) is a Defaults line.
+- **Record stays off the sheet.** The bindings, the integrity check and the lenses go to `report.md`, the time to the progress line and the final message; the one binding that changed the review (no lens file) is a Defaults line.
 
 A merged PR would differ in four places: `Route: post-merge`, no verdict body, item 3 "Not offered: post-merge", and the follow-ups under item 6.
 

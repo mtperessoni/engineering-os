@@ -44,7 +44,7 @@ Written in English by the closer (`shared/closer-brief.md`), or by the session t
 
 The timeline and the deviations are not hand-written: phases and minutes are `node "$EOS_CORE/tools/run-log/log.mjs" phases <run>`, deviations the ledger's `deviation: true` lines, hygiene `ledger.mjs validate <run>`. The report adds only the rework (review rounds, steps taken back, failed gates), when there is any.
 
-Defaults, side effects and time are told once, in `final-message.md` (§5), never here. Not done and Next are written here, as the `## Not done` and `## Next` sections the cockpit reads; the final message takes them from here.
+Defaults, side effects and time are told once, in `final-message.md` (§5), never here, except the go-ahead record `closing.md` keeps (the defaults the owner could change, the bases and the planned outward actions as they stood at the go-ahead). Not done and Next are written here, as the `## Not done` and `## Next` sections the cockpit reads; the final message takes them from here.
 
 ## 4. G-LEARN
 

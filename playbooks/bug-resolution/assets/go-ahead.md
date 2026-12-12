@@ -21,7 +21,7 @@ Facts (no answer needed)
 - Defaults taken and deviations: {each default the owner may want to change (a base, environment, identity or role, tenant or repository, a pr_base that is a default), with the fact it rests on ({label}, {evidence ID})}; {each deviation: step changed or skipped: why ({label}, {evidence ID})}; {the other {n} lines of `ledger.mjs defaults <run>` ({label}, E-S3)} | none ({label}, E-S3).
 - Other findings, not in this fix: {none | finding, estimate} ({label}, {evidence ID}).
 
-Choices, as defaults (answer only the numbers you change). Each item ends `Default {letter}: {one-line reason}`, except items 0, 5, 6 and 8, which the owner decides.
+Choices, as defaults (answer only the numbers you change; the push, PR and ticket comment of {repos} are asked at ship, or answered now as a standing answer, `sheets.md` §5a). Each item ends `Default {letter}: {one-line reason}`, except items 0, 5, 6 and 8, which the owner decides.
 0. {Only when the ticket is done or released; shared/merged-subject.md §2} Route: A) fix again as below, citing the earlier change B) stop with the facts: the reproduction shows the defect is still on the base
 1. Goal and out of scope: {goal}. Not included: {non-goals}. Route M. A) go B) go with the changes you write C) stop with the diagnosis. Default {letter}: {reason}
 2. Fix option, per fix ({F1}): A) {option; files; minutes} B) {option; files; minutes} C) {only when real: a third option}. Default {letter}: {reason}
