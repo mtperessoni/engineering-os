@@ -55,7 +55,7 @@ Ask at once ([R-ASK-01]) when: the PR is merged or declined with threads open; t
 
 ## Know-how
 
-- Read the host file of the PR's host (`shared/host-<pr_host>.md`) when you first read the PR; its lines on a script per call, `<run>`, evidence and `side_effect` do not apply here.
+- Read the host file of the PR's host (`shared/host-<pr_host>.md`) by section: its intro, §1 to §3 and §5 when you first read the PR, its §4 before the first reply, resolve or description update.
 - Read `shared/review-standards.md` when you judge the first comment, with the project's conventions map (`<knowledge>conventions.md`) when there is one.
 - Read `shared/design-parity.md` when a fix touches a user-facing UI, and `shared/browser-testing.md` when a touched flow has no spec.
 

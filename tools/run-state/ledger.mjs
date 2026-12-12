@@ -1437,6 +1437,7 @@ const USAGE = [
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" append "$RUN" --batch @"$RUN/work/sub-lines.txt" --batch - --check "$RUN/sheets/plan.md" < lines.txt   (a lines file: one "<kind> <json>" per line)',
   '    a batch may also carry the run files its lines cite, so a record and its line are one call: a block "file <path under the run> <<<END", the file\'s lines, then a line "END"; each is written before the lines are checked, Markdown and every file under ship/ or sheets/ but JSON or code are render-checked as --check files, and a refused call restores every file as it was (one it cannot restore is named); a path outside the run (through a link included), with \\ or :, a ~<digit> short-name segment, ledger.jsonl, state.yaml or refusals.jsonl in any case or by their real name, or a credential-shaped value refuses the call',
   '    next, progress and state ride on any line kind (a step line is optional)',
+  `    state is an object of the keys a line may set: ${Object.entries(LINE_STATE).map(([k, t]) => (k === 'status' ? `status: ${STATUS.join('|')}` : `${k}${t === STR ? '' : ` (${t})`}`)).join(', ')}; any other key is refused (repos and handoff are rewritten by hand, then validate)`,
   '  has <run> --kind <kind> [--<field> <value>]...',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" has "$RUN" --kind side_effect --action push --target fe@fix/x@abc123abc123',
   '  snapshot <run> [--checkout <key>=<dir>]... [--cwd <dir>] [--vault <dir>]',

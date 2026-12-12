@@ -96,14 +96,14 @@ The closed run, as `shared/dod.md` §1 says, the closer's final message with the
 
 - Run `node "$EOS_CORE/tools/run-state/ledger.mjs" --help` before the first ledger line; read `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet` and `shared/run-contract.md §8` when the run starts, and `shared/resume.md` when a run is open for the subject.
 - Read `shared/resume.md §6` when G3.4 passes on a large context, or a new session resumes at Ship or Finish, so those phases run from the run's records in a fresh session.
-- Read `shared/run-records.md §4b` when the run starts; `shared/run-records.md §4e` when the run folder, a file name, its recorded actor or an append is in question; `shared/run-clock.md` before the first gate that waits (G1.9) and when you write the estimate; `shared/run-setup.md §1a` when the request names several subjects, and `shared/run-setup.md §2d` when a binding is missing.
+- Read `shared/run-records.md §4b` when the run starts; `shared/run-records.md §4e` when the run folder, a file name, its recorded actor or an append is in question; `shared/run-clock.md` before the first gate that waits (G1.9) and when you write the go-ahead's estimate, not the scope line's; `shared/run-setup.md §1a` when the request names several subjects, and `shared/run-setup.md §2d` when a binding is missing.
 - Read `references/verify-first.md` when the request is to test an open PR of the ticket and complete it; `references/evaluation-only.md` when the request opens with `Owner's standing answers for this evaluation:`; `references/follow-up.md` when the owner asks for more in the same session after `status: done`.
 - Read `shared/subagents.md` before the first dispatch, since it renders the brief each subagent reads; `shared/estimating.md` when you write the estimate.
 - Read `shared/sheets.md` before the first sheet or answer line, and `shared/items.md` when you write a sheet's items and proofs; `assets/plan.md`, `shared/ac-verify.md §1` and `shared/design-parity.md §5` when the main thread drafts the plan.
 - Read `shared/workspace.md §2a. Worktree recipe` before the first tree, and `shared/workspace.md §3` when a failure may predate the change.
 - Read `shared/review-brief.md §1` when the review starts, and `assets/validate.md` when a choice is open after it.
 - Read `references/tests.md` when the tests start, beside or after the review as P4 says.
-- Read `assets/ship.md` and `shared/outward.md` when you draft the ship sheet, `shared/host-<pr_host>.md` before the first PR-host call, `shared/hyper.md` when the request asks for `--hyper`, and `shared/watch.md` after each push.
+- Read `assets/ship.md` and `shared/outward.md` when you draft the ship sheet, `shared/host-<pr_host>.md` by section (its intro, §1 to §3 and §5 before the first PR-host call, its §4 before the first PR-host write), `shared/hyper.md` when the request asks for `--hyper`, and `shared/watch.md` after each push.
 - Read `shared/dod.md §1`, `shared/dod.md §2`, `shared/dod.md §4` and `shared/dod.md §5` when the run finishes (its §3 and the closer brief are the closer's); `shared/exceptions.md` when the environment is down, the budget is spent or a failure repeats.
 
 ## Example

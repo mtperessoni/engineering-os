@@ -81,7 +81,7 @@ The Done when as the G-DOD rows, `report.md` per PR, and the closed run.
 - Read `references/phases/s0-start.md` when the run starts: it names the contract parts the start uses.
 - Read `references/phases/p1-p3-find-refute.md` when the scope line is out and step 7 is next, before the pin, and keep it until the refutation ends: the round, the review state, the read at the head, the change map and the refuter.
 - Read `references/lenses.md` before the first lens pass, and `references/finding-record.md` before the first finding record.
-- Read `references/phases/p3-sheet.md` when you draft the verdict and the sheet, and `references/example-review-sheet.md` before the first sheet of a session.
+- Read `references/phases/p3-sheet.md` when you draft the verdict and the sheet, `shared/run-clock.md` before the first gate that waits (the review sheet, G3.1, or a stop), and `references/example-review-sheet.md` before the first sheet of a session.
 - Read `references/phases/p4-finish.md` when the owner answers the sheet.
 - Read `assets/reader-brief.md` when the owner asks for several PRs in parallel; the fresh refuter's brief is `assets/refuter-brief.md`.
 - Read `shared/exceptions.md` when an exit fires; a diff too large to read whole is still read whole by the change map.

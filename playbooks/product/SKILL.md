@@ -78,7 +78,7 @@ The run note with the product's slug as subject, `partial` while a later stage i
 
 ## Know-how
 
-- Read `references/start.md` when the run starts, and `references/product-docs.md` when you take the stage or write any document.
+- Read `references/start.md` when the run starts, `references/product-docs.md §5` and `references/product-docs.md §6` when you take the stage, and the whole of `references/product-docs.md` before you write or change any document.
 - Read `references/define.md` and `references/prd.md` when the owner narrates or changes a requirement, and `assets/decomposition-sheet.md` when you draft G1.9.
 - Read `references/design.md` and `references/trd-and-adr.md` when a PRD goes to design.
 - Read `references/build.md` and `references/orchestration.md` when the owner asks to build, and `assets/plan-sheet.md` when you draft G3.1.
