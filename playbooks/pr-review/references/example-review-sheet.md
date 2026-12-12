@@ -1,6 +1,6 @@
 # Example: a filled review sheet
 
-Read when: you write the first review sheet of a session (step 18).
+Read when: you write the first review sheet of a session (`references/verdict-and-sheet.md` §2).
 
 The project is fictional: a small storefront. Its web repository has the key `web`, is bound to a PR host with `pr_base: main`, and has no lens file. The tracker uses keys like `SHOP-n`. PR web#41 is stacked on web#40, which adds the coupon model. The owner typed: "review the PR 41 of web, approve if it's fine".
 
