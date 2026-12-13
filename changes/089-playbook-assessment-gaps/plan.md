@@ -1,6 +1,6 @@
 # Plan 089: what the playbook assessment found that plan 086 (skill conformance) does not already close
 
-Status: delivered 2026-12-12 with D1 A, D2 A, D3 A and D4 A, on the owner's request ("pode mergear o que for necessário, siga as recomendações e implemente o plano de ponta a ponta"); see [Outcome](#outcome-2026-12-12). Not pushed. Size L ([R-DEL-05], `docs/standards/working-defaults.md` §1): more than one slice, and one slice writes the Vault's metrics. The first draft came from the main session's assessment, written by an Opus 5.5 subagent at high effort and checked against the repository ([conformance.md](conformance.md) maps every slice to the course, the Core standard and the owner's standing decisions). An independent review of v1 found an unmerged branch that already closes half of it; this version removes that half.
+Status: delivered 2026-12-12 with D1 A, D2 A, D3 A and D4 A, on the owner's request ("pode mergear o que for necessário, siga as recomendações e implemente o plano de ponta a ponta"); see [Outcome](#outcome-2026-12-12). On the remote. Size L ([R-DEL-05], `docs/standards/working-defaults.md` §1): more than one slice, and one slice writes the Vault's metrics. The first draft came from the main session's assessment, written by an Opus 5.5 subagent at high effort and checked against the repository ([conformance.md](conformance.md) maps every slice to the course, the Core standard and the owner's standing decisions). An independent review of v1 found an unmerged branch that already closes half of it; this version removes that half.
 
 **Reviews so far.**
 
@@ -208,12 +208,12 @@ What the owner decides from this (the sheet S4 promised):
 1. The three hardened cases are retired to regression-only guards by plan 089's rule: keep them as guards (they catch a text that makes a run worse), or drop them. Recommendation: keep; they cost about 40k tokens a trial.
 2. The skills' method text that also answers these cases (gotchas, final verification, the Ship phase's re-read of the ticket) costs 1.3 to 2.0 times the tokens for the same score on these cases. Nothing is cut: the cases do not discriminate, and the proof-bar and hard-limit text is not a candidate (outcome-contract section 7). A cut waits for a case that discriminates.
 3. Whether the weekly triage of cards and harness auto-memory still runs (`knowledge-lifecycle.md` lines 6, 32, 52, 73 and `governance.md:76`): a governance cadence, left as it was.
-4. The merged branch `plan-086-skill-conformance` and its worktree are still there; removing them is the owner's cleanup.
-5. The push: `main` is ahead of `origin/main` by this plan's commits and by other plans' (the owner's request named a merge, not a push). Recommendation: push when you want the plan's work and plan 086's merge on the remote; say so and it is one command.
+4. The merged branch `plan-086-skill-conformance` and its worktree: removed on the owner's "follow the recommendations and finish what was pending" of 2026-12-12, without force (the worktree was clean and the branch had no commit outside `main`).
+5. The push: `origin/main` already held every commit of this plan when the pending items were closed (another session pushed `89dd473`, which contains them); nothing was pushed by this plan's own session.
 
 ## Known gaps
 
-- Nothing was pushed (R-OUT-01): the owner's request named a merge, not a push.
+- The plan's own session pushed nothing (R-OUT-01); the remote has the work through another session's push of 2026-12-12.
 - A transcript older than 30 days is gone for good: the derive of 2026-12-12 saved the numbers of project `a` while they existed; the lines of other projects were not derived (the plan names project `a`).
 - R-SCOPE-01's contract grader leaves 42 of 54 runs `unknown`; plan 083 moved it only from 43, since most unknowns are shell writes with no target (confirmed, plan 083 Log). Nothing here changes that.
 - The course's 12-box checklist is interactive and is in neither text export; its boxes were not checked one by one.
