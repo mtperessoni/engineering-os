@@ -19,7 +19,12 @@ const slash = (p) => p.replace(/\\/g, '/');
 /** Tools (relative to tools/) that stay in Core: the owner's cockpit, Orca and alert tooling, the Vault and its sync,
  *  Core's own commit hooks and installer, and the build tooling itself (only print-rules.mjs of tools/plugin ships). */
 export const EXCLUDED_TOOLS = ['cockpit', 'alerts', 'baseline', 'bootstrap', 'cron', 'diet', 'hooks', 'housekeeping', 'vault', 'tracker-sync',
-  'vault-sync.mjs', 'terms-derive.mjs', 'config-check.mjs', 'install-skill.mjs', 'install/pack.mjs'];
+  'vault-sync.mjs', 'terms-derive.mjs', 'config-check.mjs', 'install-skill.mjs', 'install/pack.mjs',
+  // Plan 093: no shipped skill, hook or tool runs these. The eval runner and the term helpers serve cron, diet and the
+  // Vault hooks; calibrate and outcomes serve run-audit only (left out in profiles/team.yaml); the phase reader and the
+  // start-load meter measure Core's playbooks for doc-audit, which skips that report when they are absent.
+  'eval/runner.mjs', 'eval/calibrate.mjs', 'run-log/outcomes.mjs', 'lib/projects.mjs', 'lib/terms.mjs', 'run-state/derive.mjs',
+  'playbooks/tool-terms.mjs', 'playbooks/phase.mjs', 'playbooks/start-load.mjs', 'playbooks/start-reads.json'];
 /** Files of an excluded folder that shipped tools import (price tables and the run progress model the cockpit shares
  *  with run-log and eval); the import check below fails the build when a shipped tool needs any other excluded file. */
 export const SHARED_FROM_EXCLUDED = ['cockpit/prices.mjs', 'cockpit/progress.mjs', 'cockpit/sources/vault.mjs', 'cockpit/sources/legacy-steps.json'];
@@ -82,6 +87,29 @@ export const PLUGIN_EDITS = [
     from: 'On the yes, write `<Vault>/projects/<id>/project.yaml` (the Vault is the `vault:` line of the resolver), run `node "$EOS_CORE/tools/terms-derive.mjs"`, then the resolver again: it must print the id.',
     to: 'On the yes, run `node "$EOS_CORE/tools/init/init.mjs" --vault in-repo --id <id>` in the repository (it writes `.eos/project.yaml` and the artifacts branch; the Vault and its term list are the owner\'s and are not part of this plugin), then the resolver again: it must print the id.',
   },
+  // Plan 093: a limit's holder is named as a team session has it. The owner's git guard hook, hook installer and skill
+  // installer do not ship, and the R-OUT-01 ask and deny rules of a team are the `.claude/settings.json` `init` writes.
+  // `rel: '*'` rewrites the sentence wherever it ships; each Core file of `where` must still hold it, or the build stops.
+  { rel: '*', where: ['playbooks/_shared/brief-common.md', 'playbooks/feature-development/SKILL.md', 'playbooks/pr-review/SKILL.md', 'playbooks/ticket-tester/SKILL.md'], from: 'held by `tools/hooks/guard.mjs`', to: 'prose only in a team install, where the owner\'s git guard hook does not ship' },
+  { rel: '*', where: ['playbooks/feature-development/SKILL.md'], from: '`tools/hooks/guard.mjs` blocks a forced `git worktree remove`; prose only otherwise.', to: 'Prose only in a team install, where the owner\'s git guard hook does not ship.' },
+  { rel: '*', where: ['playbooks/product/SKILL.md'], from: '`tools/hooks/guard.mjs` holds a forced removal; prose only otherwise.', to: 'Prose only in a team install, where the owner\'s git guard hook does not ship.' },
+  {
+    rel: '*', where: ['playbooks/feature-development/SKILL.md'],
+    from: 'the [R-OUT-01] `ask` rules prompt for a shell `gh pr` merge or review and for tracker writes (`tools/hooks/install-hooks.mjs` and the user-level rules, `rules/index.md`)',
+    to: 'the `.claude/settings.json` the install writes denies a shell `gh pr` merge or approval, and asks before a tracker write only for the servers `init --mcp-ask` named',
+  },
+  { rel: '*', where: ['playbooks/start-work/SKILL.md'], from: '(every draft one, `tools/install-skill.mjs`)', to: '(every skill of this install)' },
+  { rel: '*', where: ['playbooks/product-html/SKILL.md'], from: 'Held by the install, which gives a draft skill `disable-model-invocation: true` (`tools/install-skill.mjs`).', to: 'Held by the install, which gives every skill `disable-model-invocation: true`.' },
+  { rel: '*', where: ['playbooks/_shared/brief-common.md'], from: '(held by the R-OUT-01 ask rules `rules/index.md` lists, which a subagent cannot answer)', to: '(held by the `ask` rules of the install\'s `.claude/settings.json`, a tracker write only for the servers `init --mcp-ask` named; a subagent cannot answer them)' },
+  { rel: '*', where: ['playbooks/pr-feedback/SKILL.md', 'playbooks/start-work/SKILL.md'], from: 'the ask rules `rules/index.md` lists under R-OUT-01', to: 'the `ask` rules of the install\'s `.claude/settings.json`' },
+  { rel: '*', where: ['playbooks/product-ticket/SKILL.md'], from: 'Held by the ask rules on the tracker\'s write tools that `rules/index.md` lists under R-OUT-01;', to: 'Held by the `ask` rules of the install\'s `.claude/settings.json` for the tracker servers `init --mcp-ask` named;' },
+  { rel: '*', where: ['playbooks/_shared/outward.md'], from: 'the [R-OUT-01] `ask` rules on the tracker write tools prompt for each (`rules/index.md`)', to: 'the [R-OUT-01] `ask` rules of `.claude/settings.json` prompt for each, for the tracker servers `init --mcp-ask` named' },
+  { rel: '*', where: ['playbooks/_shared/host-github.md'], from: 'which the [R-OUT-01] `ask` rules for `gh pr merge` and `gh pr edit` do not see (`rules/index.md`)', to: 'which the [R-OUT-01] rules of `.claude/settings.json` for `gh pr merge` and `gh pr edit` do not see' },
+  { rel: '*', where: ['playbooks/_shared/host-bitbucket.md'], from: 'which the [R-OUT-01] `ask` rule on the Bitbucket API does not see (`rules/index.md`)', to: 'which no rule of `.claude/settings.json` sees' },
+  { rel: '*', where: ['playbooks/_shared/run-contract.md'], from: 'a cited rule not in the loaded rules is in `$EOS_CORE/rules/index.md`, "Rules loaded on their trigger"', to: 'a cited rule not in the loaded rules is in `$EOS_CORE/rules/team.md`; one that is not there either is the owner\'s alone and does not bind a team session' },
+  { rel: '*', where: ['playbooks/pr-feedback/SKILL.md'], from: '[R-GIT-01]\'s `guard.mjs` hook in a shared tree; a rebase in the PR\'s own linked worktree and a new branch are prose only.', to: 'prose only in a team install, where the owner\'s git guard hook does not ship ([R-GIT-01]).' },
+  { rel: '*', where: ['playbooks/pr-feedback/SKILL.md'], from: 'In a shared tree `guard.mjs` blocks stash, reset, checkout, restore and clean ([R-GIT-01]); in the PR\'s own linked worktree, prose only.', to: 'Prose only in a team install, where the owner\'s git guard hook does not ship ([R-GIT-01]).' },
+  { rel: '*', where: ['playbooks/doc-audit/SKILL.md'], from: 'Do not use when it is a PR or how runs went; use pr-review or run-audit.', to: 'Do not use when it is a PR; use pr-review.' },
 ];
 
 /** The route rows of start-work (a table row whose last cell is one backticked playbook name) for the playbooks left out. */
@@ -93,6 +121,7 @@ export function dropExcludedRoutes(text, excluded) {
 function pluginText(skill, rel, text, excluded) {
   let out = text;
   for (const e of PLUGIN_EDITS) {
+    if (e.rel === '*') { out = out.split(e.from).join(e.to); continue; }
     if (e.rel !== rel || (e.skill && e.skill !== skill)) continue;
     if (!out.includes(e.from)) throw new Error(`plugin edit: ${skill}/${rel} no longer holds the sentence tools/plugin/build.mjs rewrites (${e.from.slice(0, 50)}...); update PLUGIN_EDITS`);
     out = out.replace(e.from, () => e.to);
@@ -216,6 +245,14 @@ export function build({ core = CORE, dist = path.join(core, 'dist') } = {}) {
       const text = rewrite(rel, buf, types, name, [...profile.excludePlaybooks.keys()]);
       const from = rel.startsWith('shared/') ? `playbooks/_shared/${rel.slice('shared/'.length)}` : `playbooks/${name}/${rel}`;
       add(`skills/${name}/${rel}`, rel === 'SKILL.md' ? forceManualInvocation(text) : text, from);
+    }
+  }
+  // A `rel: '*'` edit whose Core file ships but no longer holds its sentence is stale: the copy would keep the old holder.
+  const ships = (w) => w.startsWith('playbooks/_shared/') ? names.length > 0 : names.includes(w.split('/')[1]);
+  for (const e of PLUGIN_EDITS.filter((x) => x.rel === '*')) {
+    for (const w of e.where) {
+      const src = path.join(core, ...w.split('/'));
+      if (ships(w) && fs.existsSync(src) && !fs.readFileSync(src, 'utf8').includes(e.from)) throw new Error(`plugin edit: ${w} no longer holds the sentence tools/plugin/build.mjs rewrites (${e.from.slice(0, 50)}...); update PLUGIN_EDITS`);
     }
   }
 

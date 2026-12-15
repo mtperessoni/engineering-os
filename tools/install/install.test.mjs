@@ -144,6 +144,20 @@ test('the settings keep the team\'s keys and hooks; the install\'s own hooks are
   assert.equal(s.hooks.SessionEnd.length, 1);
 });
 
+test('an update removes the Write(path) deny rules an earlier version wrote and keeps the team\'s own rules (plan 093)', T, () => {
+  const d = repo();
+  apply(d, pack(BASE));
+  const s0 = JSON.parse(read(d, '.claude/settings.json'));
+  s0.permissions.deny.push('Write(./CODEOWNERS)', 'Write(./.claude/settings.json)', 'Write(./team/**)');
+  fs.writeFileSync(path.join(d, '.claude/settings.json'), `${JSON.stringify(s0, null, 2)}\n`);
+  const r = apply(d, pack(BASE, '0.1.1'));
+  assert.equal(status(r, '.claude/settings.json'), 'update');
+  const deny = JSON.parse(read(d, '.claude/settings.json')).permissions.deny;
+  assert.deepEqual(deny.filter((x) => /^Write\(\.\/(CODEOWNERS|\.claude)/.test(x)), []);
+  assert.ok(deny.includes('Write(./team/**)') && deny.includes('Edit(./CODEOWNERS)'));
+  assert.equal(status(apply(d, pack(BASE, '0.1.1')), '.claude/settings.json'), 'unchanged');
+});
+
 test('an unreadable settings file stops the install before any write', T, () => {
   const d = repo();
   fs.mkdirSync(path.join(d, '.claude'), { recursive: true });
@@ -193,6 +207,20 @@ test('a pack folder is read back; a changed file or an unknown format stops it',
   const meta = JSON.parse(fs.readFileSync(path.join(dir2, 'pack.json'), 'utf8')); meta.format = 99;
   fs.writeFileSync(path.join(dir2, 'pack.json'), JSON.stringify(meta));
   assert.match(stop(() => readPackDir(dir2)).message, /format 99/);
+});
+
+test('an update run by the installed copy says so when it replaced the installer itself, so its new version runs once more (plan 093)', T, () => {
+  const d = repo(); const lines = [];
+  const out = (s) => lines.push(s);
+  const WITH = { ...BASE, '.eos/core/tools/init/init.mjs': '// init v1\n' };
+  assert.equal(run(['install', '--from', packFolder(WITH)], { cwd: d, out }), 0);
+  const installed = path.join(d, '.eos', 'core');
+  lines.length = 0;
+  assert.equal(run(['update', '--from', packFolder({ ...WITH, '.eos/core/tools/init/init.mjs': '// init v2\n' }, '0.1.1')], { cwd: d, out, core: installed }), 0);
+  assert.ok(lines.some((l) => /installer itself changed/.test(l)), lines.join('\n'));
+  lines.length = 0;
+  assert.equal(run(['update', '--from', packFolder({ ...WITH, '.eos/core/tools/init/init.mjs': '// init v2\n', '.eos/core/tools/a.mjs': '// a v3\n' }, '0.1.2')], { cwd: d, out, core: installed }), 0);
+  assert.ok(!lines.some((l) => /installer itself changed/.test(l)), 'no notice when the installer did not change');
 });
 
 test('install and update from a pack folder: update needs no --from once a git source is recorded; status reads the manifest', T, () => {

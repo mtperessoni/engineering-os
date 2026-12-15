@@ -70,8 +70,9 @@ export function settingsFor({ pluginRepo, channel = 'stable', mcpAsk = [] } = {}
         // D6 merge and approval
         'Bash(gh pr merge*)', 'Bash(gh pr review *--approve*)', 'Bash(gh pr review *--request-changes*)', 'Bash(gh api *merge*)',
         // D9 the safety nets themselves
-        'Edit(./.claude/settings.json)', 'Write(./.claude/settings.json)', 'Edit(./.claude/settings.local.json)', 'Write(./.claude/settings.local.json)',
-        'Edit(./.github/CODEOWNERS)', 'Write(./.github/CODEOWNERS)', 'Edit(./CODEOWNERS)', 'Write(./CODEOWNERS)', 'Edit(./.gitleaks.toml)', 'Write(./.gitleaks.toml)',
+        // An Edit(path) rule covers every built-in tool that writes a file; Claude Code matches no Write(path) rule (plan 093).
+        'Edit(./.claude/settings.json)', 'Edit(./.claude/settings.local.json)',
+        'Edit(./.github/CODEOWNERS)', 'Edit(./CODEOWNERS)', 'Edit(./.gitleaks.toml)',
       ],
       ask: [
         // D5 downloads ask, because some playbooks need curl with a literal host
@@ -96,14 +97,26 @@ export function settingsFor({ pluginRepo, channel = 'stable', mcpAsk = [] } = {}
 }
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+/** Deny rules an earlier install wrote that match nothing (Claude Code matches no `Write(path)` rule; the `Edit(path)` rule
+ *  beside each holds the path). A merge drops exactly these strings, so an install brought up to date loses them; a team's
+ *  own rule is never in this list (plan 093). */
+export const RETIRED_RULES = ['Write(./.claude/settings.json)', 'Write(./.claude/settings.local.json)', 'Write(./.github/CODEOWNERS)',
+  'Write(./CODEOWNERS)', 'Write(./.gitleaks.toml)'];
+
 /** `desired` added into `existing`: a missing key is copied, objects merge, arrays take the union (the user's entries first),
- *  and any scalar the user already set stays. Never drops a key. */
+ *  and any scalar the user already set stays. Never drops a key; drops only the RETIRED_RULES strings from `permissions.deny`. */
 export function mergeSettings(existing, desired) {
+  const out = mergeDeep(existing, desired);
+  if (Array.isArray(out.permissions?.deny)) out.permissions.deny = out.permissions.deny.filter((x) => !RETIRED_RULES.includes(x));
+  return out;
+}
+
+function mergeDeep(existing, desired) {
   const out = structuredClone(existing);
   for (const [k, v] of Object.entries(desired)) {
     if (!(k in out)) out[k] = structuredClone(v);
     else if (Array.isArray(out[k]) && Array.isArray(v)) out[k] = [...out[k], ...v.filter((x) => !out[k].includes(x))];
-    else if (isObj(out[k]) && isObj(v)) out[k] = mergeSettings(out[k], v);
+    else if (isObj(out[k]) && isObj(v)) out[k] = mergeDeep(out[k], v);
   }
   return out;
 }
@@ -280,7 +293,7 @@ export function runInit(o) {
     } catch (e) { if (e instanceof InstallStop) throw new InitStop(`skills install: ${e.message}`, e.code); throw e; }
     if (install.conflicts.length || install.blocked.length) warnings.push(`skills install: ${install.conflicts.length} file(s) kept and ${install.blocked.length} skill(s) blocked; run node .eos/core/tools/install/install.mjs update --dry-run to see them`);
     if (cur?.enabledPlugins?.[PLUGIN]) warnings.push(`.claude/settings.json already enables the plugin ${PLUGIN}: with the skills in the repository they would load twice; remove that entry (init never removes a key) in the pull request`);
-    if (!install.from) warnings.push('the skills and tools add about 7 MB under .claude/ and .eos/core/; review them in the pull request, and update later with: node .eos/core/tools/install/install.mjs update');
+    if (!install.from) warnings.push('the skills and tools add about 2 MB (about 290 files) under .claude/ and .eos/core/; review them in the pull request, and update later with: node .eos/core/tools/install/install.mjs update');
   }
   const changed = actions.filter((a) => a.status !== 'unchanged').length + (branch === 'created' || branch === 'would-create' ? 1 : 0) + (install?.changed ?? 0);
   return { mode: o.vault, skills: o.skills ?? 'plugin', root, actions: actions.map(({ rel, status }) => ({ rel, status })), branch, install, changed, warnings };

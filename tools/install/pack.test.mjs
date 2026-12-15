@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { packCore, repoPath } from './pack.mjs';
+import { packCore, repoPath, repoTree } from './pack.mjs';
 import { applyPack, MANIFEST } from './install.mjs';
 import { runInit } from '../init/init.mjs';
 
@@ -68,6 +68,46 @@ test('every relative Markdown link of an installed skill or doc resolves inside 
   assert.deepEqual(dead.slice(0, 5), [], `${dead.length} dead link(s)`);
 });
 
+test('the shared playbook files are installed once, in .claude/skills/_shared/, not in each skill (plan 093)', T, () => {
+  const core = path.resolve(import.meta.dirname, '..', '..');
+  const coreShared = fs.readdirSync(path.join(core, 'playbooks', '_shared')).filter((f) => fs.statSync(path.join(core, 'playbooks', '_shared', f)).isFile()).sort();
+  assert.deepEqual(paths().filter((p) => /^\.claude\/skills\/[^/]+\/shared\//.test(p)), [], 'no per-skill shared folder');
+  const once = paths().filter((p) => p.startsWith('.claude/skills/_shared/')).map((p) => p.slice('.claude/skills/_shared/'.length)).sort();
+  assert.deepEqual(once, coreShared);
+  assert.ok(!paths().includes('.claude/skills/_shared/SKILL.md'), 'the shared folder is not a skill');
+});
+
+test('every shared file a skill or agent names is named at its one installed copy (plan 093)', T, () => {
+  const names = paths().filter((p) => p.startsWith('.claude/skills/_shared/')).map((p) => p.slice('.claude/skills/_shared/'.length));
+  const alt = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const old = new RegExp(`(?:(?<![\\w/.-])|\\{[\\w ]+\\}/)shared/(?:(?:${alt})(?![\\w-]|\\.\\w)|[\\w-]*<)`);
+  const now = /\.\.\/_shared\/([\w.-]*\w)(?![\w-]|\.\w|<)|\.\.\/_shared\/([\w-]*)</g; // a placeholder name needs a file with its prefix
+  const stale = []; const dead = [];
+  for (const p of paths()) {
+    if (!/^\.claude\/(skills|agents)\/.+\.(md|ya?ml)$/.test(p)) continue;
+    const t = text(p);
+    if (old.test(t)) stale.push(`${p}: ${old.exec(t)[0]}`);
+    for (const m of t.matchAll(now)) if (m[1] !== undefined ? !names.includes(m[1]) : !names.some((n) => n.startsWith(m[2]))) dead.push(`${p}: ${m[0]}`);
+  }
+  assert.deepEqual(stale.slice(0, 5), [], `${stale.length} skill-relative shared/ path(s) left`);
+  assert.deepEqual(dead.slice(0, 5), [], `${dead.length} ../_shared/ path(s) to no file`);
+  assert.match(text('.claude/skills/bug-resolution/SKILL.md'), /\.\.\/_shared\/run-contract\.md/);
+  // Review of plan 093: a path at a sentence's end, a slot other than {skill}, and an agent file, which sits in no skill folder.
+  assert.match(text('.claude/skills/_shared/review-brief.md'), /\{skill\}\/\.\.\/_shared\/review-standards\.md\./);
+  assert.match(text('.claude/skills/pr-review/assets/reader-brief.md'), /\{installed skill\}\/\.\.\/_shared\/redaction\.md/);
+  for (const a of paths().filter((p) => p.startsWith('.claude/agents/'))) {
+    assert.doesNotMatch(text(a), /\.\.\/_shared\//, `${a}: an agent is not in a skill folder`);
+    for (const m of text(a).matchAll(/\.claude\/skills\/_shared\/([\w.-]+\w)/g)) assert.ok(names.includes(m[1]), `${a}: ${m[0]}`);
+  }
+  assert.match(text('.claude/agents/eos-executor.md'), /\.claude\/skills\/_shared\/browser-testing\.md/);
+});
+
+test('two plugin files that land on one repository path must be the same bytes (plan 093)', T, () => {
+  const same = repoTree(new Map([['skills/a/shared/x.md', Buffer.from('one\n')], ['skills/b/shared/x.md', Buffer.from('one\n')]]));
+  assert.deepEqual([...same.keys()], ['.claude/skills/_shared/x.md']);
+  assert.throws(() => repoTree(new Map([['skills/a/shared/x.md', Buffer.from('one\n')], ['skills/b/shared/x.md', Buffer.from('two\n')]])), /differ/);
+});
+
 test('the pack is deterministic: building twice gives the same bytes', T, () => {
   const again = packCore();
   assert.deepEqual([...again.files.keys()], paths());
@@ -78,7 +118,7 @@ test('an install runs a skill\'s tools from a subfolder and from a second worktr
   const d = scratch();
   const r = runInit({ cwd: d, vault: 'in-repo', skills: 'repo', prefixes: ['ACM'], owners: ['@acme/leads'], platform: 'linux' });
   assert.equal(r.skills, 'repo');
-  assert.ok(r.install.changed > 600);
+  assert.ok(r.install.changed >= pack.files.size, `${r.install.changed} written, ${pack.files.size} in the pack`);
   git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'install eos');
   const env = { ...process.env, EOS_CORE: path.join(d, '.eos', 'core').replace(/\\/g, '/') };
   const sh = (cwd, ...args) => spawnSync(process.execPath, args, { cwd, env, encoding: 'utf8', windowsHide: true });
@@ -96,6 +136,12 @@ test('an install runs a skill\'s tools from a subfolder and from a second worktr
   assert.equal(brief.status, 0, brief.stderr);
   assert.match(brief.stdout, /ACM-12 · bug-resolution-\d{8}-[0-9a-f]{4}/);
   assert.ok(fs.existsSync(path.join(d, '.git', 'eos-artifacts', 'tickets', 'ACM-13', 'runs')), 'the second worktree writes to the same branch checkout');
+  // A shared brief template resolves from the one shared copy, named either way (plan 093): it renders or names its open slots.
+  for (const tpl of ['../_shared/qa-brief.md', 'shared/qa-brief.md']) {
+    const rb = sh(d, path.join(env.EOS_CORE, 'tools/run-state/brief.mjs'), 'render', tpl, '--run', run);
+    assert.ok(!/no template/.test(`${rb.stdout}${rb.stderr}`), `${tpl}: ${rb.stdout}${rb.stderr}`);
+    assert.ok(rb.status === 0 || /unfilled:/.test(rb.stdout), `${tpl}: ${rb.status} ${rb.stdout}${rb.stderr}`);
+  }
 });
 
 test('the round trip: change one skill file in the source, update, and only that file (and the manifest) change', T, () => {

@@ -1,7 +1,8 @@
 // skills: where the playbook files are for the tools that run beside them (plan 091). A tool runs from one of three layouts:
 //   Core checkout        <core>/playbooks/<name>/..., <core>/playbooks/_shared/...
 //   plugin               <plugin>/skills/<name>/..., shared files under <plugin>/skills/<any name>/shared/...
-//   repository install   <repo>/.eos/core/tools/..., skills under <repo>/.claude/skills/<name>/ (same shape as the plugin's)
+//   repository install   <repo>/.eos/core/tools/..., skills under <repo>/.claude/skills/<name>/, shared files once in
+//                        <repo>/.claude/skills/_shared/ (plan 093)
 // `playbookFile('_shared/state.yaml')` and `playbookFile('bug-resolution/assets/x.md')` give the file in whichever layout
 // this copy of the tools sits in; null when it is nowhere.
 import fs from 'node:fs';
@@ -25,6 +26,8 @@ export function playbookFile(rel, core = CORE) {
   if (!dir) return null;
   const [first, ...rest] = rel.split('/');
   if (first !== '_shared') { const f = path.join(dir, first, ...rest); return fs.existsSync(f) ? f : null; }
+  const once = path.join(dir, '_shared', ...rest); // a repository install keeps one copy beside the skills (plan 093)
+  if (fs.existsSync(once)) return once;
   for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (!e.isDirectory()) continue;
     const f = path.join(dir, e.name, 'shared', ...rest);

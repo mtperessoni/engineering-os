@@ -51,9 +51,9 @@ test('loadProfile reads the playbooks left out of the plugin, each with a reason
   assert.throws(() => loadProfile('profile: t\nexclude_playbooks:\n  owner-only: ""\nrules:\n  R-AAA-01: keep\n'), /owner-only.*reason/);
 });
 
-test('the real team profile leaves out alert-resolution, housekeeping and cron', T, () => {
+test('the real team profile leaves out alert-resolution, housekeeping, cron and run-audit', T, () => {
   const profile = loadProfile(fs.readFileSync(path.join(CORE, 'profiles', 'team.yaml'), 'utf8'));
-  for (const name of ['alert-resolution', 'housekeeping', 'cron']) {
+  for (const name of ['alert-resolution', 'housekeeping', 'cron', 'run-audit']) {
     assert.ok(profile.excludePlaybooks.get(name)?.length > 10, `${name} needs a reason`);
     assert.ok(fs.existsSync(path.join(CORE, 'playbooks', name, 'SKILL.md')), `${name} is a playbook of Core`);
   }

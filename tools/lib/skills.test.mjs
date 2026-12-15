@@ -34,3 +34,12 @@ test('a repository install: .eos/core beside .claude/skills', () => {
   assert.equal(skillsDir(core), path.join(base, 'repo', '.claude', 'skills'));
   assert.equal(playbookFile('_shared/state.yaml', core), s);
 });
+
+test('a repository install with one shared copy: .claude/skills/_shared/ (plan 093)', () => {
+  const core = path.join(base, 'repo1', '.eos', 'core');
+  fs.mkdirSync(core, { recursive: true });
+  put('repo1/.claude/skills/alpha/SKILL.md');
+  const s = put('repo1/.claude/skills/_shared/state.yaml');
+  assert.equal(playbookFile('_shared/state.yaml', core), s);
+  assert.equal(playbookFile('_shared/none.yaml', core), null);
+});

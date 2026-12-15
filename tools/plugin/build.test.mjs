@@ -47,7 +47,7 @@ test('a bad version stops the build and writes nothing', T, () => {
   assert.deepEqual(fs.readdirSync(out), []);
 });
 
-const OWNER_ONLY = ['alert-resolution', 'housekeeping', 'cron'];
+const OWNER_ONLY = ['alert-resolution', 'housekeeping', 'cron', 'run-audit'];
 
 test('the owner-only playbooks of the profile are not skills, and no remaining skill points at a tool the plugin lacks', T, () => {
   const skills = fs.readdirSync(path.join(P, 'skills'));
@@ -63,6 +63,26 @@ test('the owner-only playbooks of the profile are not skills, and no remaining s
   }
   assert.deepEqual([...new Set(lacking.map((l) => l.replace(/^[^:]+: /, '')))], []);
   assert.deepEqual(lacking, []);
+  // Plan 093: a bare `tools/...` script named in shipped text (a limit's holder, a command) must ship too. A Core test that
+  // pins a template, and the generator a generated file names, are Core's provenance and stay allowed.
+  const named = new Set();
+  for (const f of walk(P)) {
+    if (!/\.md$/.test(f) || f === 'INVENTORY.md') continue;
+    for (const m of read(f).matchAll(/(?<![\w./}-])tools\/([\w./-]*\w\.(?:mjs|js|json|tsv))/g)) {
+      if (/\.test\.mjs$/.test(m[1]) || m[1] === 'plugin/build.mjs') continue;
+      if (!fs.existsSync(path.join(P, 'tools', m[1]))) named.add(`tools/${m[1]} (${f})`);
+    }
+  }
+  assert.deepEqual([...named], [], 'shipped text names a Core-only tool');
+  // The ask and deny rules a team session has are the install's .claude/settings.json, not the owner's rules index; the
+  // owner's git guard hook is named only as missing (review of plan 093: it was also named without its folder).
+  for (const f of walk(P)) {
+    if (!/\.md$/.test(f)) continue;
+    assert.doesNotMatch(read(f), /guard\.mjs/, f);
+    if (/^skills\/[^/]+\/SKILL\.md$/.test(f)) assert.doesNotMatch(read(f).split(/\r?\n---/)[0], /run-audit/, `${f}: routes to a playbook the plugin leaves out`);
+    assert.doesNotMatch(read(f), /ask rules? [^.;]{0,60}`rules\/index\.md`|do(?:es)? not see \(`rules\/index\.md`\)|prompt for each \(`rules\/index\.md`\)/, f);
+    assert.doesNotMatch(read(f), /rules\/index\.md`, "Rules loaded on their trigger"/, f);
+  }
   for (const dir of ['alerts', 'housekeeping', 'cron', 'vault']) assert.ok(!fs.existsSync(path.join(P, 'tools', dir)), `tools/${dir}`);
 });
 
@@ -98,7 +118,7 @@ test('a fixture start-work loses the rows of the excluded playbooks only', T, ()
   fs.writeFileSync(path.join(core, 'profiles', 'team.yaml'), 'profile: team\npreamble: "p"\nexclude_playbooks:\n  owner-only: "the owner\'s alone"\nrules:\n  R-AAA-01: keep\n');
   fs.copyFileSync(path.join(CORE, 'tools', 'plugin', 'print-rules.mjs'), path.join(core, 'tools', 'plugin', 'print-rules.mjs'));
   fs.writeFileSync(path.join(core, 'playbooks', 'owner-only', 'SKILL.md'), '---\nname: owner-only\ndescription: d\n---\nbody\n');
-  fs.writeFileSync(path.join(core, 'playbooks', 'start-work', 'SKILL.md'), '---\nname: start-work\ndescription: d\n---\n| Task | Playbook |\n|---|---|\n| A bug | `bug-resolution` |\n| Owner chores, see `owner-only` for details | `owner-only` |\n\nA row with `owner-only` in prose stays.\n');
+  fs.writeFileSync(path.join(core, 'playbooks', 'start-work', 'SKILL.md'), '---\nname: start-work\ndescription: d\n---\n| Task | Playbook |\n|---|---|\n| A bug | `bug-resolution` |\n| Owner chores, see `owner-only` for details | `owner-only` |\n\nA row with `owner-only` in prose stays.\n\nA draft playbook (every draft one, `tools/install-skill.mjs`) runs by its command. A push is held by the ask rules `rules/index.md` lists under R-OUT-01.\n');
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-out-'));
   build({ core, dist: out });
   const text = fs.readFileSync(path.join(out, 'plugin', 'skills', 'start-work', 'SKILL.md'), 'utf8');
@@ -133,6 +153,18 @@ test('a plugin text edit whose anchor is gone from the source stops the build', 
   assert.throws(() => build({ core, dist: fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-out-')) }), /dod\.md/);
 });
 
+test('a holder edit applied wherever it ships stops the build when its Core file no longer holds the sentence (plan 093)', T, () => {
+  const core = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-core-'));
+  for (const d of ['plugin', 'rules', 'profiles', 'tools/plugin', 'playbooks/keep', 'playbooks/_shared']) fs.mkdirSync(path.join(core, d), { recursive: true });
+  fs.writeFileSync(path.join(core, 'plugin', 'version.json'), '{"version":"0.0.1"}');
+  fs.writeFileSync(path.join(core, 'rules', 'core.md'), 'R-AAA-01: one.\n');
+  fs.writeFileSync(path.join(core, 'profiles', 'team.yaml'), 'profile: team\npreamble: "p"\nrules:\n  R-AAA-01: keep\n');
+  fs.copyFileSync(path.join(CORE, 'tools', 'plugin', 'print-rules.mjs'), path.join(core, 'tools', 'plugin', 'print-rules.mjs'));
+  fs.writeFileSync(path.join(core, 'playbooks', 'keep', 'SKILL.md'), '---\nname: keep\ndescription: d\n---\nbody\n');
+  fs.writeFileSync(path.join(core, 'playbooks', '_shared', 'host-bitbucket.md'), '# host\n\nThe API calls run from a script, reworded.\n');
+  assert.throws(() => build({ core, dist: fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-out-')) }), /host-bitbucket\.md no longer holds/);
+});
+
 test('every playbook the profile keeps is a skill with its shared folder, disable-model-invocation and no $EOS_CORE left', T, () => {
   const playbooks = fs.readdirSync(path.join(CORE, 'playbooks'), { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(CORE, 'playbooks', d.name, 'SKILL.md')) && !OWNER_ONLY.includes(d.name)).map((d) => d.name);
   assert.ok(playbooks.length >= 10);
@@ -147,7 +179,7 @@ test('every playbook the profile keeps is a skill with its shared folder, disabl
     if (!f.startsWith('skills/') || !/\.(md|ya?ml)$/.test(f)) continue;
     assert.doesNotMatch(read(f), /\$EOS_CORE|\$\{EOS_CORE\}/, `${f} still names $EOS_CORE`);
   }
-  assert.match(read('skills/feature-development/SKILL.md') + read('skills/run-audit/SKILL.md'), /\$\{CLAUDE_PLUGIN_ROOT\}\/tools\//);
+  assert.match(read('skills/feature-development/SKILL.md') + read('skills/bug-resolution/SKILL.md'), /\$\{CLAUDE_PLUGIN_ROOT\}\/tools\//);
 });
 
 test('a playbook of an invocable maturity still gets disable-model-invocation', T, () => {
@@ -235,6 +267,8 @@ test('tools carry the runtime tools and none of the tests, fixtures, cockpit or 
   assert.ok(!files.some((f) => /^cockpit\/(serve|model|web|vscode-bridge)/.test(f)));
   assert.ok(cockpit.includes('cockpit/prices.mjs'));
   for (const ex of ['cockpit', 'alerts', 'hooks', 'vault', 'cron', 'housekeeping']) assert.ok(EXCLUDED_TOOLS.includes(ex), ex);
+  // Plan 093: tools no shipped skill, hook or tool runs.
+  for (const ex of ['eval/runner.mjs', 'eval/calibrate.mjs', 'run-log/outcomes.mjs', 'lib/terms.mjs', 'run-state/derive.mjs', 'playbooks/tool-terms.mjs', 'playbooks/phase.mjs', 'playbooks/start-load.mjs']) assert.ok(!files.includes(ex), `${ex} must not ship`);
   assert.ok(!files.includes('plugin/build.mjs') && !files.includes('plugin/rules.mjs'), 'the build tooling stays in Core');
 });
 
