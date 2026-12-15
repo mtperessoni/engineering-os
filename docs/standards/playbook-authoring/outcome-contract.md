@@ -14,7 +14,7 @@
 
 ## 1. The contract
 
-The frontmatter `description` opens with "Use when" and the key trigger terms, folds what the skill produces into the same sentences in a few words, and ends with one "Do not use when …; use <neighbour>." sentence naming the nearest neighbour that takes the ask instead. It describes no workflow and stays at or under about 300 characters (`docs/standards/skill-authoring/best-practices.md` BP-02, BP-03; LC-02, LC-11). It carries the whole trigger, so it is tested with near-miss asks (§6).
+The frontmatter `description` opens with "Use when" and the key trigger terms, folds what the skill produces into the same sentences in a few words, and ends with one "Do not use when …; use <neighbour>." sentence naming the nearest neighbour that takes the ask instead. It describes no workflow and stays at or under about 300 characters (`docs/standards/skill-authoring/best-practices.md` BP-02, BP-03; LC-02, LC-11). It carries the whole trigger, so it is tested with near-miss asks (§6). These trigger rules bind a model-invoked skill: a playbook below invocable maturity ships with `disable-model-invocation: true` (`tools/install-skill.mjs`), the harness keeps its description out of the model's context and the owner starts it by name, so until it is promoted its description is one "Use when" line for people.
 
 A playbook's `SKILL.md` body then opens with five pieces, in this order. They are what the model cannot infer; everything else is the model's call.
 

@@ -105,7 +105,9 @@ const PT_STRONG = /[ãõ]|ç[aoue]/i;
 const STEP = /^\s*(?:\d+\.\s|\*\*[A-Z]\d+(?:\.\d+)*\b)/; // a numbered or labelled step: the step is the "when"
 const HARNESS_FALLBACK = ['disable-model-invocation', 'allowed-tools', 'model', 'argument-hint', 'user-invocable'];
 let HARNESS_KEYS = HARNESS_FALLBACK;
-try { ({ HARNESS_KEYS } = await import(new URL('../install-skill.mjs', import.meta.url))); } catch { /* fallback list */ }
+const INVOCABLE_FALLBACK = ['experimental', 'validated', 'stable'];
+let INVOCABLE = INVOCABLE_FALLBACK;
+try { ({ HARNESS_KEYS, INVOCABLE = INVOCABLE_FALLBACK } = await import(new URL('../install-skill.mjs', import.meta.url))); } catch { /* fallback lists */ }
 // The start-load meter (plan 086 S2) lives with the phase reader; a copied tool set that holds neither skips the s0-load report.
 let startLoadMod = null;
 try { startLoadMod = await import(new URL('../playbooks/start-load.mjs', import.meta.url)); } catch (e) { if (e?.code !== 'ERR_MODULE_NOT_FOUND') throw e; /* no start-load meter in this tool set */ }
@@ -336,15 +338,19 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
       for (const k of keys) if (HARNESS_KEYS.includes(k)) add('frontmatter', s.rel, 1, 'error', `harness key ${k} in the source; the installer adds harness keys`);
       if (fm.name !== undefined && fm.name !== name) add('frontmatter', s.rel, 1, 'error', `name ${fm.name} differs from the folder ${name}`);
       const desc = typeof fm.description === 'string' ? fm.description : '';
+      // Plan 094 S2: a playbook below invocable maturity ships with disable-model-invocation (tools/install-skill.mjs), so the
+      // harness keeps its description out of the model's context; the trigger-wording warnings apply once it is model-invoked.
+      const meta0 = fm.metadata && typeof fm.metadata === 'object' ? fm.metadata : {};
+      const modelInvoked = !isPlaybook || INVOCABLE.includes(meta0['eos-maturity'] ?? 'draft');
       // wording: a warning (plan 076 GE-01, plan 085 D12); "Use when" may open a sentence anywhere in the description
       if (!/\bUse when\b/.test(desc)) add('frontmatter', s.rel, 1, 'warn', 'description has no "Use when" saying when the skill applies');
-      if (!/\b(?:Do not use when|Not for)\b/.test(desc)) add('frontmatter', s.rel, 1, 'warn', 'description has no "Not for" (or "Do not use when") naming the neighbouring skills');
+      if (modelInvoked && !/\b(?:Do not use when|Not for)\b/.test(desc)) add('frontmatter', s.rel, 1, 'warn', 'description has no "Not for" (or "Do not use when") naming the neighbouring skills');
       // LC-02, LC-24 (plan 005): spec limits fail, our own limits warn.
       if (desc.length > 1024) add('description', s.rel, 1, 'error', `description is ${desc.length} characters, over the spec's 1,024`);
-      else if (desc.length > 300) add('description', s.rel, 1, 'warn', `description is ${desc.length} characters, over 300 (LC-02)`);
+      else if (modelInvoked && desc.length > 300) add('description', s.rel, 1, 'warn', `description is ${desc.length} characters, over 300 (LC-02)`);
       if (/<[A-Za-z][^<>]*>/.test(desc)) add('description', s.rel, 1, 'error', 'description holds an XML-like tag (<...>), which the spec forbids; write the placeholder in words');
       const unquoted = desc.replace(/"[^"]*"|“[^”]*”/g, ' ');
-      if (/\b(?:I|you|we)\s+(?:can|will|should|could|may)\b|\b(?:I|you|we)['’]ll\b/i.test(unquoted)) add('description', s.rel, 1, 'warn', 'description is not in the third person ("I can", "you can")');
+      if (modelInvoked && /\b(?:I|you|we)\s+(?:can|will|should|could|may)\b|\b(?:I|you|we)['’]ll\b/i.test(unquoted)) add('description', s.rel, 1, 'warn', 'description is not in the third person ("I can", "you can")');
       if (isPlaybook) {
         const meta = fm.metadata && typeof fm.metadata === 'object' ? fm.metadata : {};
         // Plan 085 D12: the eos-* keys are optional. A tool reads two of them: eos-main-tier (tools/eval/tiers.mjs and

@@ -105,7 +105,7 @@ test('the term check calls the hook script, keeps only files in scope and never 
 });
 
 test('playbook frontmatter: keys, name, description, kind and harness keys; SKILL.md line cap', T, () => {
-  const bad = '---\nname: wrong\nallowed-tools: Bash\ndescription: "Does things."\nmetadata:\n  eos-version: "0.1.0"\n---\n\n# x\n' + 'line\n'.repeat(500);
+  const bad = '---\nname: wrong\nallowed-tools: Bash\ndescription: "Does things."\nmetadata:\n  eos-version: "0.1.0"\n  eos-maturity: "experimental"\n---\n\n# x\n' + 'line\n'.repeat(500);
   const root = fixture({ ...RULES, 'playbooks/good/SKILL.md': SKILL('good'), 'playbooks/bad/SKILL.md': bad, 'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n' });
   const r = run(root, ['playbooks']);
   const fm = of(r, 'frontmatter');
@@ -154,10 +154,10 @@ ${desc ? `${desc}\n` : ''}${extra}---
   const by = (name) => fm.filter((f) => f.file === `playbooks/${name}/SKILL.md`).map((f) => `${f.severity}:${f.message}`);
   assert.deepEqual(by('ok'), [], 'no eos-* key, "Use when" mid-description and "Not for": nothing to report');
   assert.deepEqual(by('nodesc').filter((m) => m.startsWith('error')).map((m) => m.replace(/^error:/, '')), ['frontmatter has no description (the skill spec requires name and description)']);
-  assert.deepEqual(by('late').map((m) => m.split(':')[0]), ['warn', 'warn', 'warn', 'warn']);
+  assert.deepEqual(by('late').map((m) => m.split(':')[0]), ['warn', 'warn', 'warn'], 'plan 094 S2: "beta" is not invocable, so no "Not for" warning');
   assert.match(by('late').join('\n'), /eos-maturity is not draft, experimental, validated or stable/);
   assert.match(by('late').join('\n'), /no "Use when"/);
-  assert.match(by('late').join('\n'), /no "Not for"/);
+  assert.doesNotMatch(by('late').join('\n'), /no "Not for"/);
   assert.match(by('late').join('\n'), /eos-main-tier is not deep, balanced or light/);
 });
 
@@ -457,7 +457,7 @@ test('the CLI writes JSONL findings plus a summary line, exits 1 on an error, an
 });
 
 // Plan 005 slice 2: the mechanical items of the skill best-practice checklist (LC-02, LC-24..LC-27) and the hook mode.
-const SKD = (name, desc, body = '') => SKILL(name).replace('Use when testing. Do not use when not testing.', desc) + body;
+const SKD = (name, desc, body = '') => SKILL(name).replace('Use when testing. Do not use when not testing.', desc).replace('eos-maturity: "draft"', 'eos-maturity: "experimental"') + body;
 const LONG = (head) => `${head}${'A line of reference text.\n'.repeat(120)}`;
 
 test('skill descriptions: over 1,024 characters or holding a tag is an error; over 300 characters or first or second person warns', T, () => {
@@ -682,4 +682,21 @@ test('the adapter and record globs are path-shaped and hold no word of the machi
   const terms = toolTermsOrSkip(t);
   if (!terms) return;
   for (const g of [...ADAPTER_GLOBS, ...RECORD_GLOBS]) assert.deepEqual(toolTermLines(terms, 'x/y.md', g), [], `a glob names no vendor of the machine's list: ${g}`);
+});
+
+// Plan 094 S2: a playbook below invocable maturity ships disabled, so its description never reaches the model; the
+// trigger-wording warnings (no "Not for", over 300 characters, first or second person) apply only once it is model-invoked.
+test('description wording warnings skip a draft playbook and still hold for an invocable one', T, () => {
+  const desc = `Use when you can test ${'and test again '.repeat(22)}.`;
+  const root = fixture({ ...RULES,
+    'playbooks/drafted/SKILL.md': SKILL('drafted').replace('Use when testing. Do not use when not testing.', desc),
+    'playbooks/promoted/SKILL.md': SKILL('promoted').replace('Use when testing. Do not use when not testing.', desc).replace('eos-maturity: "draft"', 'eos-maturity: "validated"'),
+    'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n' });
+  const r = run(root, ['playbooks']);
+  const wording = (name) => r.findings.filter((f) => f.file === `playbooks/${name}/SKILL.md` && /Not for|300|third person/.test(f.message)).map((f) => f.message);
+  assert.deepEqual(wording('drafted'), []);
+  const promoted = wording('promoted').join('\n');
+  for (const re of [/Not for/, /300/, /third person/]) assert.match(promoted, re);
+  const tagged = fixture({ ...RULES, 'playbooks/tagged/SKILL.md': SKILL('tagged').replace('Use when testing.', 'Use when a <ticket URL> arrives.'), 'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n' });
+  assert.deepEqual(of(run(tagged, ['playbooks']), 'description').map((f) => f.severity), ['error'], 'spec errors still hold for a draft');
 });

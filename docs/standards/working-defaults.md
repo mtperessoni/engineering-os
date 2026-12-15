@@ -42,7 +42,7 @@ Read when: dispatching, briefing or continuing a subagent. IDs: R-AGT-01, R-AGT-
 
 Read when: a session grows long, or a size L phase ends. ID: R-CTX-01.
 
-Keep the context small, because every turn re-reads it: independent tool calls together, large files and diffs by range, a UI by its text snapshot before a screenshot. Size L runs one phase per session, its handoff (done, left, next step, open decisions) in the plan's log at each phase end or compaction. Past about 200k tokens, suggest /compact or a fresh session at the next slice end or topic change, with the handoff in the hand-back, never mid-task; context size never blocks the work.
+Keep the context small, because every turn re-reads it: large files and diffs by range, a UI by its text snapshot before a screenshot. Size L runs one phase per session, its handoff (done, left, next step, open decisions) in the plan's log at each phase end or compaction. Past about 200k tokens, suggest /compact or a fresh session at the next slice end or topic change, with the handoff in the hand-back, never mid-task; context size never blocks the work.
 
 ## 5. Run notes and kit memory
 

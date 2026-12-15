@@ -42,7 +42,7 @@ Per finding, in the sheet's order ([R-TEST-01]), because each commit must be pro
 
 **Re-entry:** a finding whose commit has its `side_effect` line in the ledger is done; a resumed run reads the fix branch's log back and starts at the next finding, never committing one twice.
 
-**Related checks**, after the last finding: the tests that import the touched files, `lint_cmd` and `typecheck_cmd` on the changed files and the build, output to `evidence/fix/` ([R-TEST-02], [R-OPS-02], [R-TOOL-01]). Every failure must be in the baseline, or it is fixed here.
+**Related checks**, after the last finding: the tests that import the touched files, `lint_cmd` and `typecheck_cmd` on the changed files and the build, output to `evidence/fix/` ([R-TEST-02], [R-OPS-02]; on a machine with the token proxy, [R-TOOL-01]). Every failure must be in the baseline, or it is fixed here.
 
 A finding at the fix limit of `shared/exceptions.md` §3 stays open and the others go on.
 
