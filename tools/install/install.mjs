@@ -111,7 +111,9 @@ function noLink(root, abs) {
     if (st.isSymbolicLink()) throw new InstallStop(`${slash(path.relative(root, cur))} is a link: the install writes no file through one`);
   }
 }
-const ownedHook = (h) => String(h?.command ?? '').startsWith('node "$CLAUDE_PROJECT_DIR/.eos/core/tools/');
+/** JSON text with object keys sorted, so two settings files that differ only in key order compare equal (arrays keep their order). */
+const canon = (v) => JSON.stringify(v, (_, x) => (isObj(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+const ownedHook =(h) => String(h?.command ?? '').startsWith('node "$CLAUDE_PROJECT_DIR/.eos/core/tools/');
 const lf = (s) => s.replace(/\r\n/g, '\n');
 /** Every file under `dir` (relative posix paths); empty when it does not exist. */
 function filesUnder(root, dir) {
@@ -151,7 +153,7 @@ function settingsPlan(root, pack) {
   for (const k of Object.keys(body)) if (!(k in ordered)) ordered[k] = body[k];
   const content = `${JSON.stringify(ordered, null, 2)}\n`;
   // Compared as JSON, so a checkout with other line endings or indentation is not a change.
-  return { rel: '.claude/settings.json', content, status: text === null ? 'create' : JSON.stringify(cur) === JSON.stringify(ordered) ? 'unchanged' : 'update' };
+  return { rel: '.claude/settings.json', content, status: text === null ? 'create' : canon(cur) === canon(ordered) ? 'unchanged' : 'update' };
 }
 
 /** Plan and (unless `dryRun`) apply a pack to the repository at `root`. Returns { from, to, actions, conflicts, blocked, changed }.
