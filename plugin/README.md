@@ -49,6 +49,10 @@ A team repository declares one marketplace in its `.claude/settings.json` (`node
 
 **Rollback = move the `stable` tag** back to the previous release tag; the next plugin update of each developer returns to it. A release tag is never moved or deleted.
 
+## Installed in the repository instead
+
+A team that wants the skills in its repository, not in each developer's plugin cache, runs `eos init --skills repo` (plan 091). The same build feeds it: `tools/install/pack.mjs` lays the plugin out as `.claude/skills/`, `.claude/agents/` and `.eos/core/` (`${CLAUDE_PLUGIN_ROOT}` becomes `$EOS_CORE`, agent types lose the `eos:` namespace, the two hooks become entries of `.claude/settings.json`), and `.eos/install.json` records every file's hash so `install.mjs update` can bring the repository to a newer version without touching a team's own files. It reads the same `version.json`, so one release serves both ways. [Guide](../docs/guides/install-in-a-repository.md).
+
 ## Publishing is a separate yes
 
 Publishing the plugin repository is a publication of Core ([R-OUT-01](../rules/core.md), plan 070 D10). Before the first push it passes the checks of [Publishing Core](../docs/architecture/stores-and-layout.md#publishing-core) (gitleaks, the term and personal-terms grep over the whole history, a license, the rule split, the Vault skeleton), and the owner gives a separate yes in the session. Building `dist/` publishes nothing. Slice 9 of the plan is where it happens.

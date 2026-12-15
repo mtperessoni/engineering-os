@@ -57,6 +57,7 @@ import { proofCheck, verdictOf } from './proof.mjs';
 import { runDefaults } from './defaults.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
 import { EVIDENCE_KINDS, expandLine, isSnapshotGate } from './expand.mjs';
+import { playbookFile } from '../lib/skills.mjs';
 
 const LEDGER = 'ledger.jsonl';
 const STATE = 'state.yaml';
@@ -503,7 +504,7 @@ export function append(run, kind, entry, opts = {}) {
 // or absolute, is resolved against the run folder.
 const INVESTIGATE_BRIEF = 'investigate-brief.md';
 const INVESTIGATE_NAME = /^investigate(?:-[\w.]+)?-brief\.md$/;
-const INVESTIGATE_TEMPLATE = path.resolve(import.meta.dirname, '..', '..', 'playbooks', 'bug-resolution', 'assets', INVESTIGATE_BRIEF);
+const INVESTIGATE_TEMPLATE = playbookFile(`bug-resolution/assets/${INVESTIGATE_BRIEF}`) ?? path.resolve(import.meta.dirname, '..', '..', 'playbooks', 'bug-resolution', 'assets', INVESTIGATE_BRIEF);
 function briefWarnings(run, objs, check, mapFile) {
   const isInvestigate = (f) => INVESTIGATE_NAME.test(path.posix.basename(String(f).replace(/\\/g, '/')));
   const files = new Set(check.filter(isInvestigate));
@@ -1225,7 +1226,7 @@ export function dodRows(run, { outwardSince = OUTWARD_SINCE } = {}) {
   ];
 }
 
-const STATE_TEMPLATE = path.resolve(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'state.yaml');
+const STATE_TEMPLATE = playbookFile('_shared/state.yaml') ?? path.resolve(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'state.yaml');
 const SUBJECT_OK = (s) => typeof s === 'string' && s.trim() === s && s !== '' && s !== '.' && s !== '..' && !/[\\/:*?"<>|\0]/.test(s);
 
 /** Replace the value of a top-level key of a state.yaml text, keeping a trailing comment. */

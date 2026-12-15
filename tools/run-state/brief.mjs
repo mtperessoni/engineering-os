@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parse } from '../lib/yaml-subset.mjs';
+import { playbookFile, skillsDir } from '../lib/skills.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const fwd = (p) => p.replace(/\\/g, '/');
@@ -86,7 +87,7 @@ export function promptOf(text) {
 
 /** The installed skill folder `{skill}` names: the folder the template sits in when it is an installed skill, else the
  *  installed folder of the playbook the template belongs to (a Core playbooks/<name>/ file), else of the run's playbook. */
-const installed = (name) => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'skills', String(name || ''));
+const installed = (name) => path.join(skillsDir() ?? path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'skills'), String(name || ''));
 export function skillFor(templatePath, playbook) {
   const parent = path.dirname(path.dirname(templatePath));
   if (fs.existsSync(path.join(parent, 'SKILL.md')) && fs.existsSync(path.join(parent, 'shared'))) return parent;
@@ -128,7 +129,7 @@ function main(argv) {
   try { state = parse(fs.readFileSync(path.join(run, 'state.yaml'), 'utf8')); } catch (e) { return usage(`${run}/state.yaml: ${e.message}`); }
   // the template as given, else under the run's installed skill folder, else in the Core checkout
   const skillDir = values.get('skill') ?? installed(state.playbook);
-  const candidates = [path.resolve(template), path.join(skillDir, template), path.join(CORE, 'playbooks', template.startsWith('shared/') ? `_shared/${template.slice(7)}` : `${state.playbook}/${template}`)];
+  const candidates = [path.resolve(template), path.join(skillDir, template), playbookFile(template.startsWith('shared/') ? `_shared/${template.slice(7)}` : `${state.playbook}/${template}`) ?? path.join(CORE, 'playbooks', template.startsWith('shared/') ? `_shared/${template.slice(7)}` : `${state.playbook}/${template}`)];
   const file = candidates.find((c) => fs.existsSync(c) && fs.statSync(c).isFile());
   if (!file) return usage(`no template ${template}`);
   const derived = deriveSlots({ run, state, templatePath: file });

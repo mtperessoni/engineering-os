@@ -19,10 +19,10 @@ const slash = (p) => p.replace(/\\/g, '/');
 /** Tools (relative to tools/) that stay in Core: the owner's cockpit, Orca and alert tooling, the Vault and its sync,
  *  Core's own commit hooks and installer, and the build tooling itself (only print-rules.mjs of tools/plugin ships). */
 export const EXCLUDED_TOOLS = ['cockpit', 'alerts', 'baseline', 'bootstrap', 'cron', 'diet', 'hooks', 'housekeeping', 'vault', 'tracker-sync',
-  'vault-sync.mjs', 'terms-derive.mjs', 'config-check.mjs', 'install-skill.mjs'];
+  'vault-sync.mjs', 'terms-derive.mjs', 'config-check.mjs', 'install-skill.mjs', 'install/pack.mjs'];
 /** Files of an excluded folder that shipped tools import (price tables and the run progress model the cockpit shares
  *  with run-log and eval); the import check below fails the build when a shipped tool needs any other excluded file. */
-export const SHARED_FROM_EXCLUDED = ['cockpit/prices.mjs', 'cockpit/progress.mjs', 'cockpit/sources/vault.mjs'];
+export const SHARED_FROM_EXCLUDED = ['cockpit/prices.mjs', 'cockpit/progress.mjs', 'cockpit/sources/vault.mjs', 'cockpit/sources/legacy-steps.json'];
 const IMPORT = /(?:from\s+|import\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
 /** Core documents shipped at the same path, `$EOS_CORE` rewritten like a skill's text (plan 085: the moved rules live there). */
 export const SHIPPED_DOCS = ['docs/standards/working-defaults.md'];
