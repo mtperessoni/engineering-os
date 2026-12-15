@@ -343,3 +343,16 @@ test('a team skill byte-identical to the pack\'s SKILL.md but holding other file
   apply(e, pack(BASE)); fs.rmSync(path.join(e, MANIFEST));
   assert.deepEqual(apply(e, pack(BASE)).blocked, []);
 });
+
+test('settings that differ from the install\'s only in key order are not a change', T, () => {
+  const d = repo();
+  apply(d, pack(BASE));
+  const s = JSON.parse(read(d, '.claude/settings.json'));
+  const reordered = Object.fromEntries(Object.entries(s).reverse().map(([k, v]) => [k, isPlain(v) ? Object.fromEntries(Object.entries(v).reverse()) : v]));
+  fs.writeFileSync(path.join(d, '.claude/settings.json'), `${JSON.stringify(reordered, null, 2)}\n`);
+  const before = read(d, '.claude/settings.json');
+  const r = apply(d, pack(BASE));
+  assert.equal(status(r, '.claude/settings.json'), 'unchanged');
+  assert.equal(read(d, '.claude/settings.json'), before, 'the team\'s file is not rewritten');
+});
+const isPlain = (v) => v && typeof v === 'object' && !Array.isArray(v);
