@@ -54,6 +54,7 @@ import { CREDENTIAL, PROOF_GATES, activeMinutes, readLedger } from './ledger.mjs
 import { expandLine, isSnapshotGate } from './expand.mjs';
 import { blockProblems, headProblems } from './verify.mjs';
 import { acCheck, designCheck, reviewCheck, proofCheck, verdictOf, writeAcMatrix } from './proof.mjs';
+import { playbookFile } from '../lib/skills.mjs';
 
 const LABEL = /^\s*(?:[-*]\s+)?\*{0,2}[A-Za-z][\w /()-]{0,40}:\*{0,2}\s*$/;
 const NOTHING = /^\s*(?:null|undefined|None|NaN|~)\s*$/;
@@ -686,7 +687,7 @@ function main(argv) {
     if (cmd === 'brief') {
       const file = rest[0];
       if (!file || file.startsWith('--')) { console.error(USAGE); return 2; }
-      const template = fs.readFileSync(opt('--template') ?? path.join(import.meta.dirname, '..', '..', 'playbooks', 'bug-resolution', 'assets', 'investigate-brief.md'), 'utf8');
+      const template = fs.readFileSync(opt('--template') ?? playbookFile('bug-resolution/assets/investigate-brief.md') ?? path.join(import.meta.dirname, '..', '..', 'playbooks', 'bug-resolution', 'assets', 'investigate-brief.md'), 'utf8');
       const p = briefProblems(fs.readFileSync(file, 'utf8'), template, opt('--map') ? fs.readFileSync(opt('--map'), 'utf8') : '');
       for (const x of p) console.log(`brief: ${x}`);
       if (!p.length) console.log('brief clean');

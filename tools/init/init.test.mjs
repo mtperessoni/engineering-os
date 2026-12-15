@@ -278,3 +278,39 @@ test('the command line: exit 0 with a summary, 1 on a refusal, 2 on usage; --dry
   assert.equal(run().status, 2);
   assert.equal(run('--vault', 'sideways').status, 2);
 });
+
+// --- plan 091: --skills repo ---------------------------------------------------------------------------------------------
+test('--skills repo is checked before any write: a wrong value, the plugin repository, a --from without it, a restricted project', T, () => {
+  const d = repo();
+  const before = snapshot(d);
+  assert.match(stop(() => runInit({ cwd: d, vault: 'external', skills: 'user' })).message, /--skills must be repo or plugin/);
+  assert.match(stop(() => runInit({ cwd: d, vault: 'external', skills: 'repo', pluginRepo: 'acme/eos-plugin' })).message, /--plugin-repo belongs to --skills plugin/);
+  assert.match(stop(() => runInit({ cwd: d, vault: 'external', from: d })).message, /--from is the source of --skills repo/);
+  assert.match(stop(() => runInit({ cwd: d, vault: 'in-repo', skills: 'repo', sensitivity: 'restricted' })).message, /restricted/);
+  assert.deepEqual(snapshot(d), before);
+});
+
+test('--skills repo installs the skills with the Vault in the repository, and a second run changes nothing', { timeout: 180000 }, () => {
+  const d = repo();
+  const r = runInit({ cwd: d, vault: 'in-repo', skills: 'repo', ...OWN, pluginRepo: undefined, platform: 'linux' });
+  assert.equal(r.skills, 'repo');
+  assert.ok(has(d, '.claude/skills/bug-resolution/SKILL.md') && has(d, '.eos/core/tools/install/install.mjs') && has(d, '.eos/install.json') && has(d, '.eos/knowledge/INDEX.md'));
+  assert.ok(!/enabledPlugins/.test(read(d, '.claude/settings.json')), 'the plugin is not enabled when the skills are in the repository');
+  assert.ok(r.warnings.some((w) => /about 7 MB/.test(w)));
+  const again = snapshot(d);
+  const r2 = runInit({ cwd: d, vault: 'in-repo', skills: 'repo', ...OWN, pluginRepo: undefined, platform: 'linux' });
+  assert.equal(r2.changed, 0);
+  assert.deepEqual(snapshot(d), again);
+});
+
+test('--confirm-restricted-in-repo lets a restricted project go in-repo and keeps it restricted; an existing restricted file is accepted with it', T, () => {
+  const d = repo();
+  const r = runInit({ cwd: d, vault: 'in-repo', sensitivity: 'restricted', confirmRestricted: true, ...OWN, platform: 'linux' });
+  assert.equal(r.mode, 'in-repo');
+  assert.equal(findInRepo(d).project.sensitivity, 'restricted');
+  const e = repo();
+  fs.mkdirSync(path.join(e, '.eos'));
+  fs.writeFileSync(path.join(e, '.eos', 'project.yaml'), 'id: acme-web\nmode: in-repo\nsensitivity: restricted\nremote: local-only\nconfidential_terms: []\n');
+  assert.equal(runInit({ cwd: e, vault: 'in-repo', confirmRestricted: true, ...OWN, platform: 'linux' }).mode, 'in-repo');
+  assert.match(stop(() => runInit({ cwd: e, vault: 'in-repo', ...OWN })).message, /confirm-restricted-in-repo/);
+});
