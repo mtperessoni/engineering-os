@@ -15,7 +15,7 @@ const MACHINE = (() => {
   fs.writeFileSync(path.join(v, 'local', 'counter-signatures.txt'), MACHINE_ROWS);
   try { return loadSignatures(v); } finally { fs.rmSync(v, { recursive: true, force: true }); }
 })();
-import { loadSignatures, parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, gateWaits, digestCost, summaryLines, classifyCall, coverageCounts, deriveRun, deriveRuns, writeRunLine, recordWaste } from './collect.mjs';
+import { loadSignatures, parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, phaseSummary, estimateRow, biggestCategories, gateWaits, digestCost, summaryLines, classifyCall, coverageCounts, deriveRun, deriveRuns, writeRunLine, recordWaste } from './collect.mjs';
 import { gateWaitSpans } from '../run-state/ledger.mjs';
 
 const T = { timeout: 10000 };
@@ -414,13 +414,64 @@ test('phaseMinutes: bug-resolution phases from the gates; a waiting gate is owne
   assert.deepEqual(p, { intake: 10, repro: 20, diagnosis: 20, fix: 30, review: 10, ship: 10, owner_wait: 30, idle: 150 });
 });
 
-test('phaseMinutes: review starts at the first review line when no S19 step came; other playbooks have one work phase', T, () => {
+test('phaseMinutes: review starts at the first review line when no S19 step came; a playbook with no phase map has one work phase', T, () => {
   const r = phaseMinutes([ev('10:00', { kind: 'step', step: 'S0' }), ev('10:05', { kind: 'gate', id: 'G-PRE', result: 'pass' }), ev('10:10', { kind: 'gate', id: 'G1', result: 'pass' }), ev('10:15', { kind: 'gate', id: 'G2', result: 'pass' }), ev('10:45', { kind: 'review', round: 1 }), ev('11:00', { kind: 'review', round: 2 })], 'bug-resolution');
   assert.deepEqual(r, { ...ZERO_BR, intake: 5, repro: 5, diagnosis: 5, fix: 30, review: 15 });
-  const w = phaseMinutes([ev('10:00', { kind: 'step', step: 'P1' }), ev('10:20', { kind: 'gate', id: 'G1.1', result: 'waiting' }), ev('10:50', { kind: 'answer', sheet: 'plan' }), ev('13:00', { kind: 'step', step: 'P2' }), ev('13:10', { kind: 'step', step: 'P3' })], 'feature-development');
+  const w = phaseMinutes([ev('10:00', { kind: 'step', step: 'P1' }), ev('10:20', { kind: 'gate', id: 'G1.1', result: 'waiting' }), ev('10:50', { kind: 'answer', sheet: 'plan' }), ev('13:00', { kind: 'step', step: 'P2' }), ev('13:10', { kind: 'step', step: 'P3' })], 'pr-review');
   assert.deepEqual(w, { work: 30, owner_wait: 30, idle: 130 });
   assert.deepEqual(phaseMinutes([], 'bug-resolution'), ZERO_BR);
   assert.equal(phaseMinutes([ev('10:00', { kind: 'step', step: 'S0' }), { kind: 'step', step: 'S1' }, ev('10:10', { kind: 'step', step: 'S2' })], null).work, 10, 'a line with no time is skipped');
+});
+
+// Plan 095: the same windows as the phase cost, for feature-development and ticket-tester too.
+test('plan 095: phaseMinutes gives feature-development and ticket-tester their phases; a gate that was never passed leaves the run in the earlier phase', T, () => {
+  const fd = phaseMinutes([
+    ev('10:00', { kind: 'step', step: 'P1' }), ev('10:10', { kind: 'gate', id: 'G1.9', result: 'waiting' }), ev('10:40', { kind: 'gate', id: 'G1.9', result: 'pass' }),
+    ev('11:00', { kind: 'step', step: 'P3' }), ev('11:30', { kind: 'review', round: 1 }), ev('11:45', { kind: 'gate', id: 'G3.4', result: 'pass' }),
+    ev('12:00', { kind: 'gate', id: 'G4.4', result: 'pass' }), ev('12:20', { kind: 'step', step: 'END' }),
+  ], 'feature-development');
+  assert.deepEqual(fd, { plan: 10, 'build-review': 50, tests: 15, ship: 15, finish: 20, after: 0, owner_wait: 30, idle: 0 });
+  const tt = phaseMinutes([
+    ev('10:00', { kind: 'step', step: 'S0' }), ev('10:05', { kind: 'gate', id: 'G-PLAN', result: 'pass' }), ev('10:20', { kind: 'gate', id: 'G-BUILD', result: 'pass' }),
+    ev('10:50', { kind: 'gate', id: 'G-AC', result: 'pass' }), ev('11:00', { kind: 'step', step: 'S9' }),
+  ], 'ticket-tester');
+  assert.deepEqual(tt, { plan: 5, build: 15, ac: 30, report: 10, fix: 0, green: 0, finish: 0, after: 0, owner_wait: 0, idle: 0 });
+  // G3.4 never passed: the time before G4.4 is the phase G4.4 closes (ship), as the phase cost has it; after it the run is in finish
+  const skipped = phaseMinutes([ev('10:00', { kind: 'step', step: 'P1' }), ev('10:20', { kind: 'gate', id: 'G4.4', result: 'pass' }), ev('10:30', { kind: 'step', step: 'END' })], 'feature-development');
+  assert.deepEqual([skipped.plan, skipped.tests, skipped.ship, skipped.finish], [0, 0, 20, 10]);
+  // a review line before G2 passed: the run stays in diagnosis until G2, as the phase cost windows have it (plan 095 pins this; the removed code moved to review at the line)
+  const early = phaseMinutes([ev('10:00', { kind: 'step', step: 'S0' }), ev('10:05', { kind: 'gate', id: 'G-PRE', result: 'pass' }), ev('10:10', { kind: 'gate', id: 'G1', result: 'pass' }), ev('10:20', { kind: 'review', round: 1 }), ev('10:40', { kind: 'gate', id: 'G2', result: 'pass' }), ev('10:50', { kind: 'gate', id: 'G4', result: 'pass' }), ev('11:00', { kind: 'step', step: 'END' })], 'bug-resolution');
+  assert.deepEqual([early.diagnosis, early.fix, early.review, early.ship], [30, 0, 10, 10]);
+  // a ticket-tester run that never fixed anything: G-FIX and G-GREEN never pass, so the time from the report to G-DOD is finish, not fix
+  const nofix = phaseMinutes([ev('10:00', { kind: 'step', step: 'S0' }), ev('10:10', { kind: 'gate', id: 'G-REPORT', result: 'pass' }), ev('10:40', { kind: 'gate', id: 'G-DOD', result: 'pass' }), ev('10:45', { kind: 'step', step: 'END' })], 'ticket-tester');
+  assert.deepEqual([nofix.fix, nofix.green, nofix.finish, nofix.after], [0, 0, 30, 5]);
+});
+
+test('plan 095: biggestCategories keeps three categories of at least half a minute, biggest first, waits included', T, () => {
+  assert.deepEqual(biggestCategories({ tests: 12.34, owner: 8, 'product-edit': 0.4, records: 3, idle: 2.26, other: 0.5 }), [['tests', 12.3], ['owner', 8], ['records', 3]]);
+  assert.deepEqual(biggestCategories({ text: 0.2 }), []);
+  assert.deepEqual(biggestCategories({}), []);
+});
+
+test('plan 095: phaseSummary: median minutes over the runs that spent any, n beside it, the two biggest categories; null with no phase map', T, () => {
+  const row = (m, top, active) => ({ phase_min: { plan: 10, tests: m, owner_wait: 0, idle: 0 }, phase_cost: top ? { phases: { tests: { minutes: active, top } } } : null });
+  const s = phaseSummary([row(20, [['tests', 12], ['owner', 8]], 15), row(40, [['tests', 20], ['product-edit', 10], ['owner', 4]], 30), row(0, null, 0), row(30, null, 0)]);
+  assert.deepEqual(s.tests, { n: 3, median_min: 30, median_active_min: 22.5, n_active: 2, n_split: 2, top: [['tests', 16], ['owner', 6]] });
+  assert.equal(s.plan.n, 4);
+  assert.equal(s.owner_wait.n, 0);
+  assert.equal(phaseSummary([{ phase_min: { work: 30, owner_wait: 0, idle: 0 } }]), null);
+});
+
+test('plan 095: estimateRow takes the clock at the go-ahead off the run clock; no ratio for ticket-tester or with no stop', T, () => {
+  // go-ahead at clock 20 with a 40 minute estimate: stop_at_min 20 + 60 = 80; the run ended at clock 62
+  assert.deepEqual(estimateRow({ playbook: 'feature-development', estimate_min: 40, elapsed_min: 62, stop_at_min: 80 }), { estimate_min: 40, clock_min: 62, since_go_min: 42, ratio: 1.05 });
+  assert.equal(estimateRow({ playbook: 'feature-development', estimate_min: '40', elapsed_min: '62', stop_at_min: '80' }).ratio, 1.05, 'numbers read as text');
+  assert.deepEqual(estimateRow({ playbook: 'ticket-tester', estimate_min: 40, elapsed_min: 62, stop_at_min: 80 }), { estimate_min: 40, clock_min: 62, since_go_min: null, ratio: null });
+  assert.equal(estimateRow({ playbook: 'bug-resolution', estimate_min: 40, elapsed_min: 62 }).ratio, null);
+  assert.equal(estimateRow({ playbook: 'bug-resolution', estimate_min: 40, elapsed_min: 62, stop_at_min: '' }).ratio, null, 'an empty stop is no stop');
+  assert.equal(estimateRow({ playbook: 'bug-resolution', estimate_min: 60, elapsed_min: 70, stop_at_min: 80 }).ratio, null, 'a stop rewritten by hand that puts the go-ahead before the start');
+  assert.equal(estimateRow({ playbook: 'bug-resolution', elapsed_min: 62 }), null);
+  assert.equal(estimateRow(null), null);
 });
 
 // Plan 087: owner minutes per gate, read from the ledger alone.
@@ -499,6 +550,9 @@ test('collect: each run has cost.usd and kpi.phase_min; an unpriced run is left 
     mk('T-1', PRICED, ledger);
     mk('T-2', PRICED.replace('tokens_agents_by:\n  in: 500000', 'tokens_agents_by:\n  in: 1500000'), ledger); // 5 + 3 = 8
     mk('T-3', DIGEST, ledger);
+    // plan 095: T-1 has a saved line whose phase cost outlived its transcript (none is found here)
+    fs.mkdirSync(path.join(root, 'p1', 'metrics', 'runs'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'p1', 'metrics', 'runs', '2026-11.jsonl'), JSON.stringify({ run: 'p1/tickets/T-1/runs/bug-resolution-r1', transcripts: 1, phase_cost: { phases: { intake: { minutes: 7, top: [['tests', 5], ['owner', 2]] } } } }) + '\n');
     const out = collect({ projects: root, project: 'p1', since: '2026-11-01', until: '2026-11-10', transcripts: path.join(root, 'none') });
     const by = Object.fromEntries(out.runs.map((r) => [r.subject, r]));
     assert.equal(by['T-1'].cost.usd, 6);
@@ -508,6 +562,9 @@ test('collect: each run has cost.usd and kpi.phase_min; an unpriced run is left 
     assert.deepEqual(by['T-1'].kpi.gate_waits, [{ id: 'G-PRE', min: 30 }], 'plan 087: the wait from the waiting gate to its pass');
     assert.equal(out.playbooks['bug-resolution'].gate_wait_samples, 3);
     assert.equal(out.playbooks['bug-resolution'].median_gate_wait_min, 30);
+    assert.deepEqual(out.playbooks['bug-resolution'].phases.intake, { n: 3, median_min: 10, median_active_min: 7, n_active: 1, n_split: 1, top: [['tests', 5], ['owner', 2]] }, 'plan 095: the saved phase cost is read when the transcript is gone; the runs without one are not counted in it');
+    assert.equal(out.playbooks['bug-resolution'].estimate.n, 0);
+    assert.ok(summaryLines(out).some((l) => l === '    phase minutes (runs): intake 10 (3), mostly tests 5 and owner 2 over 1 run(s); repro 5 (3); owner_wait 30 (3)'), summaryLines(out).join('\n'));
     assert.match(summaryLines(out)[1], /gate wait 30 min over 3;/);
     assert.match(summaryLines({ ...out, playbooks: { x: { runs: 1, status: {}, contract_fail: {}, contract_unknown: {}, median_gate_wait_min: null, gate_wait_samples: 0, median_cost_usd: null } } })[1], /gate wait \?;/, 'no wait: a question mark');
     assert.equal(out.playbooks['bug-resolution'].median_cost_usd, 7, 'median of 6 and 8; the unpriced run is left out');
@@ -996,7 +1053,7 @@ test('plan 069 S4-1: the derived line carries phase minutes from the ledger', T,
     const line = deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: f.transcripts });
     assert.equal(typeof line.phases, 'object');
     assert.deepEqual(Object.keys(line.phases), ['intake', 'repro', 'diagnosis', 'fix', 'review', 'ship', 'owner_wait', 'idle']);
-    assert.equal(line.phases.intake, 38, 'no gate passed before G4: the 38 minutes from the first to the last ledger line');
+    assert.equal(line.phases.review, 38, 'no gate passed before G4 (plan 095): the 38 minutes from the first to the last ledger line go to the phase G4 closes, as the phase cost windows do');
   } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
 });
 
