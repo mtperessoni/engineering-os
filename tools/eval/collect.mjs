@@ -146,35 +146,25 @@ const IDLE_MIN = 120; // a gap between two ledger lines longer than this is nobo
 const BUG_PHASES = ['intake', 'repro', 'diagnosis', 'fix', 'review', 'ship'];
 
 /** Minutes per phase from a run's ledger lines. Each interval between two consecutive lines goes to the phase the earlier
- *  line leaves the run in, except one after a `waiting` gate (owner_wait) and one over 120 minutes (idle). bug-resolution:
- *  intake until G-PRE passes, repro until G1, diagnosis until G2, fix until the first review line or S19 step, review
- *  until G4 passes, then ship; any other playbook has one phase, work. A line with no time is skipped. A line written late
- *  (plan 073, `late: true`) is no time point: its time is when it was written, not when its step ran, so the interval
- *  around it stays in the phase before it, and its phase change counts from the next line on. */
+ *  line leaves the run in, except one after a `waiting` gate (owner_wait) and one over 120 minutes (idle). The phases are
+ *  `phaseBounds`' windows, one map per playbook (bug-resolution: intake until G-PRE passes, repro until G1, diagnosis until
+ *  G2, fix until the first review line or S19 step, review until G4 passes, then ship), the same `phaseAt` the phase cost uses,
+ *  so the two never disagree: the time before a gate that was never passed goes to the next phase whose gate was (a
+ *  ticket-tester run with no fix spends G-REPORT to G-DOD in finish, not fix). A playbook with no map has one phase, work.
+ *  A line with no time is skipped. A line written late (plan 073, `late: true`) is no time point: its time is when it was
+ *  written, not when its step ran, so the interval around it stays in the phase before it, and its phase change counts from
+ *  the next line on. */
 export function phaseMinutes(entries, playbook) {
-  const bug = playbook === 'bug-resolution';
-  const phases = bug ? BUG_PHASES : ['work'];
-  const out = Object.fromEntries([...phases, 'owner_wait', 'idle'].map((k) => [k, 0]));
-  const timed = entries.filter((e) => !Number.isNaN(ms(e.ts)));
-  const lines = timed.filter((e) => e.late !== true);
-  let at = 0; // phases only move forward
-  const advance = (to) => { at = Math.max(at, phases.indexOf(to)); };
-  const move = (e) => {
-    if (!bug) return;
-    if (e.kind === 'gate' && e.result === 'pass') advance({ 'G-PRE': 'repro', G1: 'diagnosis', G2: 'fix', G4: 'ship' }[e.id] ?? phases[at]);
-    else if (e.kind === 'review' || (e.kind === 'step' && String(e.step ?? e.id ?? '').startsWith('S19'))) advance('review');
-  };
+  const bounds = phaseBounds(entries, playbook);
+  const out = Object.fromEntries([...(bounds ? bounds.names : ['work']), 'owner_wait', 'idle'].map((k) => [k, 0]));
+  const lines = entries.filter((e) => !Number.isNaN(ms(e.ts)) && e.late !== true);
   const total = {};
-  const lateAfter = new Map(); // a timed line → the late lines written after it, before the next timed one
-  let prev = null;
-  for (const e of timed) { if (e.late !== true) { prev = e; lateAfter.set(e, []); } else if (prev) lateAfter.get(prev).push(e); else move(e); }
   for (let i = 0; i < lines.length - 1; i++) {
     const e = lines[i];
-    move(e);
     const mins = Math.max(0, ms(lines[i + 1].ts) - ms(e.ts)) / 60000;
-    const key = e.kind === 'gate' && e.result === 'waiting' ? 'owner_wait' : mins > IDLE_MIN ? 'idle' : phases[at];
+    // one millisecond past the line: a gate's pass line belongs to the phase it opens, not to the one it closes
+    const key = e.kind === 'gate' && e.result === 'waiting' ? 'owner_wait' : mins > IDLE_MIN ? 'idle' : bounds ? phaseAt(bounds, ms(e.ts) + 1) : 'work';
     total[key] = (total[key] ?? 0) + mins;
-    for (const l of lateAfter.get(e)) move(l);
   }
   for (const [k, v] of Object.entries(total)) out[k] = Math.round(v);
   return out;
@@ -185,6 +175,50 @@ export function phaseMinutes(entries, playbook) {
  *  was away, so read it as a median per gate, never a sum. */
 export function gateWaits(entries) {
   return gateWaitSpans(entries).filter((s) => s.to != null).map((s) => ({ id: s.id, min: Math.round(Math.max(0, s.to - s.from) / 6000) / 10 }));
+}
+
+/** Plan 095: the run's go-ahead estimate against its clock, from state.yaml alone. `clock_min` is `elapsed_min` (the run's
+ *  clock from `started`); `since_go_min` takes off the clock at the go-ahead, which `stop_at_min` records (that clock + 1.5 x
+ *  the estimate, rounded up, so it is that clock to within a minute), because the estimate counts from the go-ahead; ratio =
+ *  since_go_min / estimate. ticket-tester has a fix estimate of its own and a stop restamped by it, so it gets no ratio, and
+ *  neither does a run whose stop does not fit its estimate (a stop rewritten by hand after `X-SCOPE` puts the go-ahead before
+ *  the start). null with no estimate or no clock. An audit reads it as a median with its n, never one run's ratio: a padded
+ *  estimate hides a stuck run. */
+export function estimateRow(state) {
+  const num = (x) => { const n = typeof x === 'string' ? (x.trim() === '' ? null : Number(x)) : x; return typeof n === 'number' && Number.isFinite(n) ? n : null; };
+  const est = num(state?.estimate_min); const clock = num(state?.elapsed_min); const stop = num(state?.stop_at_min);
+  if (!(est > 0) || !(clock > 0)) return null;
+  const goAt = stop > 0 && state.playbook !== 'ticket-tester' ? Math.round(stop - 1.5 * est) : null;
+  const since = goAt === null || goAt < 0 || goAt > clock ? null : clock - goAt;
+  return { estimate_min: est, clock_min: clock, since_go_min: since, ratio: since === null ? null : Math.round((since / est) * 100) / 100 };
+}
+
+/** Plan 095: the saved run lines of a project (`metrics/runs/<yyyy-mm>.jsonl`) by run path; the phase cost kept there
+ *  outlives the transcript it was derived from. */
+function savedRunLines(projects, project) {
+  const dir = path.join(projects, project, 'metrics', 'runs'); const out = new Map();
+  if (!fs.existsSync(dir)) return out;
+  for (const f of fs.readdirSync(dir).filter((x) => MONTH_FILE.test(x))) for (const l of (readText(path.join(dir, f)) ?? '').split('\n')) { try { const j = JSON.parse(l); if (j?.run) out.set(j.run, j); } catch { /* blank */ } }
+  return out;
+}
+
+/** Plan 095: per phase over a playbook's runs `rows` [{phase_min, phase_cost}]: the median ledger minutes over the runs that
+ *  spent any in it (`n`), the median active minutes of the saved phase cost (`n_active`), and the two categories that took
+ *  most, as average minutes per run over the `n_split` runs that kept a split (the saved split keeps three, so a lower
+ *  bound; a line saved before `top` has none). null for a playbook with no phase map (its only phase is `work`). */
+export function phaseSummary(rows) {
+  const names = [...new Set(rows.flatMap((r) => Object.keys(r.phase_min ?? {})))].filter((k) => !['idle', 'work', 'owner_wait'].includes(k));
+  if (!names.length) return null;
+  const out = {};
+  for (const n of [...names, 'owner_wait']) {
+    const mins = rows.map((r) => r.phase_min?.[n]).filter((v) => v > 0);
+    const act = rows.map((r) => r.phase_cost?.phases?.[n]?.minutes).filter((v) => v > 0);
+    const tops = rows.map((r) => r.phase_cost?.phases?.[n]?.top).filter((t) => Array.isArray(t) && t.length);
+    const sum = {};
+    for (const t of tops) for (const [c, m] of t) sum[c] = (sum[c] ?? 0) + m;
+    out[n] = { n: mins.length, median_min: median(mins, false), median_active_min: median(act, false), n_active: act.length, n_split: tops.length, top: Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([c, m]) => [c, Math.round((m / tops.length) * 10) / 10]) };
+  }
+  return out;
 }
 
 // Plan 077 slice 3 (M4): the windows between a playbook's gates, for the per-phase cost of the derived line. A phase is named
@@ -249,9 +283,10 @@ const addTo = (acc, c) => { for (const k of ['in', 'out', 'cache_read', 'cache_w
 /** Per phase: the main thread's model calls, tokens by class (uncached input, output, cache read, cache write), the largest
  *  and mean context of a call, active minutes, and the subagents dispatched in the phase (their calls and tokens); per
  *  agent type: the same totals. `mainCalls` [{t, in, out, cache_read, cache_write, ctx}], `agentRuns` [{t, type, calls}], `minutes`
- *  name -> minutes. Counts only, no text. */
-export function phaseCost(bounds, mainCalls, agentRuns, minutes = {}) {
-  const phases = Object.fromEntries(bounds.names.map((n) => [n, { calls: 0, ...classes(), ctx_max: 0, ctx_mean: 0, minutes: minutes[n] ?? 0, agents: { n: 0, calls: 0, ...classes() } }]));
+ *  name -> minutes, `tops` name -> the phase's biggest time categories [[category, minutes]] (what the phase waited on, kept
+ *  because the split is lost with the transcript). Counts only, no text. */
+export function phaseCost(bounds, mainCalls, agentRuns, minutes = {}, tops = {}) {
+  const phases = Object.fromEntries(bounds.names.map((n) => [n, { calls: 0, ...classes(), ctx_max: 0, ctx_mean: 0, minutes: minutes[n] ?? 0, top: tops[n] ?? [], agents: { n: 0, calls: 0, ...classes() } }]));
   const ctx = Object.fromEntries(bounds.names.map((n) => [n, []]));
   for (const c of mainCalls) { const p = phases[phaseAt(bounds, c.t)]; p.calls++; addTo(p, c); ctx[phaseAt(bounds, c.t)].push(c.ctx); }
   for (const n of bounds.names) { const xs = ctx[n]; phases[n].ctx_max = xs.length ? Math.max(...xs) : 0; phases[n].ctx_mean = xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0; }
@@ -756,6 +791,12 @@ export function timeSplit(entries, cat) {
   return out;
 }
 
+/** Plan 095: the up to three categories of a time split that took most, [[category, minutes]] biggest first, each at least
+ *  half a minute; waits (`owner`, `wait-subagent`, `idle`) are categories like any other, so a phase that waited says so. */
+export function biggestCategories(raw) {
+  return Object.entries(raw).filter(([, v]) => v >= 0.5).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => [k, Math.round(v * 10) / 10]);
+}
+
 /** Minutes per category rounded to a tenth, plus `active`: every category but the waits and idle. */
 function roundMinutes(raw) {
   const active = Object.entries(raw).filter(([k]) => !NOT_ACTIVE.has(k)).reduce((n, [, v]) => n + v, 0);
@@ -950,7 +991,8 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
   if (bounds) {
     const byPhase = Object.fromEntries(bounds.names.map((n) => [n, []]));
     for (const e of main) byPhase[phaseAt(bounds, ms(e.timestamp))].push(e);
-    phase_cost = phaseCost(bounds, mainCalls, agentRuns, Object.fromEntries(bounds.names.map((n) => [n, roundMinutes(timeSplit(byPhase[n], cat)).active])));
+    const splits = Object.fromEntries(bounds.names.map((n) => [n, timeSplit(byPhase[n], cat)]));
+    phase_cost = phaseCost(bounds, mainCalls, agentRuns, Object.fromEntries(bounds.names.map((n) => [n, roundMinutes(splits[n]).active])), Object.fromEntries(bounds.names.map((n) => [n, biggestCategories(splits[n])])));
   }
   const last = Math.max(...entries.map((e) => ms(e.ts)).filter((t) => !Number.isNaN(t)));
   const why = [];
@@ -1406,6 +1448,7 @@ export function collect({ projects, project, since, until, transcripts = path.jo
   const tIdx = transcriptIndex(transcripts);
   const dIdx = digestIndex(projects, project);
   const runs = []; const skipped = []; const found = [];
+  const savedLines = savedRunLines(projects, project); const phaseCostOf = new Map(); // plan 095: the phase cost outlives the transcript only in the saved line
   const sig = loadSignatures(path.dirname(path.resolve(projects)));
   const analyses = new Map(); // transcript -> its counters, read once
   const analysisOf = (p) => { if (!analyses.has(p)) analyses.set(p, analyseSession(p, sig)); return analyses.get(p); };
@@ -1465,6 +1508,9 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       const tiers = { dispatches: scans.flatMap((s) => s.dispatches), main_models: {}, agents: scans.flatMap((s) => s.agents) };
       for (const s of scans) for (const [m, n] of Object.entries(s.main_models)) tiers.main_models[m] = (tiers.main_models[m] ?? 0) + n;
       const dl = deriveRun({ projects, project, dir, transcripts, tIdx }); // plan 073: the time map, from the same derivation
+      // the phase cost of this derivation, unless the saved line covered more transcripts (some expired or are not on this machine)
+      const saved = savedLines.get(rel);
+      phaseCostOf.set(rel, dl?.phase_cost && (dl.transcripts ?? 0) >= (saved?.transcripts ?? 0) ? dl.phase_cost : saved?.phase_cost ?? dl?.phase_cost ?? null);
       // Plan 075 slice 1: the counters, each session's items apportioned over the run's window as the cost is
       const parts = sessions.filter((d) => tIdx.get(d.session)).map((d) => {
         const others = found.filter((o) => o.rel !== rel && o.ids.includes(d.session) && o.start <= lastMs && o.lastMs >= start);
@@ -1473,7 +1519,7 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       const tierRule = sessions.length && paths.length === sessions.length && !missingDigests ? tierVerdict(tiers.dispatches, agentTiers(path.join(CORE_DIR, 'agents'))) : { v: 'unknown', why: `${sessions.length - paths.length + missingDigests} session(s) with no transcript or digest` };
       runs.push({
         run: rel, playbook: state.playbook ?? null, subject: state.subject ?? subject, status: state.status ?? null, started: state.started, ended,
-        kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects, phase_min: phaseMinutes(entries, state.playbook), gate_waits: gateWaits(entries) },
+        kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects, phase_min: phaseMinutes(entries, state.playbook), gate_waits: gateWaits(entries), estimate: estimateRow(state) },
         counters: { ...(parts.length ? runCounters(parts,{ others: machineAnalyses(transcripts, start, ids).map(analysisOf), from: start, to: lastMs }, entries) : {}),
           // what every comparison must carry beside it: the main thread's model, the subject's size, and the knowledge the run
           // cited (kpi.knowledge_hits counts only evidence citing knowledge/, never what the run read)
@@ -1510,17 +1556,21 @@ export function collect({ projects, project, since, until, transcripts = path.jo
   runs.sort((a, b) => ms(a.started) - ms(b.started));
   const playbooks = {};
   for (const r of runs) {
-    const p = (playbooks[r.playbook ?? 'unknown'] ??= { runs: 0, status: {}, contract_fail: {}, contract_unknown: {}, matrix: {}, _t: [], _m: [], _o: [], _c: [], _u: [], _g: [] });
+    const p = (playbooks[r.playbook ?? 'unknown'] ??= { runs: 0, status: {}, contract_fail: {}, contract_unknown: {}, matrix: {}, _t: [], _m: [], _o: [], _c: [], _u: [], _g: [], _p: [], _e: [] });
     p.runs++; p.status[r.status] = (p.status[r.status] ?? 0) + 1;
     for (const [rule, { v }] of Object.entries(r.contract)) { if (v === 'fail') p.contract_fail[rule] = (p.contract_fail[rule] ?? 0) + 1; if (v === 'unknown') p.contract_unknown[rule] = (p.contract_unknown[rule] ?? 0) + 1; }
     if (r.first_failure) { const k = `${r.first_failure.last_pass ?? 'start'} -> ${r.first_failure.first_fail}`; p.matrix[k] = (p.matrix[k] ?? 0) + 1; }
     if (r.cost.sessions && r.cost.shared !== 'whole-session') { p._t.push(r.cost.tokens); p._m.push(r.cost.active_min); p._c.push(r.cost.peak_context); p._u.push(r.cost.usd); }
     p._o.push(r.kpi.owner_turns);
     p._g.push(...(r.kpi.gate_waits ?? []).map((g) => g.min));
+    p._p.push({ phase_min: r.kpi.phase_min, phase_cost: phaseCostOf.get(r.run) ?? null });
+    p._e.push(r.kpi.estimate?.ratio);
   }
   for (const p of Object.values(playbooks)) {
     Object.assign(p, { median_tokens: median(p._t), median_active_min: median(p._m), median_owner_turns: median(p._o), median_peak_context: median(p._c), median_cost_usd: median(p._u, false), priced_runs: p._u.filter((x) => typeof x === 'number').length, gate_wait_samples: p._g.length, median_gate_wait_min: median(p._g, false) });
-    delete p._t; delete p._m; delete p._o; delete p._c; delete p._u; delete p._g;
+    p.phases = phaseSummary(p._p);
+    p.estimate = { n: p._e.filter((x) => typeof x === 'number').length, median_ratio: median(p._e, false) };
+    delete p._t; delete p._m; delete p._o; delete p._c; delete p._u; delete p._g; delete p._p; delete p._e;
   }
   // plan 089 S2: the playbooks with no run folder, from the digests; a session that also wrote a run folder is marked
   const no_ledger = noLedgerRows([...dIdx.values()], lo, hi, new Set(found.flatMap((r) => r.ids)));
@@ -1532,6 +1582,10 @@ export function summaryLines(out) {
   for (const [name, p] of Object.entries(out.playbooks)) {
     const list = (o) => Object.entries(o).map(([k, n]) => `${k} ${n}`).join(', ') || 'none';
     L.push(`  ${name}: ${p.runs} run(s), median ${p.median_tokens ?? '?'} tokens, ${p.median_cost_usd === null ? '$?' : `$${p.median_cost_usd.toFixed(2)}${p.priced_runs !== undefined && p.priced_runs < p.runs ? ` (${p.priced_runs} of ${p.runs} priced)` : ''}`}, ${p.median_active_min ?? '?'} min, ${p.median_owner_turns ?? '?'} owner turns, gate wait ${p.median_gate_wait_min == null ? '?' : `${Math.round(p.median_gate_wait_min * 10) / 10} min over ${p.gate_wait_samples}`}; contract fails: ${list(p.contract_fail)}; unknown: ${list(p.contract_unknown)}`);
+    // plan 095: where the time went, per phase: median minutes between ledger lines over the runs that spent any (n), and the
+    // categories that took most of it (average minutes per run, from the saved phase cost: a lower bound, it keeps three)
+    if (p.phases && Object.values(p.phases).some((v) => v.n > 0)) L.push(`    phase minutes (runs): ${Object.entries(p.phases).filter(([, v]) => v.n > 0).map(([k, v]) => `${k} ${Math.round(v.median_min * 10) / 10} (${v.n})${v.top.length ? `, mostly ${v.top.map(([c, m]) => `${c} ${m}`).join(' and ')} over ${v.n_split} run(s)` : ''}`).join('; ')}`);
+    if (p.phases && p.estimate?.n) L.push(`    estimate: ${p.estimate.median_ratio} x the go-ahead estimate, median over ${p.estimate.n} run(s)`);
   }
   for (const [name, p] of Object.entries(out.no_ledger ?? {})) {
     const res = Object.entries(p.results).map(([k, n]) => `${k} ${n}`).join(', ');

@@ -133,6 +133,8 @@ test('M4: phase_cost gives each phase\'s main-thread calls, tokens by class, con
     assert.deepEqual(pc.phases.ship.agents, { n: 1, calls: 1, in: 3, out: 30, cache_read: 300, cache_write: 7 });
     assert.equal(pc.phases.tests.calls, 0, 'the tests window (review line to G3.4) holds no call in this fixture');
     assert.equal(typeof pc.phases['build-review'].minutes, 'number');
+    // plan 095: what the phase spent its time on, kept because the split is lost with the transcript; three at most, each over half a minute
+    for (const p of Object.values(pc.phases)) assert.ok(Array.isArray(p.top) && p.top.length <= 3 && p.top.every(([c, m]) => typeof c === 'string' && m >= 0.5), JSON.stringify(p.top));
     assert.deepEqual(pc.agent_types, {
       'eos-executor': { n: 1, calls: 2, in: 3, out: 30, cache_read: 300, cache_write: 5 },
       'eos-reviewer': { n: 1, calls: 1, in: 3, out: 30, cache_read: 300, cache_write: 7 },
