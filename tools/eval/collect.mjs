@@ -660,7 +660,8 @@ const KIT_RUN = /\bscripts[\\\/]+run\.(?:ps1|sh|mjs)\b|&\s*["']?[^"'\n;]*[\\\/]r
 const GIT_SHOW_FILE = /\bgit\s+(?:-C\s+\S+\s+)?show\s+[0-9a-f]{7,40}:/;
 const TEST_OUTPUT = /test-results|error-context\.md|\/traces?\/|[\/_-](red|green)[\w-]*\.(txt|log)\b/;
 // a skill installed outside the Core checkout (`<profile>/skills/<name>/...`) is still a playbook
-const INSTALLED_SKILL = /\/skills\/[\w-]+\/(skill\.md|references\/|shared\/|assets\/|scripts\/)/;
+// A repository install keeps the shared files once, in .claude/skills/_shared/ (plan 093).
+const INSTALLED_SKILL = /\/skills\/(?:[\w-]+\/(skill\.md|references\/|shared\/|assets\/|scripts\/)|_shared\/)/;
 const GIT_TREE = /\bgit\s+(?:-C\s+\S+\s+)?worktree\s+(?:add|remove|prune|list)\b|Win32_Process|Get-CimInstance/;
 const GIT_GREP = /\bgit\s+(?:-C\s+\S+\s+)?grep\b/;
 const GIT_WRITE = /\bgit\s+(?:-C\s+\S+\s+)?(?:commit|push|add|merge|rebase|cherry-pick|tag|fetch|pull|clone|switch|checkout|reset|stash|restore|rm|mv|apply|am)\b|\bgh\s+(?:pr|issue|api|release)\b/;
@@ -708,7 +709,7 @@ export function classifyCall(name, input = {}, { vault = '', sig: given } = {}) 
     // a loop that sleeps waits for something running elsewhere: a server (env) or a background run (as a Monitor does),
     // even when its output file sits in a run folder (plan 069 eval: 6.3% of active time was counted as records)
     if (SLEEP.test(run)) return ENV_CMD.test(run) ? 'env' : 'wait-bg';
-    if ((PLAYBOOK_CMD.test(sc) || /\/skills\/[\w-]+\b/.test(sc) && /\/(references|shared|assets)\/|skill\.md/.test(sc)) && !RECORD_CMD.test(c)) return 'playbook-read';
+    if ((PLAYBOOK_CMD.test(sc) || /\/skills\/[\w-]+\b/.test(sc) && /\/(references|_?shared|assets)\/|skill\.md/.test(sc)) && !RECORD_CMD.test(c)) return 'playbook-read';
     if (knows(sc) && !RECORD_CMD.test(c)) return 'knowledge';
     if (MAP_VAR.test(sc) && !RECORD_CMD.test(c)) return 'knowledge';
     if (TOOL_READ.test(sc) && !RUNS_NODE.test(sc)) return 'playbook-read';

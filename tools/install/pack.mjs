@@ -4,6 +4,7 @@
 //   node tools/install/pack.mjs --out <dir>
 // The pack is the plugin build (one source, R-SSOT-01) laid out for a repository:
 //   skills/<n>/**      -> .claude/skills/<n>/**       agents/*.md -> .claude/agents/*.md
+//   skills/<n>/shared/x -> .claude/skills/_shared/x, once (plan 093); a skill's `shared/x` paths become `../_shared/x`
 //   tools, docs, rules -> .eos/core/<same path>       INVENTORY.md -> .eos/core/INVENTORY.md
 // `${CLAUDE_PLUGIN_ROOT}` goes back to `$EOS_CORE` (the session-start hook sets it to `.eos/core`), the agent types lose the
 // `eos:` namespace (a repository agent answers to its own `name:`), and relative Markdown links are rebased. The two hooks
@@ -30,6 +31,9 @@ export const hookCommands = () => ({
 export function repoPath(rel) {
   // Plugin-only files: its manifest, hooks file, hook script and inventory (the repository's manifest lists every file with its hash).
   if (rel.startsWith('.claude-plugin/') || rel === 'hooks/hooks.json' || rel === 'tools/plugin/print-rules.mjs' || rel === 'INVENTORY.md') return null;
+  // The shared playbook files are one copy beside the skills (plan 093), not one copy in each skill as the plugin holds them.
+  const shared = /^skills\/[^/]+\/shared\/(.+)$/.exec(rel);
+  if (shared) return `.claude/skills/_shared/${shared[1]}`;
   if (rel.startsWith('skills/')) return `.claude/skills/${rel.slice('skills/'.length)}`;
   if (rel.startsWith('agents/')) return `.claude/agents/${rel.slice('agents/'.length)}`;
   return `.eos/core/${rel}`;
@@ -49,9 +53,31 @@ function relink(text, rel, to, have) {
   });
 }
 
-/** The repository tree of a plugin tree: Map plugin-rel -> Buffer in, Map repo-path -> Buffer out. */
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A skill's paths to the shared files, read from the skill folder (`shared/x.md`, `{skill}/shared/x.md`, the folder
+ *  `shared/`, a placeholder name such as `shared/host-<pr_host>.md`), point at the one copy: `../_shared/x.md`. A Core path (`playbooks/_shared/x.md`) in a tool's or rule's text
+ *  points at it from the repository root. Only names of shipped shared files are rewritten; any other `shared/` stays. */
+function sharedPaths(names) {
+  if (!names.length) return { skill: (t) => t, core: (t) => t };
+  const alt = names.map(escape).join('|');
+  // A name ends at anything but a word character, a dash or a dot before a word character (a full stop may follow it).
+  const inSkill = new RegExp(`(\\{[\\w ]+\\}/|(?<![\\w/.-]))shared/(?=(?:${alt})(?![\\w-]|\\.\\w)|\`|[\\w-]*<)`, 'g');
+  const inCore = new RegExp(`(?<![\\w/.$-])playbooks/_shared/(?=(?:${alt})(?![\\w-]|\\.\\w))`, 'g');
+  return {
+    skill: (t) => t.replace(inSkill, (all, pre) => `${pre}../_shared/`),
+    // An agent file is not in a skill folder: its `shared/x` is named from the repository root, like a tool's.
+    agent: (t) => t.replace(inSkill, (all, pre) => (pre ? `${pre}../_shared/` : '.claude/skills/_shared/')),
+    core: (t) => t.replace(inCore, '.claude/skills/_shared/'),
+  };
+}
+
+/** The repository tree of a plugin tree: Map plugin-rel -> Buffer in, Map repo-path -> Buffer out. The plugin's per-skill
+ *  copies of a shared file land on one path; they must be the same bytes, or the build stops. */
 export function repoTree(pluginFiles) {
   const have = new Set(pluginFiles.keys());
+  const names = [...new Set([...have].map((r) => /^skills\/[^/]+\/shared\/(.+)$/.exec(r)?.[1]).filter(Boolean))].sort();
+  const fix = sharedPaths(names);
   const out = new Map();
   for (const [rel, buf] of [...pluginFiles].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const to = repoPath(rel);
@@ -60,10 +86,12 @@ export function repoTree(pluginFiles) {
     if (TEXT.test(rel)) {
       let text = buf.toString('utf8').split(ROOT_VAR).join('$EOS_CORE').replace(AGENT_TYPE, '$1');
       if (rel.endsWith('.md')) text = relink(text, rel, to, have);
+      text = to.startsWith('.claude/skills/') ? fix.skill(text) : to.startsWith('.claude/agents/') ? fix.agent(text) : fix.core(text);
       data = Buffer.from(text, 'utf8');
     }
     // Line endings are normalised, so a pack is the same bytes whichever checkout built it.
     if (!data.includes(0)) data = Buffer.from(data.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
+    if (out.has(to) && !out.get(to).equals(data)) throw new Error(`${to}: the copies of ${rel} in the plugin's skills differ; a shared file is installed once and must be the same in every skill`);
     out.set(to, data);
   }
   return out;

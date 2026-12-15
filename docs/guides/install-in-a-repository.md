@@ -14,7 +14,7 @@
 
 | | `--skills plugin` (default) | `--skills repo` |
 |---|---|---|
-| Skills, agent types and tools | The `eos` plugin, declared in `.claude/settings.json` and kept in each developer's plugin cache | In the repository: `.claude/skills/`, `.claude/agents/` and `.eos/core/` (about 7 MB), committed with the code |
+| Skills, agent types and tools | The `eos` plugin, declared in `.claude/settings.json` and kept in each developer's plugin cache | In the repository: `.claude/skills/`, `.claude/agents/` and `.eos/core/` (about 2 MB in about 290 files; the files the skills share once, in `.claude/skills/_shared/`), committed with the code |
 | Update | The owner moves the plugin's `stable` tag | `node .eos/core/tools/install/install.mjs update` |
 
 | | `--vault external` | `--vault in-repo` |
@@ -52,6 +52,7 @@ node .eos/core/tools/install/install.mjs update               # apply it
 - A source is a Core checkout, a git repository whose root is a Core checkout or holds the output of `node <core>/tools/install/pack.mjs --out <folder>` (`pack.json` and `files/`), or such a folder; the plugin repository is not one (it holds the plugin layout). Installing from a Core checkout or a git source runs that source's `tools/install/pack.mjs`, so a source is trusted as the plugin is: read its diff before you accept a version.
 - The source is the one the install recorded when it is a git URL. An install from a Core checkout records `local`, so pass `--from <core>` once, or run the Core's own installer: `node <core>/tools/install/install.mjs update --root <repository>` (run from a Core checkout, `--from` is that checkout; `git pull` it first).
 - `--check` writes nothing and exits 1 when the install differs from the source: for a script or a CI step.
+- An update runs the installer the repository already has. When the new version replaces that installer, the command says so: run it once more, so the new installer writes the settings (plan 093). Core's own installer (`--root`) needs one run.
 - `status` prints the installed version, channel, source and file count.
 - After an update, review the diff, commit it on a branch and open a pull request.
 

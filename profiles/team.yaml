@@ -12,6 +12,7 @@ exclude_playbooks:
   alert-resolution: "it works on the owner's cockpit alerts, Orca sessions and other sessions' leftover processes and worktrees; a team repository has none of them"
   housekeeping: "it cleans, compresses and backs up the owner's Vault and machine; a team developer has no Vault to maintain"
   cron: "it registers the owner's scheduled jobs on the owner's machine; the plan adds no schedule for a team (D4)"
+  run-audit: "it audits how the playbooks performed, from the Vault and this machine's session transcripts, to change Core; the owner runs it from Core over the teams' run records (plan 093)"
 rules:
   R-SCOPE-01: keep
   R-PROOF-01: keep

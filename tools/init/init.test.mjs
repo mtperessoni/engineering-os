@@ -156,9 +156,19 @@ test('the template covers each deny and ask row of security-rule-of-two §3 (D1 
     D6: [deny, /^Bash\(gh pr merge/], D6b: [deny, /^Bash\(gh pr review .*--approve/],
     D7: [ask, /^Bash\(git push\*?\)/], D7b: [ask, /^Bash\(gh pr create/],
     D8: [ask, /^Bash\(npm publish/], D8b: [ask, /^Bash\(gh release /],
-    D9: [deny, /^Edit\(.*\.claude\/settings\.json\)/], D9b: [deny, /^Write\(.*CODEOWNERS\)/],
+    D9: [deny, /^Edit\(.*\.claude\/settings\.json\)/], D9b: [deny, /^Edit\(.*CODEOWNERS\)/], D9c: [deny, /^Edit\(.*\.gitleaks\.toml\)/],
   };
   for (const [id, [list, re]] of Object.entries(rows)) assert.ok(list && has(list, re), `${id} has no pattern matching ${re}`);
+  // Plan 093: Claude Code matches no `Write(path)` rule; an `Edit(path)` rule covers every built-in tool that writes a file.
+  assert.deepEqual([...deny, ...ask].filter((x) => /^Write\(/.test(x)), []);
+});
+
+test('a merge drops the Write(path) deny rules an earlier install wrote, and keeps every other rule of the team (plan 093)', T, () => {
+  const old = { permissions: { deny: ['Read(./mine)', 'Edit(./CODEOWNERS)', 'Write(./CODEOWNERS)', 'Write(./.claude/settings.json)', 'Write(./team-own/**)'] } };
+  const merged = mergeSettings(old, settingsFor({}));
+  assert.ok(!merged.permissions.deny.includes('Write(./CODEOWNERS)') && !merged.permissions.deny.includes('Write(./.claude/settings.json)'));
+  assert.ok(merged.permissions.deny.includes('Read(./mine)') && merged.permissions.deny.includes('Edit(./CODEOWNERS)'));
+  assert.ok(merged.permissions.deny.includes('Write(./team-own/**)'), 'a rule the install never wrote stays');
 });
 
 test('settings merge keeps every key of the user and adds the plugin, deny rules and sandbox once', T, () => {
@@ -296,7 +306,7 @@ test('--skills repo installs the skills with the Vault in the repository, and a 
   assert.equal(r.skills, 'repo');
   assert.ok(has(d, '.claude/skills/bug-resolution/SKILL.md') && has(d, '.eos/core/tools/install/install.mjs') && has(d, '.eos/install.json') && has(d, '.eos/knowledge/INDEX.md'));
   assert.ok(!/enabledPlugins/.test(read(d, '.claude/settings.json')), 'the plugin is not enabled when the skills are in the repository');
-  assert.ok(r.warnings.some((w) => /about 7 MB/.test(w)));
+  assert.ok(r.warnings.some((w) => /about 2 MB/.test(w)));
   const again = snapshot(d);
   const r2 = runInit({ cwd: d, vault: 'in-repo', skills: 'repo', ...OWN, pluginRepo: undefined, platform: 'linux' });
   assert.equal(r2.changed, 0);

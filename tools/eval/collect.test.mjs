@@ -786,6 +786,10 @@ test('plan 073: classifyCall follows the hand labels of slice 0: setup, reads an
   // a test run's trace or saved red output is read as part of the test; cloning the kit for its retro is kit work
   assert.equal(classifyCall('Read', { file_path: 'C:/Users/u/profiles/x/home/skills/bug-resolution/references/phases/p4-fix.md' }, { vault, sig: MACHINE }), 'playbook-read');
   assert.equal(k('S=C:/Users/u/home/skills/bug-resolution; sed -n 24,32p $S/references/phases/p1-reproduce.md'), 'playbook-read');
+  // a repository install keeps the shared files once, in .claude/skills/_shared/ (plan 093)
+  assert.equal(k('sed -n 1,40p C:/app/.claude/skills/_shared/run-contract.md'), 'playbook-read');
+  assert.equal(classifyCall('Bash', { command: 'grep -n G1 /c/app/.claude/skills/_shared/gates.md' }, { vault, sig: {} }), 'playbook-read');
+  assert.equal(classifyCall('Bash', { command: 'cat .claude/skills/_shared/qa.md' }, { vault, sig: {} }), 'playbook-read');
   assert.equal(classifyCall('SendMessage', { to: 'a1', message: 'Continue for step 20' }, { vault, sig: MACHINE }), 'dispatch');
   assert.equal(k('cat /c/V/projects/a/project.yaml'), 'knowledge');
   assert.equal(k('T="$TEMP/eos/r1"; grep -A16 "keeps the id" "$T/r1-red-base.txt" | sed -n 3,16p'), 'tests');

@@ -267,6 +267,13 @@ export function run(argv, { cwd = process.cwd(), out = (s) => console.log(s), co
   for (const c of r.conflicts) out(`  conflict ${c.path}: ${c.why}${o.force ? '' : ' (--force replaces it)'}`);
   for (const b of r.blocked) out(`  blocked  ${b}: a skill of that name already exists here and is not engineering-os's; rename or remove it, then run again`);
   if (!o.dryrun && !o.check && r.changed) out('Review the diff, then commit it on a branch and open a pull request: .eos/ and .claude/ need the CODEOWNERS review. Nothing was committed or pushed.');
+  // This process runs the installer it loaded; when the update replaced that installer, its settings merge is the old one
+  // (plan 093: the Write(path) rules an older merge never drops). A second run is the new installer, and changes only that.
+  const self = ['.eos/core/tools/install/install.mjs', '.eos/core/tools/init/init.mjs'];
+  const installedCopy = path.resolve(core) === path.resolve(root, '.eos', 'core');
+  if (!o.dryrun && !o.check && installedCopy && r.actions.some((a) => self.includes(a.path) && ['update', 'create', 'restore'].includes(a.status))) {
+    out('The installer itself changed in this update: run the same command once more, so its new version writes the settings.');
+  }
   if (o.check) return r.changed || r.conflicts.length || r.blocked.length ? 1 : 0;
   return r.conflicts.length || r.blocked.length ? 1 : 0;
 }
