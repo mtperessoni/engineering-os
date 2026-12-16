@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Engineering OS logo">
+  <title>Engineering OS</title>
+  <rect width="160" height="160" rx="36" fill="#0F172A"/>
+  <g transform="translate(16 16)">
+    <path d="M16 78 L64 102 L112 78" fill="none" stroke="#6366F1" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M16 58 L64 82 L112 58" fill="none" stroke="#818CF8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M64 14 L112 38 L64 62 L16 38 Z" fill="#A5B4FC" stroke="#A5B4FC" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M48 38 L59 46 L80 29" fill="none" stroke="#0F172A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

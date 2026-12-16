@@ -5,6 +5,7 @@
 ## Find your question
 | I want to… | Open |
 |---|---|
+| get the ideas first: the harness, the artifacts, self-improvement and the methodology | [concepts/INDEX.md](concepts/INDEX.md) |
 | understand the whole idea in one page | [architecture/overview.md](architecture/overview.md) |
 | look up a term or an ID prefix (R-, R1-D, OD-, EP-, G-, LL-) | [glossary.md](glossary.md) |
 | know what was asked | [brief/requirements.md](brief/requirements.md) |
