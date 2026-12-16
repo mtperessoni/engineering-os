@@ -37,7 +37,7 @@ A rule the model can forget is a suggestion. Where a rule can be checked by a pr
 
 | Hook | Where it runs | What it does |
 |---|---|---|
-| [`guard.mjs`](../../tools/hooks/guard.mjs) | Before every shell command | In a shared tree, blocks `git stash`, `reset`, `checkout`, `restore`, `clean -f`, `rebase` and `commit --amend`; anywhere, blocks force pushes, forced deletes and killing processes by name ([R-GIT-01](../../rules/core.md), [R-OPS-01](../../rules/core.md)) |
+| [`guard.mjs`](../../tools/hooks/guard.mjs) | Before every shell command | In a shared tree, blocks `git stash`, `reset`, `checkout`, `restore`, `clean -f`, `rebase` and `commit --amend`; anywhere, blocks force pushes (except to a repository the owner lists in `~/.claude/guard-force-push.json`), forced deletes and killing processes by name ([R-GIT-01](../../rules/core.md), [R-OPS-01](../../rules/core.md)) |
 | [`account-guard.mjs`](../../tools/hooks/account-guard.mjs) | Before tool calls | Keeps each work context on its own accounts and remotes ([R-ACCT-01](../../rules/core.md)) |
 | [`session-context.mjs`](../../tools/hooks/session-context.mjs) | Session start | Prints the active project and its scope in about 100 tokens |
 | [`route-hint.mjs`](../../tools/hooks/route-hint.mjs) | Each prompt | When the prompt carries a ticket or PR link, names the fitting playbook; never blocks |

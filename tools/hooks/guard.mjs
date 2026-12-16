@@ -5,7 +5,12 @@
 //   R-OPS-01  no killing processes by image name (taskkill /IM or /FI IMAGENAME, Stop-Process by name or from a
 //             Get-Process pipe, kill -Name, pkill, killall)
 //             rebase and pull --rebase join them (plan 078, decision 3)
-//   force push (--force, -f, --force-with-lease, --mirror, a +refspec): it rewrites a branch reviewers already read
+//   force push (--force, -f, --force-with-lease, --mirror, a +refspec): it rewrites a branch reviewers already read.
+//             Exception (owner's R-SAFE-01 yes, 2026-12-16): --force, -f, --force-with-lease and a +refspec pass when the
+//             push's destination resolves to a repository listed in the user-level, untracked forcePushAllow file
+//             (~/.claude/guard-force-push.json, EOS_GUARD_CONFIG overrides it), by exact host/owner/repo. Only as the command's first segment
+//             (use `git -C <dir>`, not `cd <dir> &&`), with plain tokens and the value-less options of PUSH_FLAGS; --mirror,
+//             a remote set as a mirror, -c or any git global option but -C, shell syntax, an unresolvable destination or a missing file keep the block.
 //   git worktree remove --force and a forced branch delete (-D, -d -f), anywhere: they discard work git protects (plan 078)
 // The command is split into segments (; && || | newline) outside quotes and tokenised with quotes, so quoted text
 // (a grep pattern, a commit message) is never judged as a command. `cd`, `Set-Location`, `Push-Location` and
@@ -14,6 +19,7 @@
 // hook input. A safety net (R-SAFE-01): the owner said yes to wiring it (plan 076 decision 1); install-hooks.mjs registers
 // it in a profile's settings.json, and a change to what it blocks still needs the owner's yes.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
@@ -54,17 +60,20 @@ function isLinkedWorktree(dir) {
 const lower = (s) => s.toLowerCase();
 const isGit = (t) => /^git(\.exe)?$/i.test(t);
 
-/** Parse `git [global options] <verb> <args>` from tokens; returns { dir, verb, args, config } with -C applied and each -c value. */
+/** Parse `git [global options] <verb> <args>` from tokens; returns { dir, verb, args, config, otherOptions } with -C
+ *  applied, each -c value, and otherOptions true when any other global option but --no-pager/-P was given (--git-dir,
+ *  --config-env, --exec-path, --bare...: each can change what a command acts on). */
 export function parseGit(tokens, dir) {
-  let i = 1; let d = dir; const config = [];
+  let i = 1; let d = dir; const config = []; let otherOptions = false;
   while (i < tokens.length && tokens[i].startsWith('-')) {
     const t = tokens[i];
     if (t === '-C') { const p = tokens[i + 1]; d = p === undefined || /[$%]/.test(p) ? null : path.resolve(d ?? '.', p); i += 2; continue; }
     if (t === '-c') { config.push(tokens[i + 1] ?? ''); i += 2; continue; }
+    if (t !== '--no-pager' && t !== '-P') otherOptions = true;
     if (t === '--git-dir' || t === '--work-tree' || t === '--namespace') { i += 2; continue; }
     i++;
   }
-  return { dir: d, verb: lower(tokens[i] ?? ''), args: tokens.slice(i + 1), config };
+  return { dir: d, verb: lower(tokens[i] ?? ''), args: tokens.slice(i + 1), config, otherOptions };
 }
 
 const rebases = (v) => v !== undefined && v !== '' && !/^(false|no|0|off)$/i.test(v);
@@ -98,6 +107,70 @@ function rewriteReason(verb, args, config = [], dir = null) {
 
 function forcePush(args) {
   return args.some((a) => ['--force', '-f', '--mirror'].includes(a) || a.startsWith('--force-with-lease') || /^-[a-z]*f[a-z]*$/i.test(a) && !a.startsWith('--') || /^\+/.test(a));
+}
+
+/** host/owner/repo of a git URL (https, ssh, git, scp-like), lower case, without user, port, `.git` or a trailing slash;
+ *  null for anything else (another transport, a path). */
+export function repoId(url) {
+  const u = String(url ?? '').trim();
+  const m = u.match(/^(?:https|ssh|git|git\+ssh|ssh\+git):\/\/(?:[\w.~-]+(?::[^@/]*)?@)?([\w.-]+)(?::\d*)?\/([\w./~-]+)$/i)
+    || u.match(/^(?:[\w.-]+@)?([\w-]+(?:\.[\w-]+)+):(?!\/\/)([\w./~-]+)$/);
+  if (!m) return null;
+  const p = m[2].replace(/\/+$/, '').replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '');
+  return p ? lower(`${m[1]}/${p}`) : null;
+}
+
+/** The repositories a force push may go to: forcePushAllow of the user-level file, normalised like repoId; [] when absent. */
+function forcePushAllow() {
+  const file = process.env.EOS_GUARD_CONFIG || path.join(os.homedir(), '.claude', 'guard-force-push.json');
+  try {
+    const list = JSON.parse(fs.readFileSync(file, 'utf8')).forcePushAllow;
+    return Array.isArray(list) ? list.filter((e) => typeof e === 'string').map((e) => repoId(/:/.test(e) ? e : `https://${e}`)).filter(Boolean) : [];
+  } catch { return []; }
+}
+
+// Options of `git push` that take no value and do not change the destination. Any other option (one that takes a
+// value, an abbreviation git would accept, --mirror, --all) makes the destination unknown to the guard.
+const PUSH_FLAGS = new Set(['--force', '--force-if-includes', '--no-force-if-includes', '--set-upstream', '--quiet', '--verbose',
+  '--dry-run', '--no-verify', '--verify', '--atomic', '--no-atomic', '--follow-tags', '--no-follow-tags', '--tags', '--porcelain',
+  '--progress', '--no-progress', '--prune', '--delete', '--thin', '--no-thin', '--ipv4', '--ipv6']);
+const pushFlag = (a) => PUSH_FLAGS.has(a) || a === '--force-with-lease' || a.startsWith('--force-with-lease=') || /^-[fuqvnd46]+$/.test(a);
+
+/** The destination repositories of a push, as repoIds, or null when they cannot be resolved without guessing. */
+function pushTargets(g) {
+  if (!g.dir || !fs.existsSync(g.dir) || g.otherOptions || g.config.length) return null;
+  let repo;
+  for (const a of g.args) {
+    if (a.startsWith('-')) { if (!pushFlag(a)) return null; continue; }
+    repo ??= a;
+  }
+  if (repo === undefined) {
+    const branch = git(g.dir, 'symbolic-ref', '--short', '-q', 'HEAD');
+    const cfg = (k) => git(g.dir, 'config', '--get', k);
+    repo = (branch && cfg(`branch.${branch}.pushRemote`)) || cfg('remote.pushDefault') || (branch && cfg(`branch.${branch}.remote`)) || 'origin';
+  }
+  if (!repo) return null;
+  // A remote name resolves through pushurl, insteadOf and pushInsteadOf; a URL through insteadOf, and a configured
+  // pushInsteadOf could still redirect it, so that case keeps the block.
+  const named = git(g.dir, 'remote', 'get-url', '--push', '--all', repo);
+  if (named) {
+    // A remote set as a mirror (remote.<name>.mirror) turns the push into --mirror, which keeps the block.
+    if (git(g.dir, 'config', '--bool', '--get', `remote.${repo}.mirror`) === 'true') return null;
+    return named.split('\n').map((l) => repoId(l.trim()));
+  }
+  if (!/[:/]/.test(repo) || git(g.dir, 'config', '--get-regexp', '^url\\..*\\.pushinsteadof$')) return null;
+  return [repoId(git(g.dir, 'ls-remote', '--get-url', repo))];
+}
+
+/** A force push the owner allowed: the command's first segment, every token plain text (no shell syntax a tokeniser
+ *  could misread: a comment, a variable, a subshell, a redirection), and every destination listed in forcePushAllow.
+ *  An earlier segment could change the remote, the branch, the directory or the environment before the push runs. */
+function allowedForcePush(g, tokens, first) {
+  if (!first || tokens.some((t) => /^[#~@]|[`$%(){}<>!*?[\]]/.test(t))) return false;
+  const allow = forcePushAllow();
+  if (!allow.length) return false;
+  const targets = pushTargets(g);
+  return Boolean(targets?.length) && targets.every((t) => t && allow.includes(t));
 }
 
 /** A delete that discards work git would otherwise protect: a forced worktree removal, a forced branch delete. */
@@ -137,9 +210,9 @@ const MSG = {
 export function verdict(input) {
   if (!SHELLS.includes(input?.tool_name)) return { block: false };
   let dir = input.cwd ?? process.cwd();
-  let prev = null;
+  let prev = null; let first = true;
   for (const seg of segments(String(input.tool_input?.command ?? ''))) {
-    let tokens = seg;
+    let tokens = seg; const isFirst = first; first = false;
     while (tokens.length > 1 && WRAPPERS.has(lower(tokens[0]))) tokens = tokens.slice(1);
     if (CD.has(lower(tokens[0]))) {
       const p = tokens.slice(1).find((t) => !t.startsWith('-'));
@@ -149,7 +222,7 @@ export function verdict(input) {
     if (killByName(tokens, prev)) return { block: true, reason: MSG.kill };
     if (isGit(tokens[0])) {
       const g = parseGit(tokens, dir);
-      if (g.verb === 'push' && forcePush(g.args)) return { block: true, reason: MSG.force };
+      if (g.verb === 'push' && forcePush(g.args) && !allowedForcePush(g, tokens, isFirst)) return { block: true, reason: MSG.force };
       const d = forcedDelete(g.verb, g.args);
       if (d) return { block: true, reason: MSG[d] };
       const v = rewriteReason(g.verb, g.args, g.config, g.dir);

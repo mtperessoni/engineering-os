@@ -143,3 +143,95 @@ test('blocks a forced branch rename or copy and a forced worktree move anywhere'
   for (const cmd of ['git branch -M x y', 'git branch -C x y', 'git worktree move --force ../a ../b', 'git worktree move -f ../a ../b']) assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: wt }).block, true, cmd);
   for (const cmd of ['git branch -m x y', 'git branch -c x y', 'git worktree move ../a ../b']) assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: wt }).block, false, cmd);
 });
+
+// Owner's R-SAFE-01 yes (2026-12-16): a force push to a repository listed in the forcePushAllow file passes; every
+// other force push, a look-alike name, --mirror and an unresolvable destination keep the block.
+function allowRepo(list) {
+  const cwd = tmp();
+  const g = (...a) => execFileSync('git', a, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+  g('init', '-q', '-b', 'main'); g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x');
+  g('remote', 'add', 'origin', 'https://github.com/example-owner/profile.git');
+  g('remote', 'add', 'ssh', 'git@github.com:Example-Owner/profile.git');
+  g('remote', 'add', 'fork', 'https://github.com/example-owner/profile-fork.git');
+  g('remote', 'add', 'other', 'https://github.com/example-owner/other.git');
+  g('remote', 'add', 'both', 'https://github.com/example-owner/profile.git');
+  g('remote', 'set-url', '--add', '--push', 'both', 'https://github.com/example-owner/profile.git');
+  g('remote', 'set-url', '--add', '--push', 'both', 'https://github.com/example-owner/other.git');
+  const file = path.join(tmp(), 'guard-force-push.json');
+  if (list) fs.writeFileSync(file, JSON.stringify({ forcePushAllow: list }));
+  return { cwd, file, g };
+}
+function withConfig(file, fn) {
+  const before = process.env.EOS_GUARD_CONFIG;
+  process.env.EOS_GUARD_CONFIG = file;
+  try { fn(); } finally { if (before === undefined) delete process.env.EOS_GUARD_CONFIG; else process.env.EOS_GUARD_CONFIG = before; }
+}
+
+test('allows a force push to a repository in forcePushAllow, by remote name or URL', T, () => {
+  const { cwd, file } = allowRepo(['github.com/example-owner/profile']);
+  withConfig(file, () => {
+    for (const [tool, cmd] of [
+      ['Bash', 'git push --force origin main'], ['Bash', 'git push -f origin main'], ['PowerShell', 'git push --force-with-lease origin main'],
+      ['Bash', 'git push --force-with-lease=main:abc origin main'], ['Bash', 'git push origin +main'], ['Bash', 'git push --force'],
+      ['Bash', 'git push --force ssh main'], ['Bash', 'git push --force https://github.com/example-owner/profile.git main'],
+      ['Bash', 'git push --force git@github.com:example-owner/profile main'], ['Bash', 'git push -u --force origin HEAD:main'],
+    ]) assert.equal(verdict({ tool_name: tool, tool_input: { command: cmd }, cwd }).block, false, cmd);
+  });
+});
+
+test('keeps the block for any other repository, a look-alike name, --mirror and an unresolvable destination', T, () => {
+  const { cwd, file, g } = allowRepo(['github.com/example-owner/profile']);
+  withConfig(file, () => {
+    for (const cmd of [
+      'git push --force other main', 'git push --force fork main', 'git push origin +main --repo=fork',
+      'git push --force https://github.com/example-owner/profile-fork.git main', 'git push --force https://github.com/example-owner/profile/extra main',
+      'git push --force https://gitlab.com/example-owner/profile.git main', 'git push --force both main', 'git push --mirror origin',
+      'git push --force nosuchremote main', 'git push --force $REMOTE main', 'git -c remote.origin.pushurl=https://github.com/x/y push --force origin main',
+      'git --git-dir=../elsewhere/.git push --force origin main', 'cd $HOME && git push --force origin main',
+    ]) {
+      const v = verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd });
+      assert.equal(v.block, true, cmd);
+      assert.match(v.reason, /force push/, cmd);
+    }
+    g('config', 'branch.main.remote', 'fork');
+    assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: 'git push --force' }, cwd }).block, true, 'default remote is the fork');
+    g('config', 'url.https://github.com/example-owner/other.git.pushInsteadOf', 'https://github.com/example-owner/profile.git');
+    assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: 'git push --force origin main' }, cwd }).block, true, 'pushInsteadOf redirects origin');
+    assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: 'git push --force https://github.com/example-owner/profile.git main' }, cwd }).block, true, 'pushInsteadOf on a URL');
+  });
+});
+
+test('blocks every force push when the forcePushAllow file is missing or holds nothing usable', T, () => {
+  const { cwd, file } = allowRepo(null);
+  withConfig(file, () => assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: 'git push --force origin main' }, cwd }).block, true));
+  fs.writeFileSync(file, '{ not json');
+  withConfig(file, () => assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: 'git push --force origin main' }, cwd }).block, true));
+  fs.writeFileSync(file, JSON.stringify({ forcePushAllow: 'github.com/example-owner/profile' }));
+  withConfig(file, () => assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: 'git push --force origin main' }, cwd }).block, true));
+});
+
+// Review round 1: a token the guard would misread as the destination, or an earlier segment that changes it, keeps the block.
+test('keeps the block when an option, a comment, an earlier segment or a transport could send the push elsewhere', T, () => {
+  const { cwd, file, g } = allowRepo(['github.com/example-owner/profile']);
+  const url = 'https://github.com/example-owner/profile';
+  withConfig(file, () => {
+    for (const cmd of [
+      `git push --force --rep ${url} other main`, `git push --force --push-opt ${url} other main`, `git push --force --exe ${url} other main`,
+      `git push -fo ${url} other main`, `git push --force --repo=${url}`, 'git push --force --mirr origin', 'git push --force --all origin',
+      'git remote set-url --push origin https://github.com/other/victim.git && git push --force origin main',
+      'export GIT_CONFIG_COUNT=1; git push --force origin main', `cd ${cwd.replace(/\\/g, '/')} && git push --force origin main`,
+      'git push --force origin main # x', 'git push --force $(echo origin) main', `git push --force ftp://github.com/example-owner/profile main`,
+      `git push --force file://github.com/example-owner/profile main`,
+      'git --config-env=remote.origin.pushurl=PWD push -f origin main', 'git --config-env=remote.origin.mirror=SHLVL push -f origin',
+      'git push --force origin @a', 'git -C ~/x push --force origin main', 'git --exec-path=. push -f origin main', 'git --bare push -f origin main', 'git --git-dir=.git push -f origin main',
+    ]) assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd }).block, true, cmd);
+    g('config', 'remote.origin.mirror', 'true');
+    assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: 'git push --force origin' }, cwd }).block, true, 'origin set as a mirror');
+    g('config', '--unset', 'remote.origin.mirror');
+    assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: 'git --no-pager push --force origin main' }, cwd }).block, false, '--no-pager changes nothing');
+    const elsewhere = tmp(); // a cd the shell may skip (&&, ||, a pipe) must not move the guard into the listed repository
+    assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: `false && cd ${cwd.replace(/\\/g, '/')}; git push --force origin main` }, cwd: elsewhere }).block, true, 'skipped cd');
+    assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: 'git push --force #git@github.com:example-owner/profile' }, cwd: tmp() }).block, true, 'comment as destination');
+    assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: `git -C ${cwd.replace(/\\/g, '/')} push --force origin main` }, cwd: tmp() }).block, false, 'git -C into the listed repository');
+  });
+});
