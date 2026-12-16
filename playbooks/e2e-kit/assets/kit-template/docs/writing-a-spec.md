@@ -45,7 +45,7 @@ A capability that throws `CAPABILITY_NOT_ADAPTED`, `AREA_NOT_MAPPED` or `RECORD_
 
 ```powershell
 $env:E2E_BASE_URL = '<head url>'                             # omitted: the kit's DEFAULT_TARGET (support/env.ts)
-npm run run -- specs/tickets/<KEY>/<spec files> --repeat-each 3   # N of N in one invocation, by file (a folder may hold a superseded spec beside its .r<N>)
+npm run run -- specs/tickets/<KEY>/<spec files> --repeat-each 3   # only for a result intermittent at the base: N of N in one invocation, by file; a deterministic one runs once (a folder may hold a superseded spec beside its .r<N>)
 $env:E2E_BASE_URL = '<base url>'
 npm run run -- specs/tickets/<KEY>/<spec files>              # must fail on a criterion's assertion
 ```

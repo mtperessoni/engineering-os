@@ -87,9 +87,7 @@ Every input that was a default (identity, role, tenant, flag state, build, data)
 
 ## 6. N for the final rerun
 
-N = max(3, the k of the reproduction). The final verification runs the promoted regression test, headless, at HEAD (a local build of the fix when the environment cannot deploy it), with the same bound command. N of N must pass; one failure is a failed rerun, not noise.
-
-**An intermittent bug** (red k of N at the base, k < N) keeps this default; the run may propose a higher N on go-ahead item 4, with its reason, for example enough runs that a red would be expected at least once if the bug were still there, or a test that forces the race so it fails every time at the base (plan 076).
+The tests contract's T-B2 (`$EOS_CORE/docs/standards/working-defaults.md` §8): a reproduction red on every run at the base (two runs or more: a single run cannot tell a deterministic bug from an intermittent one) reruns once at HEAD, headless, at a local build of the fix when the environment cannot deploy it, with the same bound command. An intermittent one (red k of N, k < N), or a fix the diagnosis names as timing (`verify.mjs checks --runs <N>`), reruns max(3, k) times, N of N green, and the run may propose a higher N or a test that forces the race on go-ahead item 4, with its reason (plan 076). A run that ends before the assertion counts toward neither.
 
 ## 7. Identities, credentials and media
 

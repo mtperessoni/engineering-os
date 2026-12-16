@@ -24,7 +24,7 @@ metadata:
 1. Every document in scope went through the checker, every error and warn finding triaged (G1.1), and every document chosen for reading was read or is named under Not checked (G2.1).
 2. Every judgment failure is on a sheet item or a No-fix row, and every error-severity judgment finding was confirmed by a reader that is not its author, or stays `probable`. The sheet passed the render and label checks of its waiting G3.1 append (contract §7).
 3. No file changed outside the items answered A, B or D: `node "$EOS_CORE/tools/run-state/checks.mjs" files` exits 0 before each commit and at Finish (DOD-3).
-4. Every fixed item's findings are gone from the recheck and no touched file has a new error finding (G5.1). A fix that touches a script or its tests also meets P-REGRESSION ([R-PROOF-01]): a test that fails without the change, the tests of the touched files green, the full suite failing nothing the baseline does not, and one independent review of that diff with no Critical or High open ([R-REV-01]).
+4. Every fixed item's findings are gone from the recheck and no touched file has a new error finding (G5.1). A fix that touches a script or its tests also meets P-REGRESSION ([R-PROOF-01]): a test that fails without the change, the tests of the touched files green, the touched modules' tests failing nothing the baseline does not, and one independent review of that diff with no Critical or High open ([R-REV-01]).
 5. No registered term's value, project id from the term check or machine path is in the sheet, the report or the closing message (DOD-5).
 
 ## Hard limits

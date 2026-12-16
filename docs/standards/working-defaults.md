@@ -65,7 +65,20 @@ Read when: editing files, or writing a doc, a rule, a skill or a tool. IDs: R-ED
 
 ## 8. Tests
 
-Read when: changing behaviour, writing a test, or handing back a slice. IDs: R-TEST-01, R-TEST-02; the proof a change ships on is [R-PROOF-01].
+Read when: changing behaviour, writing a test, running a proof, or handing back a slice. IDs: R-TEST-01, R-TEST-02; the proof a change ships on is [R-PROOF-01]. This section is the tests contract of every playbook (plan 096): it states the goal, what a run does not do and how done is decided, and leaves the method to the run.
 
 - **Failing test first.** A behaviour change comes with a test that fails without it: write the failing test first (e2e specs have no red run: feature-development writes them after the build, beside or after its review, after it when the review can change the flow under test, as its playbook says). Unit tests run offline, with fakes and a per-test timeout.
-- **When tests run.** Before handing back, run the slice's tests and the tests that import touched files. The full suite runs once per delivery at the shipping HEAD, in the background, against a recorded baseline.
+- **Goal.** At the commit that ships, the change does what the ticket asks and breaks nothing it can reach, proved at the lowest cost that gives that proof. A proof of a fact already proved buys no confidence and costs the owner's time.
+- **Boundaries.** What a run does not do, and why; everything else is the run's call.
+  - **T-B1. No full suite for a change that stays inside one module.** The proof is the tests of each module the diff touches and the tests anywhere that import a changed file. A module is the nearest folder above a changed file that holds its own test-runner configuration; when that folder is the repository root, the repository is the module, its tests are the full suite, and the related tests stand as the proof. The full suite runs when the owner asks for it, and the project's CI runs it where the project has one. Why: two bug runs of 2026-12-16 spent 22 and 15 minutes on a suite that found nothing, for a diff whose module ran in 39 seconds.
+  - **T-B2. No repeat of a deterministic result.** A test red on every run at the base, two runs or more, is proved by one green run at HEAD. Repeats are for a test that was intermittent at the base (red k of N, k < N) or a fix the diagnosis names as timing; a run that ends before its assertion (an environment error) counts toward neither. Why: the same runs repeated a 9-of-9 red and seven tests five times over, about 25 minutes.
+  - **T-B3. No rerun of what the last change cannot reach.** A result at the same tree stands; after a fix, what failed and what that diff reaches run again.
+  - **T-B4. A Low review finding does not move HEAD by default.** It goes to Not done; when a run fixes one, only what that fix reaches runs again. Why: fixing a Low cost a second review round and the checks again.
+- **A target, not a stop.** The final verification of a simple bug (one module, a deterministic reproduction) takes about 10 minutes; a run that takes longer says in its report what took the time and why. The time stops are §1's.
+- **Done when**, graded by `verify.mjs` at the shipping SHA; a check not run is named on the ship sheet, never shown green:
+  1. A regression test red at the base for the reported reason, green at HEAD (k of N only under T-B2).
+  2. Every acceptance criterion maps to a test green at HEAD or to the owner's recorded manual check (P-AC).
+  3. The touched modules' tests, the related tests, the type check, lint and build as bound fail nothing the base does not.
+  4. A user-facing change with a bound design source matches it (P-DESIGN).
+  5. An independent review of the diff that ships leaves no Critical or High open.
+- **When tests run.** Before handing back, run the slice's tests and the tests that import touched files.

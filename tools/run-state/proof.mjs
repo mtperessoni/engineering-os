@@ -453,7 +453,7 @@ export function proofCheck(run, opts = {}) {
   if (mode === 'bug') block = g4Check(run, { headOf: o.headOf }).problems;
   else {
     const fin = readIf(path.join(run, 'evidence', 'final.md'));
-    block = fin === null ? ['evidence/final.md is missing: run `verify.mjs checks` and `verify.mjs suite` at the shipping HEAD'] : [...blockProblems(fin, { mode }), ...headProblems(run, fin, { headOf: o.headOf })];
+    block = fin === null ? ['evidence/final.md is missing: run `verify.mjs checks` at the shipping HEAD'] : [...blockProblems(fin, { mode }), ...headProblems(run, fin, { headOf: o.headOf })];
   }
   const ac = acCheck(run, o);
   const design = designCheck(run, o);

@@ -170,14 +170,14 @@ test('checks: all green writes the block of evidence/final.md with every row, Bu
   assert.deepEqual(r.problems, []);
   const fin = finalOf(f.run);
   assert.match(fin, new RegExp(`<!-- verify:begin repo=fe head=${H12} clean -->`));
-  assert.match(fin, /\| Regression test \| runner src\/cart\/cart\.test\.ts \| pass \| red at the base bbbbbbbbbbbb \(1\/1, G1's assertion\); 3\/3 green at HEAD \|/);
+  assert.match(fin, /\| Regression test \| runner src\/cart\/cart\.test\.ts \| pass \| red at the base bbbbbbbbbbbb \(1\/1, G1's assertion\); 1\/1 green at HEAD \|/);
   assert.match(fin, /\| Type check \| tsc --noEmit \| pass \|/);
   assert.match(fin, /\| Lint \| linter src\/cart\/cart\.ts src\/cart\/cart\.test\.ts \| pass \|/);
   assert.match(fin, /\| Build \| builder \| pass \| exit 0 \|/);
-  assert.match(fin, /\| Full suite \| runner --all \| pending \|/, 'the suite runs later, at the shipping HEAD');
-  assert.equal(calls.filter((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(f.tree)).length, 3, 'N = 3 for the regression');
+  assert.match(fin, /\| Full suite \| none \| not run: on request/, 'the suite runs on request only (plan 096 T-B1)');
+  assert.equal(calls.filter((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(f.tree)).length, 1, 'N = 1: G1 was red on every run (plan 096 T-B2)');
   assert.ok(!fs.existsSync(path.join(f.base, TEST)), 'the copy placed in the base tree is gone');
-  assert.deepEqual(blockProblems(fin), ['final.md: Full suite (fe) is pending: run `verify.mjs suite` at the shipping HEAD']);
+  assert.deepEqual(blockProblems(fin), []);
   verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
   assert.deepEqual(g4Problems(f.run, { headOf: atHead }), []);
 });
@@ -256,7 +256,7 @@ test('checks: a regression green at the base, red at the base without G1\'s fail
   assert.deepEqual(told.problems, [], '--failure names the text the runner prints');
   let n = 0;
   const flaky = fakeExec({ ...RED_AT_BASE, ...DIRTY, [`runner ${TEST}@tree`]: () => ({ code: ++n === 2 ? 1 : 0, out: '' }) });
-  assert.match(checks(f, flaky.exec).problems.join('\n'), /Regression test: 2\/3 green at HEAD/);
+  assert.match(checks(f, flaky.exec, { runs: '3' }).problems.join('\n'), /Regression test: 2\/3 green at HEAD/);
   assert.match(finalOf(f.run), /\| Regression test \| [^|]+ \| fail \|/);
 });
 
@@ -318,20 +318,20 @@ test('testIds: one test printed in two path forms (the run header from the check
   assert.deepEqual(testIds('FAIL src/a.test.ts\n  ● a › b\n'), ['src/a.test.ts > a > b']);
 });
 
-test('checks: refused without a base in state.yaml, at a HEAD that is not a commit, or with fewer than 3 runs', T, () => {
+test('checks: refused without a base in state.yaml, at a HEAD that is not a commit, or with fewer than 1 run', T, () => {
   const noBase = fixture({ state: `playbook: bug-resolution\nrepos:\n  fe:\n    worktree: "/w"\n` });
   assert.throws(() => checks(noBase, fakeExec().exec), /repos\.fe\.base is not set in state\.yaml/);
   const f = fixture({ ledger: [BASELINE()] });
   assert.throws(() => checks(f, fakeExec({ head: 'fatal: not a git repository' }).exec), /not a commit/);
-  assert.throws(() => checks(f, fakeExec(RED_AT_BASE).exec, { runs: '2' }), /--runs 2: at least 3/);
+  assert.throws(() => checks(f, fakeExec(RED_AT_BASE).exec, { runs: '0' }), /--runs 0: a whole number of runs at HEAD, at least 1/);
   assert.throws(() => verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec({ head: 'abc' }).exec, outDir: tmp() }), /not a commit/);
 });
 
-test('blockProblems: a Full suite or Regression row not run fails G4 unless its binding is kind: none', T, () => {
+test('blockProblems: a Regression row not run fails G4 unless its binding is kind: none; a Full suite not run never does (plan 096 T-B1)', T, () => {
   const f = fixture({ project: PROJECT.replace('  full_suite: "runner --all"\n', '  full_suite: { skill: team-suite }\n'), ledger: [BASELINE()] });
   checks(f, fakeExec(RED_AT_BASE).exec);
   verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
-  assert.match(blockProblems(finalOf(f.run)).join('\n'), /Full suite \(fe\) was not run: full_suite bound as skill: team-suite/);
+  assert.deepEqual(blockProblems(finalOf(f.run)), [], 'a suite bound as a skill and not run is no problem: it runs on request');
   const none = fixture({ project: PROJECT.replace('  full_suite: "runner --all"\n', '  full_suite: { kind: none }\n'), ledger: [BASELINE()] });
   checks(none, fakeExec(RED_AT_BASE).exec);
   verifySuite({ run: none.run, repo: 'fe', project: none.projectFile, exec: fakeExec().exec, outDir: tmp() });
@@ -477,14 +477,19 @@ test('node --test IDs: a repeated name in one file stays two failures; a cancell
   assert.deepEqual(testIds(noisy), ['test/a.test.mjs > works', 'test/a.test.mjs > works (2)', 'test/a.test.mjs > inner']);
 });
 
-test('a commit after the suite makes it stale: checks at a new HEAD keep the old suite row, and G4 asks for a rerun', T, () => {
+test('a commit after a requested suite: checks at a new HEAD write the suite row not run, naming where it last ran, and G4 asks for no suite', T, () => {
+  // Plan 096 T-B1, S5 review M6: the suite runs on request, so a row from an older HEAD no longer forces a rerun.
   const f = fixture({ ledger: [BASELINE()] });
   checks(f, fakeExec(RED_AT_BASE).exec);
   verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
   const next = `cccccccccccc${'3'.repeat(28)}`;
   checks(f, fakeExec({ ...RED_AT_BASE, head: next }).exec);
-  assert.match(blockProblems(finalOf(f.run)).join('\n'), /Full suite \(fe\) ran at aaaaaaaaaaaa, HEAD is cccccccccccc: rerun `verify\.mjs suite`/);
-  assert.ok(g4Problems(f.run, { headOf: () => next }).some((p) => /rerun `verify\.mjs suite`/.test(p)), 'G4 reads the block');
+  assert.match(finalOf(f.run), /\| Full suite \| none \| not run: on request \([^|]*; last ran at aaaaaaaaaaaa\) \|/);
+  assert.deepEqual(blockProblems(finalOf(f.run)).filter((p) => /Full suite/.test(p)), []);
+  // Round 2: a second call keeps saying where the suite last ran.
+  checks(f, fakeExec({ ...RED_AT_BASE, ...DIRTY, head: next }).exec);
+  assert.match(finalOf(f.run), /\| Full suite \| none \| not run: on request \([^|]*; last ran at aaaaaaaaaaaa\) \|/);
+  assert.ok(!g4Problems(f.run, { headOf: () => next }).some((p) => /rerun `verify\.mjs suite`/.test(p)), 'G4 reads the block');
 });
 
 test('a commit after both checks and suite: G4 compares the block with the tree\'s real HEAD and fails', T, () => {
@@ -653,7 +658,7 @@ test('on POSIX the shell leads its own process group (detached), so a timeout ki
 test('--failure writes its own text into the regression row', T, () => {
   const f = fixture({ ledger: [BASELINE()] });
   checks(f, fakeExec({ [`runner ${TEST}@base`]: { code: 1, out: 'got 1 serving\n' } }).exec, { failure: 'got 1 serving' });
-  assert.match(finalOf(f.run), /red at the base bbbbbbbbbbbb \(1\/1, "got 1 serving"\); 3\/3 green at HEAD/);
+  assert.match(finalOf(f.run), /red at the base bbbbbbbbbbbb \(1\/1, "got 1 serving"\); 1\/1 green at HEAD/);
 });
 
 test('killTree stops a timed-out command\'s process tree by PID, hidden, never by name', T, () => {
@@ -671,13 +676,18 @@ test('killTree stops a timed-out command\'s process tree by PID, hidden, never b
   assert.deepEqual(killed, [77]);
 });
 
-test('CLI: a usage error exits 2 (missing flags, fewer than 3 runs); a refused check exits 1', T, () => {
+test('CLI: a usage error exits 2 (missing flags, fewer than 1 run); a refused check exits 1', T, () => {
   const cli = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: 'utf8', windowsHide: true, timeout: 8000 });
   assert.equal(cli('checks').status, 2);
   const f = fixture({ state: `playbook: bug-resolution\nrepos:\n  fe:\n    worktree: "/w"\n` });
-  const two = cli('checks', f.run, '--repo', 'fe', '--project', f.projectFile, '--base-tree', f.base, '--runs', '2');
+  const two = cli('checks', f.run, '--repo', 'fe', '--project', f.projectFile, '--base-tree', f.base, '--runs', '0');
   assert.equal(two.status, 2, two.stderr);
-  assert.match(two.stderr, /--runs: at least 3/);
+  assert.match(two.stderr, /--runs: at least 1/);
+  // A Windows path whose backslashes a shell ate (C:Users…Temp/eos/<run>) is drive-relative: it wrote raw outputs into the
+  // session's repository on 2026-12-15. Refused before anything is written.
+  const eaten = cli('checks', f.run, '--repo', 'fe', '--project', f.projectFile, '--out', 'C:UsersXAppDataLocalTemp/eos/run/rel');
+  assert.equal(eaten.status, 2, eaten.stderr);
+  assert.match(eaten.stderr, /--out C:UsersXAppDataLocalTemp\/eos\/run\/rel is relative to the drive's current folder/);
   const r = cli('checks', f.run, '--repo', 'fe', '--project', f.projectFile, '--base-tree', f.base);
   assert.equal(r.status, 1, r.stderr);
   assert.match(r.stderr, /verify: repos\.fe\.base is not set/);
@@ -745,7 +755,7 @@ test('checks: a row recorded passing at the same HEAD with a clean tree and the 
   assert.deepEqual(r.reused.map((x) => x.check), GREEN_ROWS);
   assert.equal(ranTools(second.calls).length, 0, 'nothing reran');
   assert.ok(r.notes.some((n) => new RegExp(`^reused Regression test \\(fe@${H12}`).test(n)), r.notes.join('|'));
-  assert.deepEqual(blockProblems(finalOf(f.run)), ['final.md: Full suite (fe) is pending: run `verify.mjs suite` at the shipping HEAD']);
+  assert.deepEqual(blockProblems(finalOf(f.run)), []);
   // A commit after it, an unclean tree or another command: the check reruns.
   const next = `cccccccccccc${'3'.repeat(28)}`;
   const moved = fakeExec({ ...RED_AT_BASE, head: next });
@@ -776,7 +786,7 @@ test('checks: the regression\'s red at the base is G1\'s when the test file is u
   const r = checks(f, fx.exec);
   assert.deepEqual(r.problems, []);
   assert.ok(!baseRuns(fx, f), 'no run at the base');
-  assert.match(finalOf(f.run), /\| Regression test \| runner [^|]* \| pass \| red at the base bbbbbbbbbbbb \(reused G1: 3\/3 red, G1's assertion\); 3\/3 green at HEAD \|/);
+  assert.match(finalOf(f.run), /\| Regression test \| runner [^|]* \| pass \| red at the base bbbbbbbbbbbb \(reused G1: 3\/3 red, G1's assertion\); 1\/1 green at HEAD \|/);
   assert.ok(r.notes.some((n) => /^reused G1's red at the base/.test(n)), r.notes.join('|'));
   // A changed test file, another base SHA, or a --failure G1 does not hold: the base runs.
   const changed = withRepro(SHORT, 'other\n'); const cx = fakeExec(RED_AT_BASE); checks(changed, cx.exec);
@@ -859,7 +869,7 @@ test('checks (change mode): no regression row; each criterion spec and touched-f
   assert.match(fin, new RegExp(`\\| Touched-flow e2e \\| browser-run \\| pass \\| 2 of 2 specs green at HEAD \\| n/a \\| ${H12} \\|`));
   assert.match(fin, new RegExp(`\\| Lint \\| [^|]+ \\| pass \\| exit 0 \\| none \\| ${H12} \\|`));
   assert.equal(calls.filter((c) => c.cmd.startsWith('browser-run')).length, 2, 'one run per spec by default');
-  assert.deepEqual(blockProblems(fin, { mode: 'change' }), ['final.md: Full suite (fe) is pending: run `verify.mjs suite` at the shipping HEAD']);
+  assert.deepEqual(blockProblems(fin, { mode: 'change' }), [], 'no suite needed (plan 096 T-B1); it still runs on request');
   verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
   assert.match(finalOf(f.run), new RegExp(`\\| Full suite \\| runner --all \\| pass \\| at ${H12}: exit 0 \\| none \\| ${H12} \\|`));
   assert.deepEqual(blockProblems(finalOf(f.run), { mode: 'change' }), []);
@@ -925,7 +935,7 @@ test('checks (bug mode): the block keeps its rows, now with the At column; block
 
 test('blockProblems: a passing row stamped at another SHA than its block is stale', T, () => {
   const text = [`<!-- verify:begin repo=fe head=${H12} -->`, '| Check | Command | Status | Result | vs baseline | At |', '|---|---|---|---|---|---|',
-    `| Related tests | runner | pass | exit 0 | none | ${H12} |`, '| Type check | tsc | pass | exit 0 | none | cccccccccccc |', `| Lint | l | pass | exit 0 | none | ${H12} |`,
+    `| Related tests | runner | pass | exit 0 | none | ${H12} |`, `| Module tests | runner src | pass | exit 0 | none | ${H12} |`, '| Type check | tsc | pass | exit 0 | none | cccccccccccc |', `| Lint | l | pass | exit 0 | none | ${H12} |`,
     `| Build | none | not run: no build_cmd bound |  |  | ${H12} |`, `| Touched-flow e2e | e | pass | 1 of 1 specs green at HEAD | n/a | ${H12} |`,
     `| Full suite | runner --all | pass | at ${H12}: exit 0 | none | ${H12} |`, '<!-- verify:end -->'].join('\n');
   assert.deepEqual(blockProblems(text, { mode: 'change' }), [`final.md: Type check (fe) ran at cccccccccccc, the block is at ${H12}: rerun \`verify.mjs checks\``]);
@@ -1040,7 +1050,7 @@ test('--final: every listed spec, the touched areas\' regression specs and the s
   const kit = kitWithSpecs();
   put(f.tree, 'src/jobs/row.ts', 'export const r = 1;\n');
   const fx = fakeExec({ diff: ['src/jobs/row.ts'], 'browser-run': { code: 0, out: '1 passed\n' }, 'scripts/run.mjs': { code: 0, out: '' } });
-  const r = changeChecks(f, fx.exec, { final: true, kit });
+  const r = changeChecks(f, fx.exec, { final: true, full: true, kit });
   assert.deepEqual(r.problems, []);
   const ran = fx.calls.filter((c) => c.cmd.startsWith('browser-run')).map((c) => c.cmd.replace(/^browser-run /, ''));
   assert.equal(ran.length, 3, 'the 3 listed specs, each once, in the tree');
@@ -1057,7 +1067,7 @@ test('--final: every listed spec, the touched areas\' regression specs and the s
 
 test('--final: a red spec or a red suite makes the final batch uncitable, and both are reported', T, () => {
   const f = batchFx();
-  const r = changeChecks(f, fakeExec({ 'browser-run': e2eFails('e2e/a.spec.ts', 'e2e/b.spec.ts'), 'runner --all': { code: 1, out: 'FAIL src/new.test.ts > boom\n' } }).exec, { final: true });
+  const r = changeChecks(f, fakeExec({ 'browser-run': e2eFails('e2e/a.spec.ts', 'e2e/b.spec.ts'), 'runner --all': { code: 1, out: 'FAIL src/new.test.ts > boom\n' } }).exec, { final: true, full: true });
   const said = r.problems.join('\n');
   assert.match(said, /Spec e2e\/a\.spec\.ts: 0\/1/);
   assert.match(said, /Spec e2e\/b\.spec\.ts: 0\/1/);
@@ -1135,7 +1145,7 @@ test('flaky is never claimed when anything changed: another commit, another tree
 test('--final waits for the suite while a process of the run is up, and `suite` completes the batch', T, () => {
   const f = batchFx();
   fs.appendFileSync(path.join(f.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:30:00Z', kind: 'process', command: 'npm run dev', event: 'started', pid: 41 })}\n`);
-  const r = changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true });
+  const r = changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true, full: true });
   assert.deepEqual(r.problems, [], 'the specs ran and passed');
   assert.match(r.notes.join('\n'), /final batch waits for the full suite: pid 41/);
   assert.match(finalBatch(f.run, 'fe', HEAD).reason, /waits for the full suite/);
@@ -1152,24 +1162,24 @@ test('--final again at the exact state of a final batch that is green and only w
   const f = batchFx();
   fs.appendFileSync(path.join(f.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:30:00Z', kind: 'process', command: 'npm run dev', event: 'started', pid: 41 })}\n`);
   const first = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
-  changeChecks(f, first.exec, { final: true });
+  changeChecks(f, first.exec, { final: true, full: true });
   assert.equal(readBatches(f.run, 'fe').length, 1);
   const again = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
-  const r = changeChecks(f, again.exec, { final: true });
+  const r = changeChecks(f, again.exec, { final: true, full: true });
   assert.equal(again.calls.filter((x) => x.cmd.startsWith('browser-run')).length, 0, 'no spec ran again');
   assert.equal(readBatches(f.run, 'fe').length, 1, 'no second batch');
   assert.match(r.notes.join('\n'), /fe-batch-1 already holds every spec green at this exact state: not run again; stop the stack, then run `verify\.mjs suite`/);
   // The tree moved: the specs run again, as before.
   const moved = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, tree: 'TREE2' });
-  changeChecks(f, moved.exec, { final: true });
+  changeChecks(f, moved.exec, { final: true, full: true });
   assert.equal(moved.calls.filter((x) => x.cmd.startsWith('browser-run')).length, 3);
   // A spec edited since: it runs again.
   const g = batchFx();
   fs.appendFileSync(path.join(g.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:30:00Z', kind: 'process', command: 'npm run dev', event: 'started', pid: 41 })}\n`);
-  changeChecks(g, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true });
+  changeChecks(g, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true, full: true });
   put(g.tree, 'e2e/b.spec.ts', '// edited\n');
   const edited = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
-  changeChecks(g, edited.exec, { final: true });
+  changeChecks(g, edited.exec, { final: true, full: true });
   assert.equal(edited.calls.filter((x) => x.cmd.startsWith('browser-run')).length, 3);
 });
 
@@ -1177,11 +1187,11 @@ test('--final again at the exact state of a final batch that is green and only w
 const holdFx = () => {
   const f = batchFx();
   fs.appendFileSync(path.join(f.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:30:00Z', kind: 'process', command: 'npm run dev', event: 'started', pid: 41 })}\n`);
-  changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true });
+  changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true, full: true });
   return f;
 };
 const specRunsOf = (fx) => fx.calls.filter((x) => x.cmd.startsWith('browser-run')).length;
-const finalAgain = (f, extra = {}, answers = {}) => { const fx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, ...answers }); changeChecks(f, fx.exec, { final: true, ...extra }); return fx; };
+const finalAgain = (f, extra = {}, answers = {}) => { const fx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, ...answers }); changeChecks(f, fx.exec, { final: true, full: true, ...extra }); return fx; };
 
 test('review C1: a batch recorded after the held final batch (a flake seen since) stops the hold: the final batch runs and carries the flaky flag', T, () => {
   const f = holdFx();
@@ -1395,13 +1405,13 @@ test('review 1 (7): --final reruns every spec (no reuse of a green row at the sa
   const green = { 'browser-run': { code: 0, out: '1 passed\n' } };
   changeChecks(f, fakeExec(green).exec);
   const fx = fakeExec(green);
-  const r = changeChecks(f, fx.exec, { final: true });
+  const r = changeChecks(f, fx.exec, { final: true, full: true });
   assert.deepEqual(r.problems, []);
   for (const s of BSPECS) assert.equal(runsOf(fx, s).length, 1, `${s} reruns in the final batch`);
   assert.equal(fx.calls.filter((c) => c.cmd === 'runner --all').length, 1, 'the suite runs once, inside --final');
   // Any other failure of the suite command is an error, never a pending batch.
   const g = batchFx();
-  assert.throws(() => changeChecks(g, fakeExec({ ...green, 'runner --all': () => { throw new Error('disk full'); } }).exec, { final: true }), /disk full/);
+  assert.throws(() => changeChecks(g, fakeExec({ ...green, 'runner --all': () => { throw new Error('disk full'); } }).exec, { final: true, full: true }), /disk full/);
   assert.equal(finalBatch(g.run, 'fe', HEAD).ok, false);
 });
 
@@ -1522,4 +1532,145 @@ test('review 3 (L): the tree is judged clean as it was before anything ran, not 
   const fin = finalBatch(f.run, 'fe', HEAD);
   assert.equal(fin.record.clean, true, 'clean before the specs ran');
   assert.equal(fin.ok, true);
+});
+
+// Plan 096: tests by goal and boundaries. T-B1: no full suite for a change inside one module; the touched modules' tests
+// and the related tests are the proof. T-B2: no repeat of a deterministic result.
+test('plan 096 T-B1: the tests of each module the diff touches run through test_cmd; the full suite is not run by default', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  put(f.tree, 'src/cart/jest.config.ts', 'export default {};\n');
+  const fx = fakeExec(RED_AT_BASE);
+  const r = checks(f, fx.exec);
+  assert.deepEqual(r.problems, []);
+  const fin = finalOf(f.run);
+  assert.match(fin, /\| Module tests \| runner src\/cart \| pass \| [^|]*1 module\(s\): src\/cart \|/);
+  assert.match(fin, /\| Full suite \| none \| not run: on request/);
+  assert.equal(fx.calls.filter((c) => c.cmd === 'runner --all').length, 0, 'the full suite never runs by default');
+  assert.deepEqual(blockProblems(fin), [], 'G4 needs no full suite');
+});
+
+test('plan 096 T-B1: when the repository is the module its tests are the full suite, which is not run: the related tests stand', T, () => {
+  // S5 review H1: a root module ran the suite in every checks call.
+  const f = fixture({ ledger: [BASELINE()] });
+  put(f.tree, 'package.json', '{}\n');
+  const fx = fakeExec(RED_AT_BASE);
+  assert.deepEqual(checks(f, fx.exec).problems, []);
+  assert.match(finalOf(f.run), /\| Module tests \| none \| not run: the repository is the module of src\/cart\/cart\.ts, src\/cart\/cart\.test\.ts: its tests are the full suite, which runs on request \(§8 T-B1\) \|/);
+  assert.equal(fx.calls.filter((c) => c.cmd === 'runner --all').length, 0);
+  // Round 2: a root file beside a package's own files takes no module tests away; the root is named on the row.
+  const g = fixture({ ledger: [BASELINE()] });
+  put(g.tree, 'package.json', '{}\n'); put(g.tree, 'src/cart/jest.config.ts', 'export default {};\n'); put(g.tree, 'tsconfig.base.json', '{}\n');
+  checks(g, fakeExec({ ...RED_AT_BASE, diff: ['src/cart/cart.ts', TEST, 'tsconfig.base.json'] }).exec);
+  assert.match(finalOf(g.run), /\| Module tests \| runner src\/cart \| pass \| [^|]*1 module\(s\): src\/cart; the repository is the module of tsconfig\.base\.json[^|]*\|/);
+  // Round 3: a module row not run for another reason still names the root files, so the ship sheet shows them.
+  const none = { runner: (cmd) => (cmd === 'runner src/cart' ? { code: 1, out: 'No tests found, exiting with code 1\n' } : { code: 0, out: 'ok\n' }) };
+  checks(g, fakeExec({ ...RED_AT_BASE, ...DIRTY, ...none, diff: ['src/cart/cart.ts', TEST, 'tsconfig.base.json'] }).exec);
+  assert.match(finalOf(g.run), /\| Module tests \| runner src\/cart \| not run: no tests in src\/cart; the repository is the module of tsconfig\.base\.json/);
+});
+
+test('plan 096 round 2: G4 needs the Module tests row, as it needs every other check row (§8 Done when 3)', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const fin = finalOf(f.run);
+  assert.deepEqual(blockProblems(fin), []);
+  const without = fin.split('\n').filter((l) => !l.startsWith('| Module tests |')).join('\n');
+  assert.match(blockProblems(without).join('\n'), /Module tests \(fe\) has no row: run `verify\.mjs checks`/);
+  assert.match(blockProblems(without, { mode: 'change' }).join('\n'), /Module tests \(fe\) has no row/);
+});
+
+test('plan 096 T-B1: a document, a lockfile, an e2e spec or a deleted file names no module', T, () => {
+  // S5 review H1 and H3: a root README or a deleted folder made the repository the module; an e2e spec made its folder one.
+  const f = fixture({ ledger: [BASELINE()] });
+  put(f.tree, 'package.json', '{}\n');
+  put(f.tree, 'src/cart/jest.config.ts', 'export default {};\n');
+  put(f.tree, 'README.md', '# x\n'); put(f.tree, 'package-lock.json', '{}\n');
+  put(f.tree, 'apps/web/package.json', '{}\n'); put(f.tree, 'apps/web/e2e/cart.spec.ts', '// spec\n');
+  const fx = fakeExec({ ...RED_AT_BASE, diff: ['src/cart/cart.ts', TEST, 'README.md', 'package-lock.json', 'apps/web/e2e/cart.spec.ts', 'libs/gone/src/a.ts'] });
+  checks(f, fx.exec);
+  assert.match(finalOf(f.run), /\| Module tests \| runner src\/cart \| pass \| [^|]*1 module\(s\): src\/cart \|/);
+});
+
+test('plan 096 T-B1: <lib> in test_cmd is the module\'s own library', T, () => {
+  // S5 review H2: the module folders were read as files, so <lib> was their parent folder.
+  const f = fixture({ ledger: [BASELINE()], project: PROJECT.replace('"runner <path>"', '"runner <path> --lib <lib>"') });
+  put(f.tree, 'src/cart/jest.config.ts', 'export default {};\n');
+  put(f.tree, 'src/cart/lib.marker', '\n');
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  assert.match(finalOf(f.run), /\| Module tests \| runner src\/cart --lib src\/cart \| pass \|/);
+});
+
+test('plan 096 T-B1: a module with no unit test, or a test_cmd that takes no paths, leaves the row not run, with no problem', T, () => {
+  // S5 review H3 and M7: jest's "No tests found" exit failed the row; a test_cmd without <path> ran the whole suite.
+  const f = fixture({ ledger: [BASELINE()] });
+  put(f.tree, 'src/cart/jest.config.ts', 'export default {};\n');
+  const none = { runner: (cmd) => (cmd === 'runner src/cart' ? { code: 1, out: 'No tests found, exiting with code 1\n' } : { code: 0, out: 'ok\n' }) };
+  assert.deepEqual(checks(f, fakeExec({ ...RED_AT_BASE, ...none }).exec).problems, []);
+  assert.match(finalOf(f.run), /\| Module tests \| runner src\/cart \| not run: no tests in src\/cart \|/);
+  const g = fixture({ ledger: [BASELINE()], project: PROJECT.replace('"runner <path>"', '"runner"') });
+  put(g.tree, 'src/cart/jest.config.ts', 'export default {};\n');
+  const gx = fakeExec({ ...RED_AT_BASE, runner: { code: 0, out: 'ok\n' } });
+  checks(g, gx.exec);
+  assert.match(finalOf(g.run), /\| Module tests \| none \| not run: test_cmd takes no <path> or <files>/);
+});
+
+test('plan 096 T-B1: a final batch waiting for the suite holds only when the suite is asked for; without --full its specs run again', T, () => {
+  // S5 review M5: a run in flight with a pending final batch had the suite as its only way out.
+  const f = batchFx();
+  fs.appendFileSync(path.join(f.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:30:00Z', kind: 'process', command: 'npm run dev', event: 'started', pid: 41 })}\n`);
+  changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true, full: true });
+  assert.match(finalBatch(f.run, 'fe', HEAD).reason, /runs on request only \(plan 096 T-B1\): rerun `verify\.mjs checks --final`/);
+  const again = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  changeChecks(f, again.exec, { final: true });
+  assert.equal(again.calls.filter((x) => x.cmd.startsWith('browser-run')).length, 3, 'the specs ran again');
+  assert.equal(finalBatch(f.run, 'fe', HEAD).ok, true, 'a final batch with no suite is the proof');
+});
+
+test('plan 096 T-B1: no runner configuration above the changed files leaves the module row not run, named, and no problem', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  const r = checks(f, fakeExec(RED_AT_BASE).exec);
+  assert.deepEqual(r.problems, []);
+  assert.match(finalOf(f.run), /\| Module tests \| none \| not run: no test-runner configuration above the changed files \|/);
+});
+
+test('plan 096 T-B1: a module test failing at HEAD and not in the baseline fails the row; one in the baseline passes', T, () => {
+  const f = fixture({ ledger: [BASELINE(['src/cart/old.test.ts > keeps'])] });
+  put(f.tree, 'src/cart/jest.config.ts', 'export default {};\n');
+  const only = (out) => ({ runner: (cmd) => (cmd === 'runner src/cart' ? { code: 1, out } : { code: 0, out: 'ok\n' }) });
+  const old = checks(f, fakeExec({ ...RED_AT_BASE, ...DIRTY, ...only('FAIL src/cart/old.test.ts > keeps\n') }).exec);
+  assert.deepEqual(old.problems, []);
+  const neu = checks(f, fakeExec({ ...RED_AT_BASE, ...DIRTY, ...only('FAIL src/cart/new.test.ts > breaks\n') }).exec);
+  assert.match(neu.problems.join('\n'), /Module tests: new: src\/cart\/new\.test\.ts > breaks/);
+});
+
+test('plan 096 T-B2: a G1 red on every run is rerun once at HEAD; an intermittent one keeps max(3, k); --runs 1 is accepted', T, () => {
+  const det = fixture({ ledger: [BASELINE()] });
+  const fx = fakeExec(RED_AT_BASE);
+  checks(det, fx.exec);
+  assert.equal(fx.calls.filter((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(det.tree)).length, 1);
+  assert.match(finalOf(det.run), /\| Regression test \| [^|]* \| pass \| [^|]*; 1\/1 green at HEAD \|/);
+  const flaky = fixture({ ledger: [BASELINE()], g1: '# G1 K-1\n- Test: evidence/repro/cart.repro.test.ts; command as bound: runner\n- Result: 2/5 runs red\n- Failing assertion: expected 4, actual 1; matches the ticket\'s actual: yes\n- Status: red\n' });
+  const fy = fakeExec(RED_AT_BASE);
+  checks(flaky, fy.exec);
+  assert.equal(fy.calls.filter((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(flaky.tree)).length, 3);
+  // S5 review M8 and plan 095's single runs: 1/1 cannot tell a deterministic bug from an intermittent one, so it keeps max(3, k).
+  const single = fixture({ ledger: [BASELINE()], g1: '# G1 K-1\n- Test: evidence/repro/cart.repro.test.ts; command as bound: runner\n- Result: 1/1 runs red\n- Failing assertion: expected 4, actual 1; matches the ticket\'s actual: yes\n- Status: red\n' });
+  const fs1 = fakeExec(RED_AT_BASE);
+  checks(single, fs1.exec);
+  assert.equal(fs1.calls.filter((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(single.tree)).length, 3);
+  assert.doesNotThrow(() => checks(fixture({ ledger: [BASELINE()] }), fakeExec(RED_AT_BASE).exec, { runs: '1' }));
+});
+
+test('plan 096 T-B1: --final records the batch with no suite by default; --full runs the suite once in it', T, () => {
+  const f = batchFx();
+  const fx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  changeChecks(f, fx.exec, { final: true });
+  assert.equal(fx.calls.filter((c) => c.cmd === 'runner --all').length, 0);
+  const fin = finalBatch(f.run, 'fe', HEAD);
+  assert.equal(fin.ok, true);
+  assert.deepEqual(fin.record.suite, { status: 'not run' });
+  const g = batchFx();
+  const gx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  changeChecks(g, gx.exec, { final: true, full: true });
+  assert.equal(gx.calls.filter((c) => c.cmd === 'runner --all').length, 1);
+  assert.deepEqual(finalBatch(g.run, 'fe', HEAD).record.suite, { status: 'pass' });
 });

@@ -267,7 +267,7 @@ gitIn(WT, 'init', '-q'); gitIn(WT, 'commit', '-q', '--allow-empty', '-m', 'one')
 const WT_HEAD = gitIn(WT, 'rev-parse', 'HEAD').stdout.trim().slice(0, 12);
 const STATE_FE = `playbook: bug-resolution\nrepos:\n  fe:\n    base: bbbbbbbbbbbb\n    worktree: "${WT.replace(/\\/g, '/')}"\n`;
 const VERIFY_BLOCK = ['', `<!-- verify:begin repo=fe head=${WT_HEAD} -->`, '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|',
-  "| Regression test | runner | pass | red at the base bbbbbbbbbbbb (1/1, G1's assertion); 3/3 green at HEAD | n/a |", '| Related tests | runner | pass | exit 0 | none |',
+  "| Regression test | runner | pass | red at the base bbbbbbbbbbbb (1/1, G1's assertion); 3/3 green at HEAD | n/a |", '| Related tests | runner | pass | exit 0 | none |', '| Module tests | none | not run: no test-runner configuration above the changed files |  |  |',
   '| Type check | tsc | pass | exit 0 | none |', '| Lint | lint | pass | exit 0 | none |', '| Build | none | not run: no build_cmd bound and no default found |  |  |',
   `| Full suite | runner --all | pass | at ${WT_HEAD}: exit 0 | none |`, '<!-- verify:end -->', ''].join('\n');
 const withBlock = (final) => (final.includes('verify:begin') ? final : final + VERIFY_BLOCK);
@@ -568,4 +568,14 @@ test('labels: a confirmed label resting only on refuted records is flagged unles
   }
   const mixed = ledgerIds([{ kind: 'evidence', id: 'E-S7', status: 'refuted' }, { kind: 'evidence', id: 'E-S8', status: 'probable' }]);
   assert.match(labelProblems('The cause is the cache (confirmed, E-S7, E-S8)\n', mixed).map((x) => x.why).join('\n'), /confirmed over records that are refuted, probable/);
+});
+
+test('plan 096 F7: a brief that fills a nested template slot ({... `{skill}` ...}) as a whole is clean, and its slots are still read', T, () => {
+  // The 2026-12-16 run: the kit-worktree slot nests `{skill}`, so the rendered line matched no template line and fell to the
+  // cause test against the template's own fixed words ("hypothesis", "expected cause"): refused twice, then worked around.
+  let whole = TEMPLATE;
+  while (/\{[^{}\n]*\}/.test(whole)) whole = whole.replace(/\{[^{}\n]*\}/g, 'value');
+  assert.deepEqual(briefProblems(whole, TEMPLATE), []);
+  const slot = whole.replace('defaults value', 'defaults the likely cause is a missing guard in the save');
+  assert.match(briefProblems(slot, TEMPLATE).join('\n'), /a slot names a cause/);
 });

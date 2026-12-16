@@ -70,7 +70,7 @@ test('plan 085: SKILL.md opens with the goal and the five pieces, and the Done w
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'in the contract order');
   assert.ok(s.indexOf('| Phase |') < 0, 'no phase table: the reads are Know-how lines');
   const done = phase('Done when');
-  for (const [bar, tool] of [['P-AC', /`checks\.mjs ac`/], ['P-DESIGN', /`checks\.mjs design`/], ['P-REGRESSION', /`verify\.mjs checks --mode change`[\s\S]*`verify\.mjs suite`[\s\S]*`checks\.mjs review`/]]) {
+  for (const [bar, tool] of [['P-AC', /`checks\.mjs ac`/], ['P-DESIGN', /`checks\.mjs design`/], ['P-REGRESSION', /`verify\.mjs checks --mode change`[\s\S]*`checks\.mjs review`/]]) {
     const item = done.split('\n').find((l) => l.includes(`**${bar}**`)) ?? '';
     assert.match(item, tool, `${bar} names its tool`);
     assert.match(item, /shipping SHA/, `${bar} holds at the shipping SHA`);
@@ -85,7 +85,7 @@ test('plan 085: SKILL.md opens with the goal and the five pieces, and the Done w
   assert.match(parity, /"not covered", with its reason/, 'a row that cannot be measured is named');
   assert.match(parity, /"no design source"/);
   assert.match(done, /refuses a G3\.4 `pass` while `checks\.mjs proof <run>`/);
-  assert.match(done, /a merge from the base at Ship\) reruns `verify\.mjs checks --final` \(which includes the suite\) at the new HEAD, and `checks\.mjs proof` is clean there before the push/);
+  assert.match(done, /a merge from the base at Ship\) reruns `verify\.mjs checks --final` \(the suite only with `--full`, on the owner's request: working-defaults §8 T-B1\) at the new HEAD, and `checks\.mjs proof` is clean there before the push/);
   const limits = phase('Hard limits').split('\n').filter((l) => l.startsWith('- '));
   assert.ok(limits.length >= 6);
   for (const l of limits) assert.match(l, /Prose only|prose only|`[\w./-]+\.mjs[^`]*`/, `a mechanism or "prose only": ${l.slice(0, 60)}`);
@@ -122,11 +122,6 @@ test('plan 085: the cockpit finds the lanes, and each gate in its phase', T, asy
 test('a resumed run reads its review lines, so it reuses the branch and keeps the round count', T, () => {
   const resume = fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'resume.md'), 'utf8');
   assert.match(resume, /stop it by its PID/, 'a server still open is stopped');
-});
-
-test('a fix to product code in the test phase gets the full suite again, so "clean" is true of what ships', T, () => {
-  // Plan 079 slice 1, review round 1: the final batch (B3) runs at the shipping HEAD, after the last fix, the suite included.
-  assert.match(read('references/tests.md'), /the final batch then runs at the shipping HEAD, after the last fix, the full suite included/);
 });
 
 test('the closing message repeats each Done when item as met or not', T, () => {
@@ -167,7 +162,6 @@ test('unit and integration stay test-first; e2e specs come after the code, besid
 
 test('the test phase covers the whole API, the UI and every other test, with the suite once', T, () => {
   const t = read('references/tests.md');
-  assert.match(t, /full suite once/i);
   assert.match(t, /Any fix whose diff changes a non-test file goes back to review for that diff only/);
 });
 

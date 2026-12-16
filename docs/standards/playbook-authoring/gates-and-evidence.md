@@ -14,7 +14,7 @@ A **gate** is a transition something later depends on: an owner decision, or an 
 
 | Type | Decided by | Use for |
 |---|---|---|
-| **check** | A tool, over evidence at a commit | Anything computable: tests red then green, the full suite against the base, lint, types, build, every criterion mapped to a green test, design parity checks green, the diff inside the approved files |
+| **check** | A tool, over evidence at a commit | Anything computable: tests red then green, the touched modules' tests against the base, lint, types, build, every criterion mapped to a green test, design parity checks green, the diff inside the approved files |
 | **evidence** | An artifact a tool checks for presence and coverage, and the review reads | Proof no command can judge alone: a reproduction record, the criterion-to-proof matrix |
 | **human** | The owner | Scope, risk, trade-offs, outward actions, safety nets, limits reached |
 

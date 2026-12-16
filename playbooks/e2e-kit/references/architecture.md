@@ -94,12 +94,12 @@ Above them, a **capability layer** (the "app actions" pattern; plan 068's resear
 2. Data through the API instead of the UI (§6).
 3. A narrow slice: `specs/regression --grep @<area>` (`npm run area`; the path keeps committed ticket specs of unmerged changes out), or a failure by `file:line`, each in a new invocation with its own output folder: the runner empties the output folder at start, so pointing `E2E_OUT` at a failed invocation for `--last-failed` deletes the trace the run cites ([CLI](https://playwright.dev/docs/test-cli)).
 4. Parallel workers (`E2E_WORKERS`) once data is isolated, while the machine has room ([parallelism](https://playwright.dev/docs/test-parallel)).
-5. Stability in one invocation: `--repeat-each 3` proves N of N with one login and one browser start, never three separate commands ([CLI](https://playwright.dev/docs/test-cli)).
+5. Stability in one invocation, when a result was intermittent at the base: `--repeat-each 3` proves N of N with one login and one browser start, never three separate commands; a deterministic result needs one run (`working-defaults.md` §8, T-B2) ([CLI](https://playwright.dev/docs/test-cli)).
 6. `-x` / `--max-failures` to stop at once on a broken environment ([CLI](https://playwright.dev/docs/test-cli)).
 
 ## 8. Stability
 
-- No retries in the kit: a proof needs N of N, and a pass on retry is flaky, not green ([retries](https://playwright.dev/docs/test-retries)).
+- No retries in the kit: a pass on retry is flaky, not green ([retries](https://playwright.dev/docs/test-retries)).
 - `trace: 'retain-on-failure'`; read the failure from the trace and the JSON report, which show the locator and the network calls a video does not ([trace viewer](https://playwright.dev/docs/trace-viewer)).
 - A machine-readable reporter, so a run reads a summary instead of the output ([reporters](https://playwright.dev/docs/test-reporters)).
 - `forbidOnly`, and `tsc --noEmit` before a harvest's commit ([best practices](https://playwright.dev/docs/best-practices)).

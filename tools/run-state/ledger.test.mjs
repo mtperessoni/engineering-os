@@ -1095,7 +1095,7 @@ const G4_HEAD = gitIn(G4_WT, 'rev-parse', 'HEAD').stdout.trim().slice(0, 12);
 const G4_STATE = STATE.replace('"C:/w/fe-x-1"', `"${G4_WT.replace(/\\/g, '/')}"`);
 const VERIFY_ROWS = (regression = "| Regression test | npx jest src/cart/cart.test.tsx | pass | red at the base bbbbbbbbbbbb (1/1, G1's assertion); 3/3 green at HEAD | n/a |", lint = '| Lint | lint | pass | exit 0 | none |') => [
   `<!-- verify:begin repo=fe head=${G4_HEAD} -->`, '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|', regression,
-  '| Related tests | npx jest | pass | exit 0 | none |', '| Type check | tsc | pass | exit 0 | none |', lint, '| Build | none | not run: no build_cmd bound and no default found |  |  |',
+  '| Related tests | npx jest | pass | exit 0 | none |', '| Module tests | none | not run: no test-runner configuration above the changed files |  |  |', '| Type check | tsc | pass | exit 0 | none |', lint, '| Build | none | not run: no build_cmd bound and no default found |  |  |',
   `| Full suite | npx jest | pass | at ${G4_HEAD}: exit 0 | none |`, '<!-- verify:end -->', ''].join('\n');
 const G4_FILES = {
   'evidence/G1.md': '# G1 K-1\n- Test: evidence/repro/cart.repro.test.tsx; beside the code at src/cart/cart.repro.test.tsx; command as bound: npx jest\n- Status: red\n',

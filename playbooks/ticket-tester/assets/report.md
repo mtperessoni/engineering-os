@@ -13,7 +13,7 @@
 - Design rows with the owner's answers, parity covered over total. ({confirmed}, E-{id})
 - Coverage gaps and the answer taken (A or B), traceability findings. ({confirmed | probable}, E-P1.10)
 - Specs written, with their base and subject results, in work/specs/. ({confirmed}, E-{id})
-- {After a fix only} Fix to green: the fix sheet's answer, the fix branch and its commits, each fixed finding with its regression test (red at the anchor, green at the fix HEAD), the full suite at the fix HEAD against the baseline, the verdict before and after, the push answer. ({confirmed}, E-G-FIX, E-G-GREEN)
+- {After a fix only} Fix to green: the fix sheet's answer, the fix branch and its commits, each fixed finding with its regression test (red at the anchor, green at the fix HEAD), the touched modules' tests at the fix HEAD against the baseline, the verdict before and after, the push answer. ({confirmed}, E-G-FIX, E-G-GREEN)
 
 ## DoD
 {The table of shared/dod.md §2: DOD-1 to DOD-8 of `references/closing.md`, then the H-4 row with its evidence ID. H-1 to H-3 and H-5 are not copied: `ledger.mjs validate <run>` prints them.}

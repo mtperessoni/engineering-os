@@ -19,7 +19,7 @@ Never imported. The always-loaded files are `bootstrap.md`, `core.md` and `deliv
 | ID | Trigger | Class | Set | Enforcement | Origin |
 |---|---|---|---|---|---|
 | R-SCOPE-01 | always | invariant | pack | advisory (the go-ahead sheet of each playbook enforces it for that playbook only) | global instructions, "Scope and slicing"; text changed by OD-10; absorbed R-SCOPE-02 on 2026-11-06; autonomous-mode clause on 2026-11-07 ([ADR-0014](../docs/decisions/ADR-0014-autonomous-bug-runs.md)); `--hyper` named as one on 2026-11-10 ([ADR-0015](../docs/decisions/ADR-0015-hyper-mode.md)); standing approvals moved to [Standing approvals and exceptions](#standing-approvals-and-exceptions) by plan 076; scaled by size (one line for S, no minutes estimate) by plan 085 (D5, D10), 2026-12-11 |
-| R-PROOF-01 | always | invariant | generic | partial: `checks.mjs g4` (bug-resolution's reproduction green at HEAD, the verify block at each tree's HEAD), `verify.mjs suite` against the base, and `checks.mjs outward`, which refuses a hyper push or PR while an AC row is not confirmed at HEAD or a design row is open or missing (plan 076 slice 2); the rest advisory until plan 076 slice 5 | owner request 2026-12-09, [plan 076](../changes/076-outcome-contracts/plan.md): the three proof bars of [outcome-contract §2](../docs/standards/playbook-authoring/outcome-contract.md#2-the-proof-bars), stated in no always-loaded rule before (audit F-02); P-DESIGN measured on the bound frames, at the states and widths they show, by plan 079 (decision 4), 2026-12-10 |
+| R-PROOF-01 | always | invariant | generic | partial: `checks.mjs g4` (bug-resolution's reproduction green at HEAD, the verify block at each tree's HEAD), `verify.mjs checks` (the touched modules' tests and the related tests against the base; the full suite only on request, plan 096), and `checks.mjs outward`, which refuses a hyper push or PR while an AC row is not confirmed at HEAD or a design row is open or missing (plan 076 slice 2); the rest advisory until plan 076 slice 5 | owner request 2026-12-09, [plan 076](../changes/076-outcome-contracts/plan.md): the three proof bars of [outcome-contract §2](../docs/standards/playbook-authoring/outcome-contract.md#2-the-proof-bars), stated in no always-loaded rule before (audit F-02); P-DESIGN measured on the bound frames, at the states and widths they show, by plan 079 (decision 4), 2026-12-10; P-REGRESSION's full suite replaced by the touched modules' tests on the owner's request, [plan 096](../changes/096-test-boundaries/plan.md), 2026-12-16 |
 | R-SCOPE-03 | always | default | pack | advisory | memory feedback; absorbed R-DEL-03 (defects first) by plan 085 (D10), 2026-12-11 |
 | R-ASK-01 | always | default | pack | advisory | memory feedback; `--hyper` clause on 2026-11-10 ([ADR-0015](../docs/decisions/ADR-0015-hyper-mode.md)), moved to [Standing approvals and exceptions](#standing-approvals-and-exceptions) by plan 076 |
 | R-EVID-01 | always | invariant | generic | advisory | P6; history |
@@ -98,7 +98,7 @@ R-TEST-05: moved to `docs/standards/working-defaults.md` §6 (explore live befor
 R-EDIT-01: moved to `docs/standards/working-defaults.md` §7 (code moved by script, prose edited directly).
 R-SSOT-01: moved to `docs/standards/working-defaults.md` §7 (each fact once; never edit a generated file).
 R-TEST-01: moved to `docs/standards/working-defaults.md` §8 (the failing test first; unit tests offline, with fakes and a per-test timeout).
-R-TEST-02: moved to `docs/standards/working-defaults.md` §8 (the related tests before each hand-back; the full suite once per delivery at the shipping HEAD, against a recorded baseline).
+R-TEST-02: moved to `docs/standards/working-defaults.md` §8 (the related tests before each hand-back; the tests contract: goal, boundaries T-B1 to T-B4, done; plan 096).
 
 | ID | Trigger | Class | Set | Enforcement | Origin |
 |---|---|---|---|---|---|
@@ -114,7 +114,7 @@ R-TEST-02: moved to `docs/standards/working-defaults.md` §8 (the related tests 
 | R-EDIT-01 | working-defaults §7 | default | pack | advisory | global instructions, "Editing" |
 | R-SSOT-01 | working-defaults §7 | invariant | generic | advisory | P2 |
 | R-TEST-01 | working-defaults §8 | default | pack | advisory | global instructions, "Tests" |
-| R-TEST-02 | working-defaults §8 | default | pack | advisory; `verify.mjs suite` runs the full suite against the base | global instructions, "Tests" |
+| R-TEST-02 | working-defaults §8 | default | pack | advisory; `verify.mjs checks` runs the touched modules' tests, and `verify.mjs suite` the full suite on request | global instructions, "Tests"; the tests contract by plan 096, 2026-12-16 |
 
 ## Counts
 

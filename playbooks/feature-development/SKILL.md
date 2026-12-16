@@ -25,11 +25,11 @@ The three proof bars are [R-PROOF-01]'s; the ship sheet and `report.md` hand eac
 
 1. **P-AC**: every acceptance criterion of the ticket, those its comments and subtasks add or change included, maps to a test green at the shipping SHA or to the owner's recorded manual check; one with neither is named on the ship sheet and leaves the bar unmet. `checks.mjs ac`.
 2. **P-DESIGN**: a change that shows in a user-facing UI matches its design source (the one the ticket links or the `design` binding names) by values on each touched screen, at the states and breakpoints its bound frames show, through a parity spec the project's e2e runner runs green at the shipping SHA, as `shared/design-parity.md` says for an undrawn state (§1) and for no design source or no user-facing UI (§5). `checks.mjs design`.
-3. **P-REGRESSION**: each criterion's unit or integration test red before the change, then green ([R-TEST-01]); at the shipping SHA, the related tests, type check, lint, build and the touched flows' e2e green or failing only as the baseline does (`verify.mjs checks --mode change`), the full suite once with every failure present at the base (`verify.mjs suite`), and an independent review of the diff that ships with no Critical or High open, within the round cap of `shared/review-brief.md` §1 (`checks.mjs review`). A check the project does not bind is `not run` on the ship sheet, not green.
+3. **P-REGRESSION**: each criterion's unit or integration test red before the change, then green ([R-TEST-01]); at the shipping SHA, the related tests, type check, lint, build and the touched flows' e2e green or failing only as the baseline does and the touched modules' tests, every failure present at the base (`verify.mjs checks --mode change`; no full suite for a change inside one module unless the owner asks (working-defaults §8, T-B1)), and an independent review of the diff that ships with no Critical or High open, within the round cap of `shared/review-brief.md` §1 (`checks.mjs review`). A check the project does not bind is `not run` on the ship sheet, not green.
 4. **Outward and close**: nothing left the machine without the owner's answer to that item, and the run closed as `shared/dod.md` §1 says.
 5. **Labels**: every fact on a sheet, in the final message and in `report.md` is labelled confirmed or probable with its record (`shared/sheets.md` §7).
 
-**The gate.** `ledger.mjs append` refuses a G3.4 `pass` while `checks.mjs proof <run>` fails, unless the line's `open` names an unmet criterion or design row the owner decides on the ship sheet. Any commit after the proof (a review fix, a test-phase fix, a merge from the base at Ship) reruns `verify.mjs checks --final` (which includes the suite) at the new HEAD, and `checks.mjs proof` is clean there before the push.
+**The gate.** `ledger.mjs append` refuses a G3.4 `pass` while `checks.mjs proof <run>` fails, unless the line's `open` names an unmet criterion or design row the owner decides on the ship sheet. Any commit after the proof (a review fix, a test-phase fix, a merge from the base at Ship) reruns `verify.mjs checks --final` (the suite only with `--full`, on the owner's request: working-defaults §8 T-B1) at the new HEAD, and `checks.mjs proof` is clean there before the push.
 
 ## Hard limits
 
@@ -75,11 +75,11 @@ The run state and `intake.md` (the criteria, the design links, a product-ticket 
 
 ## P3 Build
 
-A tree per repository at the map's SHA or a newer `origin/<pr_base>`, then the change: one `eos-executor` per repository from the rendered `assets/build-brief.md`, a failing unit or integration test first per criterion, then the smallest change and its commit; no e2e spec, server or full suite yet. On each return, `ledger.mjs append <run> --batch @<run>/subagents/build-lines.txt`. Later fixes continue the same executor.
+A tree per repository at the map's SHA or a newer `origin/<pr_base>`, then the change: one `eos-executor` per repository from the rendered `assets/build-brief.md`, a failing unit or integration test first per criterion, then the smallest change and its commit; no e2e spec or server yet. On each return, `ledger.mjs append <run> --batch @<run>/subagents/build-lines.txt`. Later fixes continue the same executor.
 
 ## P4 Review (G-VALIDATE, only on a choice)
 
-The review rounds over the combined diff, `sheets/plan.md` as what the change must do; a Critical or High goes to the build executor, continued, with a cheap Medium or Low riding along. QA's spec writing may start beside the review when the touched flows need e2e, the review cannot change the flow under test, and no shared write or flag change the plan left unanswered is in its reach ([R-SAFE-01]); otherwise it starts after the review and the validation answer (`$EOS_CORE/docs/standards/working-defaults.md` §8).
+The review rounds over the combined diff, `sheets/plan.md` as what the change must do; a Critical or High goes to the build executor, continued, with a cheap Medium or Low riding along. QA's spec writing may start beside the review when the touched flows need e2e, the review cannot change the flow under test, and no shared write or flag change the plan left unanswered is in its reach ([R-SAFE-01]); otherwise it starts after the review and the validation answer (working-defaults §8).
 
 ## P5 Tests (G3.4)
 

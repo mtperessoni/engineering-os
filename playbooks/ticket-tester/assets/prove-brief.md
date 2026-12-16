@@ -17,7 +17,7 @@ Named at a step: `references/test-plan.md` §7 on a re-test or continuation, `sh
 **Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks apply here as if written out.
 
 **Acceptance items.**
-1. `evidence/final.md` holds the `verify.mjs` block at the tested SHA (checks, the proving and parity specs, the suite), and `evidence/checks.md` has one row per check, with its scope, and one per failure of any check, each classified.
+1. `evidence/final.md` holds the `verify.mjs` block at the tested SHA (checks with the touched modules' tests, the proving and parity specs; the suite only on the owner's request, working-defaults §8 T-B1), and `evidence/checks.md` has one row per check, with its scope, and one per failure of any check, each classified.
 2. `verification/ac-matrix.md`, rendered again after the base batch by `checks.mjs ac <run> --write` from your `work/ac-map.txt` (`shared/ac-verify.md` §4), has one row per `AC-n` with its status at the tested SHA and the test that proves it, and ends with its status counts.
 3. Each finding has `evidence/F<n>.md`; every spec the run wrote is copied to `work/specs/` with its base and subject outputs.
 4. A front-end surface has `verification/design-parity.md` with each screen, state and breakpoint mapped to its parity spec or "not covered" with its reason, `work/layout/d-rows.md` and its `AC-p` row; else that file says `User-facing UI: no` or `Design source: none`.

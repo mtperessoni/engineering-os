@@ -5,9 +5,10 @@
 //   node verify.mjs checks <run> --repo <key> --project <project.yaml> --base-tree <dir> [--tree <dir>] [--url <u>]
 //        [--base-url <u>] [--runs <N>] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list file>]
 //        [--timeout-min <m>] [--out <dir>]
-//     the regression test red at the base with G1's failure and N of N green at HEAD, the related tests (every test that
-//     imports a touched file), the type check, lint and build, each failure compared by its ID with the run's `baseline`
-//     line; the full-suite row stays as it was, or `pending`. A row recorded passing at this HEAD, with a clean tree and the same
+//     the regression test red at the base with G1's failure and N of N green at HEAD (N is 1 when G1 was red on every run,
+//     plan 096 T-B2), the related tests (every test that imports a touched file), the tests of each module the diff touches
+//     (plan 096 T-B1), the type check, lint and build, each failure compared by its ID with the run's `baseline` line; the
+//     full-suite row stays as a requested suite wrote it, or `not run: on request`. A row recorded passing at this HEAD, with a clean tree and the same
 //     command, is reused and printed (`reused <check>`); G1's red at the base stands when the test file is G1's byte for byte and
 //     its build is the base SHA; a base SHA missing from state.yaml is the merge base with the PR base, taken from git and printed.
 //     Plan 076: `--mode change` (the default for a run that is not bug-resolution's) has no regression row and must run the
@@ -21,13 +22,14 @@
 //        (<kit>/areas/<tag>.md, `## Code paths` globs, `## Regression specs` bullets) that the given diff reaches; with no kit
 //        area or no diff, only the failed ones. It rewrites no row of final.md.
 //     checks ... --final [--specs <list>] [--e2e <list>] [--kit <dir>]
-//        the checks, every listed spec, the touched areas' regression specs and the suite command, once, at the shipping HEAD,
+//        the checks, every listed spec and the touched areas' regression specs, once, at the shipping HEAD (with `--full`, the
+//        suite command too, on request),
 //        recorded as the FINAL batch: the only batch the AC matrix cites (`verify.mjs cite`; G4 reads the record)
 //     a spec counts green once, in the final batch; one that failed and then passed at the same HEAD, the same tree state and
 //     the same spec content is recorded as flaky; nothing here retries in a loop
 //   node verify.mjs cite <run> --repo <key> [--tree <dir>]   prints the final batch at the tree's HEAD, exit 1 when there is none or it is red
 //   node verify.mjs suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--timeout-min <m>] [--out <dir>]
-//     the full suite once at HEAD, refused while a `process` line of the run is still up (EFF-09); stamps its SHA, so a
+//     the full suite once at HEAD, on request only (plan 096 T-B1), refused while a `process` line of the run is still up (EFF-09); stamps its SHA, so a
 //     commit after it makes G4 ask for a rerun
 //   node verify.mjs suite ci <run> --repo <key> --project <project.yaml> --pr <number> [--tree <dir>]
 //     with `full_suite: ci:<check>[,<check>]` bound (plan 085 D2, ci-suite.mjs) and a PR already at the block's HEAD: each named
@@ -46,19 +48,25 @@ import { readLedger, append } from './ledger.mjs';
 import { ciBound, ciSpec, ciProof, hostReader } from './ci-suite.mjs';
 import { withSecrets } from '../lib/secrets.mjs';
 
-export const ROWS = ['Regression test', 'Related tests', 'Type check', 'Lint', 'Build', 'Full suite'];
+export const ROWS = ['Regression test', 'Related tests', 'Module tests', 'Type check', 'Lint', 'Build', 'Full suite'];
 const SUITE = 'Full suite';
 const FLOWS = 'Touched-flow e2e';
 // Plan 076 slice 5: a run that is not a bug's (feature-development, ticket-tester) has no reproduction to rerun; the
 // touched flows' e2e takes its place among the rows that must run.
-export const CHANGE_ROWS = ['Related tests', 'Type check', 'Lint', 'Build', FLOWS, SUITE];
+export const CHANGE_ROWS = ['Related tests', 'Module tests', 'Type check', 'Lint', 'Build', FLOWS, SUITE];
+// Plan 096 T-B1 (working-defaults §8): the tests of each module the diff touches; the full suite runs on request only.
+const MODULES = 'Module tests';
 // Rows that never pass the proof as `not run`, unless their binding is `kind: none` (the project's own choice).
-const MUST = { bug: new Set(['Regression test', SUITE]), change: new Set([FLOWS, SUITE]) };
+const MUST = { bug: new Set(['Regression test']), change: new Set([FLOWS]) };
 const MUST_RUN = MUST.bug;
 /** The verify mode of a run: `bug` for bug-resolution (and a state.yaml that names no playbook), else `change`. */
 export const modeOf = (state) => (!state?.playbook || state.playbook === 'bug-resolution' ? 'bug' : 'change');
 const TEST_FILE = /[\w@.\/\\-]+\.(?:spec|test|cy)\.\w+|[\w@.\/\\-]*test_[\w.-]*\.py\b|[\w@.\/\\-]+_test\.(?:py|go)\b|[\w@.\/\\-]+_spec\.rb\b/g;
 const E2E = /(^|\/)e2e\/|\.e2e\.|\.cy\./;
+/** Changed files no unit test reaches, so they name no module (plan 096 T-B1): documents, lockfiles, images. */
+const NO_MODULE = /\.(md|mdx|txt|rst|log|png|jpe?g|gif|svg|ico|webp)$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|LICENSE|CODEOWNERS)$/i;
+/** A runner's "no test found" exit (jest, vitest, pytest). */
+const NO_TESTS = /No tests? (files )?found|no tests ran/i;
 const PLACEHOLDER = /<[A-Za-z][\w-]*>/;
 const SHA40 = /^[0-9a-f]{40}$/;
 const ANSI = /\x1b\[[0-9;]*m/g;
@@ -151,6 +159,18 @@ export function fill(cmd, files, url, extra = {}) {
 }
 /** Only the context's placeholders filled (a command that takes no file list keeps `<path>` and is refused with it). */
 export const fillContext = (cmd, extra = {}) => cmd.replace(/<([A-Za-z][\w-]*)>/g, (m, name) => (extra[name] !== undefined && extra[name] !== null ? quote(String(extra[name])) : m));
+/** Plan 096 T-B1: the files that mark a module, the folder a test runner is configured for. A project lays its modules out
+ *  otherwise binds `bindings.module_markers` (a list of file names). */
+export const MODULE_MARKERS = ['jest.config.js', 'jest.config.ts', 'jest.config.mjs', 'jest.config.cjs', 'jest.config.json',
+  'vitest.config.ts', 'vitest.config.js', 'vitest.config.mts', 'vitest.config.mjs', 'karma.conf.js', '.mocharc.json', '.mocharc.js',
+  '.mocharc.yml', 'package.json', 'project.json', 'pyproject.toml', 'pytest.ini', 'tox.ini', 'go.mod', 'Cargo.toml', 'pom.xml',
+  'build.gradle', 'build.gradle.kts', 'Gemfile', 'composer.json'];
+/** The module of a file: its nearest folder, the tree's root included (`.`), that holds a module marker; null when none does. */
+export function moduleOf(tree, file, markers = MODULE_MARKERS) {
+  const parts = norm(file).split('/'); parts.pop();
+  for (let i = parts.length; i >= 0; i--) if (markers.some((m) => fs.existsSync(path.join(tree, ...parts.slice(0, i), m)))) return i ? parts.slice(0, i).join('/') : '.';
+  return null;
+}
 /** The library of a file: its nearest folder holding one of the project's own marker files (`bindings.lib_manifests`, a list of
  *  file names), relative to the tree; with none bound, or none found, the first folder. A project whose libraries are laid out
  *  otherwise binds its command without `<lib>`. */
@@ -488,11 +508,11 @@ export function importers(tree, tracked, changed) {
   return out;
 }
 
-/** Regression test, related tests, type check, lint and build at HEAD; the suite row kept or pending. */
+/** Regression test, related tests, type check, lint and build at HEAD, the touched modules' tests (plan 096 T-B1); the suite row kept when it ran at HEAD, else not run: on request. */
 export function verifyChecks(opts) {
   const { run, repo, exec: runCmd = shellExec } = opts;
   const batchMode = opts.final ? 'final' : opts.onlyFailed ? 'only-failed' : (opts.specs || opts.e2e) ? 'batch' : null;
-  if (opts.runs !== undefined && !(Number.isInteger(Number(opts.runs)) && Number(opts.runs) >= 3)) throw new Error(`--runs ${opts.runs}: at least 3 runs at HEAD (references/reproduction.md §6)`);
+  if (opts.runs !== undefined && !(Number.isInteger(Number(opts.runs)) && Number(opts.runs) >= 1)) throw new Error(`--runs ${opts.runs}: a whole number of runs at HEAD, at least 1`);
   const specRuns = opts.specRuns === undefined ? 1 : Number(opts.specRuns);
   if (!(Number.isInteger(specRuns) && specRuns >= 1)) throw new Error(`--spec-runs ${opts.specRuns}: a whole number of runs, at least 1`);
   const c = context(opts);
@@ -625,8 +645,11 @@ export function verifyChecks(opts) {
   const s17 = readIf(path.join(run, 'evidence', 'E-S17.md')) ?? '';
   const promoted = s17.match(/Promoted:[^\n]*?(?:->|→)\s*`?([^\s`(]+)/);
   const testPath = opts.test ? norm(opts.test) : promoted ? norm(promoted[1]) : null;
-  const k = Number(g1.match(/Result:\s*(\d+)\s*\/\s*\d+/)?.[1] ?? 0);
-  const N = opts.runs !== undefined ? Number(opts.runs) : Math.max(3, k);
+  const kn = g1.match(/Result:\s*(\d+)\s*\/\s*(\d+)/);
+  const k = Number(kn?.[1] ?? 0);
+  // Plan 096 T-B2: a red on every run of two or more at the base is deterministic, and one green run at HEAD proves the fix; an
+  // intermittent red (k of N, k < N), a single run (1/1 cannot tell the two apart) or none recorded keeps max(3, k).
+  const N = opts.runs !== undefined ? Number(opts.runs) : k >= 2 && k === Number(kn[2]) ? 1 : Math.max(3, k);
   const assertion = g1.match(/Failing assertion:\s*expected\s+(.+?),\s*actual\s+(.+?)\s*(?:;|$)/im);
   const unq = (s) => s.trim().replace(/^["“'`]+|["”'`]+$/g, '');
   const failure = opts.failure ? [opts.failure] : assertion ? [unq(assertion[1]), unq(assertion[2])] : null;
@@ -717,6 +740,34 @@ export function verifyChecks(opts) {
     }
   }
 
+  // Module tests (plan 096 T-B1, working-defaults §8): every test of each module the diff touches, through test_cmd over the
+  // module folders, judged against the baseline as the related tests are. Only files a unit test can reach count: an e2e spec,
+  // a document, a lockfile or a deleted file names no module. When the module is the repository root, its tests are the full
+  // suite, which runs on request only (`suite`): the related tests stand as the proof.
+  const markers = Array.isArray(c.bindings?.module_markers) ? c.bindings.module_markers.map(String) : MODULE_MARKERS;
+  const reachable = changedAll.filter((f) => !E2E.test(f) && !NO_MODULE.test(f) && fs.existsSync(path.join(c.tree, f)));
+  const all = [...new Set(reachable.map((f) => moduleOf(c.tree, f, markers)).filter((m) => m !== null))].sort();
+  // A file whose module is the root takes no other module's tests away: they run, and the root is named on the row.
+  const modules = all.filter((m) => m !== '.');
+  const atRoot = reachable.filter((f) => moduleOf(c.tree, f, markers) === '.');
+  const rootNote = atRoot.length ? `the repository is the module of ${atRoot.slice(0, 3).join(', ')}${atRoot.length > 3 ? ', …' : ''}: its tests are the full suite, which runs on request (§8 T-B1)` : '';
+  const withRoot = (why) => (rootNote ? `${why}; ${rootNote}` : why);
+  if (!all.length) push(MODULES, 'none', { notRun: 'no test-runner configuration above the changed files' });
+  else if (!modules.length) push(MODULES, 'none', { notRun: rootNote });
+  // An unbound test_cmd keeps its own wording (push lists it as a default); every other reason names the root files too.
+  else if (t.notRun) push(MODULES, 'none', { notRun: t.notRun });
+  else if (!/<path>|<files>/.test(t.cmd)) push(MODULES, 'none', { notRun: withRoot('test_cmd takes no <path> or <files>, so it would run the whole suite: bind one that takes the module folders') });
+  else {
+    // Folders stand for files in the context, so `<lib>` is the module's own library, or stays unfilled across libraries.
+    const cmd = fill(t.cmd, modules, opts.url, contextOf(c.tree, modules.map((m) => `${m}/_`), c.bindings));
+    if (!reuse(MODULES, cmd)) {
+      const r = runCheck({ check: MODULES, kind: 'test', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline });
+      // A runner that finds no test in the folders exits non-zero (jest, vitest): nothing ran, so nothing failed.
+      if (r.code !== 0 && NO_TESTS.test(r.out ?? '')) push(MODULES, cmd, { notRun: withRoot(`no tests in ${modules.join(', ')}`) });
+      else push(MODULES, cmd, { ...r, result: `${r.result}; ${modules.length} module(s): ${modules.join(', ')}${rootNote ? `; ${rootNote}` : ''}` });
+    }
+  }
+
   // Type check against the recorded baseline.
   const tc = resolveCmd(c.bindings, 'typecheck_cmd', repo, c.tree);
   const tcCmd = tc.notRun ? null : fillContext(tc.cmd, contextOf(c.tree, changed, c.bindings));
@@ -750,10 +801,13 @@ export function verifyChecks(opts) {
 
   flowRow();
 
-  // The full suite runs later, once, at the shipping HEAD (`verify.mjs suite`): its row is kept, so a stale one shows.
+  // The full suite runs on request only (plan 096 T-B1: `verify.mjs suite`, or `--final --full`); a row it wrote is kept, so a
+  // stale one shows.
   const old = blockRows(readIf(path.join(run, 'evidence', 'final.md')), repo).find((l) => l.startsWith(`| ${SUITE} |`));
-  if (old && !/\|\s*pending\s*\|/.test(old)) rows.push(old);
-  else { const s = suiteCmd(c.bindings, repo, c.tree); rows.push(s.notRun ? row(SUITE, 'none', `not run: ${s.notRun}`, '', '', sha12(head)) : row(SUITE, s.cmd, 'pending', 'not run yet', 'n/a', sha12(head))); }
+  // Only a row the suite wrote at this HEAD stands; an older one would ask for the suite again, which nobody asked for.
+  const oldAt = old?.match(/\|\s*at (\w+)/)?.[1] ?? old?.match(/last ran at (\w+)/)?.[1];
+  if (old && oldAt && sameSha(oldAt, head) && !/\|\s*pending\s*\|/.test(old) && !/\|\s*not run: on request/.test(old)) rows.push(old);
+  else rows.push(row(SUITE, 'none', `not run: on request (plan 096 T-B1: the module and related tests are the proof; \`verify.mjs suite\` runs it${old && oldAt && !sameSha(oldAt, head) ? `; last ran at ${sha12(oldAt)}` : ''})`, '', '', sha12(head)));
 
   // The proof batch row is kept as the suite row is: its own head says when it is stale (blockProblems).
   const oldBatch = blockRows(readIf(path.join(run, 'evidence', 'final.md')), repo).find((l) => l.startsWith(`| ${PROOF} |`));
@@ -989,7 +1043,7 @@ export function finalBatch(run, repo, head) {
   const record = at.at(-1);
   // A batch run on a tree with uncommitted changes proves that code, not the commit that ships.
   if (record.clean !== true) return { ok: false, record, reason: `the final batch ${record.id} of ${repo} ran on a tree with uncommitted changes, so it proves no commit: commit them, then rerun \`verify.mjs checks --final\` at the new HEAD` };
-  if (record.suite?.status === 'pending') return { ok: false, record, reason: `the final batch ${record.id} of ${repo} waits for the full suite: stop the processes of the run, then run \`verify.mjs suite\`` };
+  if (record.suite?.status === 'pending') return { ok: false, record, reason: `the final batch ${record.id} of ${repo} waits for the full suite, which runs on request only (plan 096 T-B1): rerun \`verify.mjs checks --final\`, or, when the owner asked for the suite, stop the processes of the run, then run \`verify.mjs suite\`` };
   return isGreen(record) ? { ok: true, record }
     : (record.flaky ?? []).length && !failedOf(record).length && record.suite?.status !== 'fail'
       ? { ok: false, record, reason: `the final batch ${record.id} of ${repo} has flaky specs, which are not confirmed: flaky: ${record.flaky.join(', ')}: triage each (read why it failed once and passed with no change) and fix the spec or the code it covers (a commit that changes no file keeps the flag; any change to the tree clears it, so the fix's diff is what the review checks); then rerun \`verify.mjs checks --final\`; after two fix cycles, ask the owner (B4)` }
@@ -1083,7 +1137,8 @@ function heldFinal({ run, repo, startState, c, opts, head, listOf }) {
   // inputs of its own (more runs per spec, another command, a url, a diff) asks for something the held batch did not do.
   const b = readBatches(run, repo).at(-1);
   if (opts.specRuns !== undefined || opts.e2eCmd || opts.url || opts.kitCmd || opts.diffBase || opts.changed || opts.specRoot) return null;
-  if (!b || b.kind !== 'final' || !sameSha(b.head, head) || b.suite?.status !== 'pending' || !clean || !b.clean || tree === 'unknown' || fp === 'unknown') return null;
+  // Plan 096 T-B1: a pending suite holds the batch only when this call asks for the suite (`--full`).
+  if (!opts.full || !b || b.kind !== 'final' || !sameSha(b.head, head) || b.suite?.status !== 'pending' || !clean || !b.clean || tree === 'unknown' || fp === 'unknown') return null;
   if (b.tree !== tree || b.fp !== fp || (b.kitState ?? null) !== (kit ?? null) || kit === 'unknown') return null;
   const specs = Object.entries(b.specs ?? {});
   if (!specs.length || failedOf(b).length || (b.flaky ?? []).length) return null;
@@ -1181,7 +1236,9 @@ function recordBatch({ c, run, repo, head, runCmd, mode, results, opts, notes, k
   }
   // A spec that turned flaky at this HEAD stays flaky for the final batch, whichever batch saw it (a fix is another HEAD).
   if (mode === 'final') for (const b of prior) if (b.tree === tree && tree !== 'unknown') for (const p of b.flaky ?? []) if (specs[p] && !rec.flaky.includes(p)) rec.flaky.push(p);
-  if (mode === 'final') {
+  // Plan 096 T-B1: the suite joins the final batch only on request (`--full`).
+  if (mode === 'final' && !opts.full) rec.suite = { status: 'not run' };
+  else if (mode === 'final') {
     try {
       const s = verifySuite(opts);
       // A suite that did not run is never recorded as passing (plan 085 D2 review, F9).
@@ -1268,8 +1325,9 @@ export const isMain = (argv1, url) => !!argv1 && path.resolve(argv1) === fileURL
 
 const USAGE = [
   'usage: verify.mjs <command> ... (exit 0 clean, 1 a failing check, 2 a usage error; raw output goes to --out, default <tmp>/eos/<run name>/)',
-  '  checks <run> --repo <key> --project <project.yaml> [--base-tree <dir>] [--mode bug|change] [--specs <list>] [--e2e <list>] [--e2e-cmd <cmd>] [--spec-runs <N>] [--only-failed [--diff-base <ref> | --changed <list>]] [--final] [--kit <dir>] [--kit-cmd <cmd>] [--spec-root <dir>] [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=3+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>]',
-  '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" checks "$RUN" --repo fe --project "$PROJECT_YAML" --base-tree "$BASE_TREE" --test src/x.test.ts --failure "expected 2 got 3" --runs 3',
+  '  checks <run> --repo <key> --project <project.yaml> [--base-tree <dir>] [--mode bug|change] [--specs <list>] [--e2e <list>] [--e2e-cmd <cmd>] [--spec-runs <N>] [--only-failed [--diff-base <ref> | --changed <list>]] [--final [--full]] [--kit <dir>] [--kit-cmd <cmd>] [--spec-root <dir>] [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=1+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" checks "$RUN" --repo fe --project "$PROJECT_YAML" --base-tree "$BASE_TREE" --test src/x.test.ts --failure "expected 2 got 3"',
+  '    the tests of each touched module (plan 096 T-B1) and the related tests run every time; the full suite only on request (`suite`, or `--final --full`); the regression reruns once at HEAD when G1 was red on every run, else max(3, k) (`--runs` overrides)',
   '  cite <run> --repo <key> [--tree <dir>]',
   '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" cite "$RUN" --repo fe',
   '  suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--base-tree <dir>] [--cmd <command>] [--timeout-min <m>] [--out <dir>]',
@@ -1311,11 +1369,14 @@ if (isMain(process.argv[1], import.meta.url)) {
   }
   if (!['checks', 'suite'].includes(cmd) || !run || !flag('repo') || !flag('project')) usage();
   if (record && (!flag('output') || flag('exit') === undefined)) usage('suite record needs --output <file> and --exit <code>');
-  if (flag('runs') !== undefined && !(Number.isInteger(Number(flag('runs'))) && Number(flag('runs')) >= 3)) usage('--runs: at least 3 runs at HEAD');
+  if (flag('runs') !== undefined && !(Number.isInteger(Number(flag('runs'))) && Number(flag('runs')) >= 1)) usage('--runs: at least 1 run at HEAD');
+  // `C:foo` is relative to the drive's current folder: a Windows path whose backslashes a shell ate, which wrote outputs into
+  // the session's repository (2026-12-15).
+  if (/^[A-Za-z]:(?![\\/])/.test(flag('out') ?? '')) usage(`--out ${flag('out')} is relative to the drive's current folder: quote the path or use forward slashes`);
   const opts = { run, repo: flag('repo'), project: flag('project'), tree: flag('tree'), outDir: flag('out'), baseTree: flag('base-tree'), url: flag('url'),
     baseUrl: flag('base-url'), runs: flag('runs'), test: flag('test'), failure: flag('failure'), regressionCmd: flag('regression-cmd'), related: flag('related'), timeoutMin: flag('timeout-min'),
     mode: flag('mode'), specs: flag('specs'), e2e: flag('e2e'), e2eCmd: flag('e2e-cmd'), specRuns: flag('spec-runs'),
-    onlyFailed: rest.includes('--only-failed'), final: rest.includes('--final'), kit: flag('kit'), diffBase: flag('diff-base'), changed: flag('changed'), specRoot: flag('spec-root'), kitCmd: flag('kit-cmd'),
+    onlyFailed: rest.includes('--only-failed'), final: rest.includes('--final'), full: rest.includes('--full'), kit: flag('kit'), diffBase: flag('diff-base'), changed: flag('changed'), specRoot: flag('spec-root'), kitCmd: flag('kit-cmd'),
     cmd: flag('cmd'), output: flag('output'), exit: flag('exit'), pr: flag('pr') };
   if (ci && !opts.pr) usage('suite ci needs --pr <number>');
   try {

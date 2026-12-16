@@ -27,6 +27,7 @@ const ROWSET = (at = S12) => [
   `| Spec e2e/cart.spec.ts | e2e-run e2e/cart.spec.ts | pass | 1/1 green at HEAD | n/a | ${at} |`,
   `| Spec e2e/cart.parity.spec.ts | e2e-run e2e/cart.parity.spec.ts | pass | 1/1 green at HEAD | n/a | ${at} |`,
   `| Related tests | runner src/cart/a.test.ts src/cart/b.test.ts | pass | exit 0; 2 test files | none | ${at} |`,
+  `| Module tests | runner src/cart | pass | exit 0; 1 module(s): src/cart | none | ${at} |`,
   `| Type check | tsc | pass | exit 0 | none | ${at} |`, `| Lint | lint src/cart/cart.ts | pass | exit 0 | none | ${at} |`,
   `| Build | builder | pass | exit 0 | none | ${at} |`, `| Touched-flow e2e | e2e-run | pass | 2 of 2 specs green at HEAD | n/a | ${at} |`,
   `| Full suite | runner --all | pass | at ${at}: exit 0 | none | ${at} |`];

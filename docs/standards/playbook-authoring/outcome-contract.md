@@ -40,13 +40,13 @@ The rest of the playbook is reference: recipes, templates, host and tool formats
 
 ## 2. The proof bars
 
-Every playbook that changes or tests code holds these three in its Done when. They are owner invariants: a rewrite keeps or strengthens them and never lowers them ([R-TEST-03], [R-EVID-01]).
+Every playbook that changes or tests code holds these three in its Done when. They are owner invariants: a rewrite keeps or strengthens them and never lowers them ([R-TEST-03], [R-EVID-01]). Only the owner's recorded decision changes a bar, with the plan that records it (plan 096 replaced P-REGRESSION's full suite with the touched modules' tests).
 
 | Bar | What it means | Evidence |
 |---|---|---|
 | **P-AC** | Every acceptance criterion of the ticket, including those changed in its comments, is satisfied by the code at the commit that ships | Each criterion maps to a test (unit, integration, e2e) that the verification tool ran green at the shipping SHA, or to the owner's recorded manual check; a criterion with neither is named on the ship sheet and leaves the bar unmet |
 | **P-DESIGN** | For user-facing changes, the built UI matches the design source the ticket or project binds (a design tool through its connector or export, the design system's tokens, a spec in the ticket, or an image the owner supplies): layout, spacing, size, colour, radius, type, on the touched screens, on the bound frames, at the states and widths those frames show (plan 079, decision 4) | A parity check the project's own e2e runner executes, asserting the values read from the design source against the rendered values (measured through the e2e kit's adapter, whatever the platform), rerun by the verification tool at the shipping SHA; an image comparison covers structure and order only. A state no frame shows has no parity row: one a criterion names is proven by that criterion's end-to-end test, and the touched areas' regression specs guard the rest (plan 079, decision 4). With no design source the run says so at the plan, and the ship sheet and verdict show it; the owner decides whether that is acceptable. Work with no user interface has no design bar; its touched-flow proof is an API or job-level e2e |
-| **P-REGRESSION** | The change introduces no new failure | A regression or acceptance test red at the base for the stated reason, green at the shipping HEAD; the related tests, lint, types and build green at that HEAD; e2e of the touched flows green; the full suite once at the shipping HEAD, its failures all present in the base; an independent review of the diff that ships with no open Critical or High |
+| **P-REGRESSION** | The change introduces no new failure | A regression or acceptance test red at the base for the stated reason, green at the shipping HEAD; the touched modules' tests, the related tests, lint, types and build green at that HEAD, every failure present in the base (no full suite for a change inside one module unless the owner asks: `working-defaults.md` §8, T-B1); e2e of the touched flows green; an independent review of the diff that ships with no open Critical or High |
 
 The proof runs at the commit that ships. A commit that moves after the proof (a merge from the base, a review fix) reruns every proof its change can affect, and the review covers it; a proof that cannot be rerun is named on the ship sheet and leaves its bar unmet.
 
@@ -93,7 +93,7 @@ The proof bars hold for every change, a two-line fix included (plan 073, princip
 
 ## 7. Build to delete
 
-Every rule, step and default encodes an assumption about what the model cannot do on its own. Each carries its origin (the plan or run that paid for it). When the model changes, or at the playbook's `eos-review-by`, the playbook's eval runs with its method blocks removed one at a time; a block whose removal does not lower the outcome is deleted. Proof bars and hard limits are not candidates: they encode what the owner requires, not what the model lacks.
+Every rule, step and default encodes an assumption about what the model cannot do on its own. Each carries its origin (the plan or run that paid for it). When the model changes, or at the playbook's `eos-review-by`, the playbook's eval runs with its method blocks removed one at a time; a block whose removal does not lower the outcome is deleted. Proof bars and hard limits are not candidates: they encode what the owner requires, not what the model lacks, and change only by the owner's recorded decision (§2).
 
 ## Sources
 

@@ -17,7 +17,7 @@ Facts (no answer needed; every line ends with its label, contract §7)
   - {each default with the fact it rests on | each deviation by its E-<step>-dev-<n> | none} ({confirmed | probable}, E-{id})
 - {Only with an item} Outside the project: {an external service served by interception, what would confirm it}. ({confirmed | probable}, E-{id})
 - Tracker: {a ticket comment is drafted (item 1), rendered with the recommended 0.n answers | no tracker bound}. ({confirmed | probable}, E-S0.3)
-- {After a fix only} Fix: round {n} of at most 2, {n} commits on {fix branch} from {anchor SHA} to {fix HEAD SHA}; each finding {F{n}: fixed, regression test {path} red at the anchor, green N/N at the fix HEAD | still failing, why}; full suite at the fix HEAD {passed}/{total}, failures outside the baseline {none | ids}; verdict before the fix {verdict}. ({confirmed}, E-G-GREEN)
+- {After a fix only} Fix: round {n} of at most 2, {n} commits on {fix branch} from {anchor SHA} to {fix HEAD SHA}; each finding {F{n}: fixed, regression test {path} red at the anchor, green at the fix HEAD | still failing, why}; module tests at the fix HEAD {passed}/{total}, failures outside the baseline {none | ids}; verdict before the fix {verdict}. ({confirmed}, E-G-GREEN)
 - Left the machine: {nothing | each item already answered A: what, where, its side_effect line}. ({confirmed}, E-G-REPORT-snap)
 - Not done: {the specs not committed (Next 2), FAIL findings neither fixed nor taken to a bug run (Next 3), fix commits not pushed (item 4), rows not run with their reason | nothing}. ({confirmed | probable}, E-{id})
 

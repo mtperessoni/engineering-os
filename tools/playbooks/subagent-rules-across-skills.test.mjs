@@ -90,7 +90,7 @@ test('several runs go side by side and queue only for a single-holder resource',
 // Plan 074 slice 2: QA reuses an earlier base result only in the safe direction; stability N and the judge keep their bar.
 test('QA reuses an earlier base result only where it cannot hide a cause, and Core names no repository fact', T, () => {
   assert.match(read('_shared', 'ac-verify.md'), /passes once, in the final batch at HEAD/);
-  assert.match(read('bug-resolution', 'references', 'reproduction.md'), /N = max\(3, the k of the reproduction\)/);
+  assert.match(read('bug-resolution', 'references', 'reproduction.md'), /reruns max\(3, k\) times/);
   const q = read('_shared', 'qa.md');
   assert.match(q, /reuses that result as `shared\/ac-verify\.md` §3 says an earlier result stands/);
   assert.match(read('_shared', 'ac-verify.md'), /only a result that counts the failure as caused by the change stands/);

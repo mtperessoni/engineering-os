@@ -27,7 +27,7 @@ metadata:
 3. **The proof bars** of [R-PROOF-01] at the shipping SHA, each graded by a tool:
    - **P-AC:** every acceptance criterion, those changed in the ticket's comments included (AC-1 is its expected behaviour), maps to a test green at the shipping SHA or to the owner's recorded manual check; a row without either stays open on the ship sheet, and the bar is unmet. `checks.mjs ac`.
    - **P-DESIGN:** when the symptom or the fix shows in a user-facing UI, the touched screens match the design source by values, on the bound frames, at the states and breakpoints they show, through a parity spec the project's e2e runner runs green at the shipping SHA (`shared/design-parity.md`); with no source the go-ahead says so and the owner decides; no user-facing UI, no design bar. `checks.mjs design`.
-   - **P-REGRESSION:** the regression test red at the base and N of N green at HEAD; the related tests, lint, types, build and the touched flows' e2e green or failing only as the baseline does; the full suite once against the baseline; an independent review of the diff that ships with no Critical or High open. `checks.mjs g4` over the block `verify.mjs` writes, and `checks.mjs review`.
+   - **P-REGRESSION:** the Done when of the tests contract (working-defaults §8): the regression test red at the base and green at HEAD (once when it was red on every run, T-B2); the touched modules' tests, the related tests, lint, types, build and the touched flows' e2e green or failing only as the baseline does, with no full suite for a change inside one module (T-B1); an independent review of the diff that ships with no Critical or High open. `checks.mjs g4` over the block `verify.mjs` writes, and `checks.mjs review`.
    A check not run is named on the ship sheet, never shown green.
 4. **Outward:** each push, PR or ticket comment ran on its own answer, or on the standing answer given at the go-ahead.
 5. **Closed:** processes and trees you started are gone, facts proved by execution are in the kit, and the report says met or not met per item (`shared/dod.md` §1).
@@ -57,7 +57,7 @@ A run that ends at a sheet (analysis only, handoff, no reproduction) holds 1 and
 - A rare, timing or intermittent condition is never hunted by reloading, and the default rerun count proves little against a low rate: once the default runs are not red, stop at the no-reproduction sheet offering more runs (count and minutes) or a test that forces the condition; red k of N, propose a higher N or a forcing test on the go-ahead. The owner picks; the same failure twice after a named change also goes to the owner, with the cheapest next check. (plans 076, 083)
 - The reproducer grades its own spec leniently: a read-only judge reads the spec against the ticket before G1 passes. (plan 056)
 - The reproduction loop and the test runs are the noisiest output of the run: keep them in subagents and read their reports; start the diagnosis from a fresh agent, not the reproducer, and continue one fix agent through review and verification. (plan 020, EFF-22)
-- A review fix moves HEAD: the QA layer and the full suite wait for the last review round, and a commit after them reruns what it reaches. (EFF-09)
+- A review fix moves HEAD: the QA layer waits for the last review round, and a commit after it reruns what it reaches; a Low finding does not move HEAD by default (working-defaults §8, T-B4). (EFF-09)
 - A second defect goes to "Other findings", never into this fix. ([R-SCOPE-03])
 
 ## Stops
@@ -97,7 +97,7 @@ The review rounds over the fix diff, with the reproduction evidence; fixes go to
 
 ## P6 Final verification (G4)
 
-Every proof bar at the HEAD that ships: the `verify.mjs` block in `evidence/final.md`, the QA layer, the full suite, `verification/ac-matrix.md` and `verification/design-parity.md`.
+Every proof bar at the HEAD that ships: the `verify.mjs` block in `evidence/final.md`, the QA layer, `verification/ac-matrix.md` and `verification/design-parity.md`.
 
 ## P7 Ship (G5)
 

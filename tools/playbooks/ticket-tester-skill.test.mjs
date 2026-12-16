@@ -50,7 +50,7 @@ test('the contract: five pieces first, the three proof bars with their tools, li
   assert.deepEqual(heads.slice(0, 4), ['Done when', 'Hard limits', 'Gotchas', 'Stops']);
   const done = section(skill, 'Done when');
   assert.match(done, /`checks\.mjs verdict <run>`/, 'the verdict is computed, never judged');
-  for (const [bar, tools] of [['P-AC', ['verify\\.mjs checks --mode change --final', 'checks\\.mjs ac']], ['P-DESIGN', ['checks\\.mjs design']], ['P-REGRESSION', ['verify\\.mjs suite', 'shared/qa\\.md']]]) {
+  for (const [bar, tools] of [['P-AC', ['verify\\.mjs checks --mode change --final', 'checks\\.mjs ac']], ['P-DESIGN', ['checks\\.mjs design']], ['P-REGRESSION', ['verify\\.mjs checks --mode change', 'shared/qa\\.md']]]) {
     const line = done.split(/\r?\n/).find((l) => l.includes(`**${bar}.**`)) ?? '';
     for (const t of tools) assert.match(line, new RegExp(`\`${t}\``), `${bar} names ${t}`);
   }
@@ -122,7 +122,7 @@ test('a failure in the re-test keeps its class, so an introduced failure left op
   const fix = read(SKILL, 'references', 'fix-to-green.md');
   assert.match(fix, /Every failure row[^\n]*carries a class[^\n]*copied from `evidence\/checks\.md`/);
   assert.match(fix, /A baseline `flaky` row stays listed/);
-  assert.match(fix, /each failure of that run gets a row in `evidence\/checks\.md`/, 'a local-only failure has a class to copy');
+  assert.match(fix, /a local-only failure is known: it gets a row in `evidence\/checks\.md`/, 'a local-only failure has a class to copy');
   assert.match(read(SKILL, 'references', 'checks-and-proofs.md'), /one row per failure of any check/, 'a lint or typecheck failure has a class to copy');
   assert.match(read(SKILL, 'assets', 'prove-brief.md'), /one per failure of any check/);
 });

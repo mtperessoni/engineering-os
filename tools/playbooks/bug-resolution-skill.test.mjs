@@ -147,16 +147,15 @@ test('the hard-won reproduction behaviours stay in the text a run reads', T, () 
 
 test('the final verification runs the tools the proof cites', T, () => {
   const v = bug('references', 'go-ahead-to-finish.md');
-  for (const cmd of ['verify.mjs checks', 'verify.mjs suite', 'verify.mjs suite record', 'checks.mjs ac <run> --write', 'checks.mjs files', 'checks.mjs outward', 'checks.mjs render']) assert.ok(v.includes(cmd), cmd);
+  for (const cmd of ['verify.mjs checks', 'verify.mjs suite', 'checks.mjs ac <run> --write', 'checks.mjs files', 'checks.mjs outward', 'checks.mjs render']) assert.ok(v.includes(cmd), cmd);
   assert.match(bug('references', 'evidence-records.md'), /written only by `verify\.mjs`/);
   assert.match(bug('references', 'evidence-records.md'), /^\| Build \| \{build_cmd\} \|/m);
-  assert.match(bug('assets', 'ship.md'), /full suite \{at that HEAD vs baseline in final\.md \| not run: full_suite bound as kind: none, the project's choice\}/);
 });
 
 // Kept from the earlier version: shared texts and neighbours this playbook relies on (not its own wording).
 test('the shared suite, build and exit rules the playbook cites hold', T, () => {
   const tests = read('docs', 'standards', 'working-defaults.md').split(/^## /m).find((s) => s.startsWith('8. ')) ?? '';
-  assert.match(tests, /The full suite runs once per delivery at the shipping HEAD/);
+  assert.match(tests, /T-B1\. No full suite for a change that stays inside one module\./, 'plan 096: the owner\'s decision');
   assert.doesNotMatch(tests, /small fix/);
   assert.match(read('rules', 'index.md'), /^R-TEST-02: moved to `docs\/standards\/working-defaults\.md` §8 /m);
   assert.match(shared('workspace.md'), /`verify\.mjs suite` refuses to start while a `process` line of the run is still up/);

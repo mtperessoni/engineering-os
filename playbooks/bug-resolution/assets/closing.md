@@ -20,7 +20,7 @@ The facts the go-ahead rested on that the owner did not answer, kept here once r
 
 ## Review and final verification
 - review: {N}/5 at {sha12}; open findings by severity ({label}, {review evidence ID}).
-- Final verification: evidence/final.md at {sha12}, full suite vs the baseline; AC {n}/{m} confirmed; design {rows by parity spec | no design source | no user-facing UI} ({label}, E-S20).
+- Final verification: evidence/final.md at {sha12}, module and related tests vs the baseline; AC {n}/{m} confirmed; design {rows by parity spec | no design source | no user-facing UI} ({label}, E-S20).
 - Risks and side effects from the go-ahead, each with how it was checked ({label}, {evidence ID}).
 
 ## DoD

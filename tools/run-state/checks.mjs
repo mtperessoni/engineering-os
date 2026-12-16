@@ -541,7 +541,11 @@ const BAN = /\b(?:do not|don't|never|must not|may not|no (?:data )?writes?|forbi
 const normText = (s) => s.toLowerCase().replace(/[`*_"“”']/g, '').replace(/\s+/g, ' ').trim();
 /** One string per brief line that names a cause, an assertion, or a ban `map` (the environment map's text) does not state. */
 export function briefProblems(text, template, map = '') {
-  const pats = template.replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim()).map((l) => new RegExp(`^${l.trim().split(/\{[^{}\n]*\}/).map(escRe).join('(.*)')}$`));
+  // A slot may nest another (`{the kit worktree (`{skill}/...`) or none}`): inner slots fold into their outer one first, so a
+  // brief that fills the outer slot as a whole still matches its template line (plan 096 F7).
+  const SLOT = '\u0000';
+  const slots = (l) => { let s = l; for (let prev = null; prev !== s;) { prev = s; s = s.replace(/\{[^{}\n]*\}/g, SLOT); } return s.replace(new RegExp(`(?:${SLOT})+`, 'g'), SLOT); };
+  const pats = template.replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim()).map((l) => new RegExp(`^${slots(l.trim()).split(SLOT).map(escRe).join('(.*)')}$`));
   const mapN = normText(map);
   const out = [];
   text.replace(/\r\n/g, '\n').split('\n').forEach((raw, i) => {
