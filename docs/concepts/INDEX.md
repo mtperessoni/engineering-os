@@ -1,6 +1,6 @@
 # Concepts — index
 
-> Load this when you are new to Engineering OS and want the ideas before the details. Four short pages, read in order; each links to the canonical files and does not restate them.
+> Load this when you are new to Engineering OS and want the ideas before the details. Four short pages, read in order; each summarises in a few lines and links the canonical file, which stays the source.
 
 | Page | Answers |
 |---|---|

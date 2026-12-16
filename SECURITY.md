@@ -12,7 +12,7 @@ Engineering OS runs with the rights of the developer who installs it, so the par
 
 - the agent hooks in `tools/hooks/` (the shell guard, the account guard) and the git hooks in `hooks/`;
 - the plugin and repository install (`tools/plugin/`, `tools/install/`), including the settings they merge and the inventory of hook commands each build lists with a hash ([plugin](plugin/README.md));
-- the ledger and run-record tools, which refuse credential-shaped values and redact personal data ([redaction](playbooks/_shared/redaction.md));
+- the ledger tool, which refuses credential-shaped values, and the redaction rules for run records, which are instructions to the agent rather than checks ([redaction](playbooks/_shared/redaction.md));
 - anything that writes outside its declared scope, or sends content to an outside service.
 
 How the system treats secrets, untrusted input and data classes is in [security and privacy](docs/architecture/security-and-privacy.md), and the reasoning about an agent that reads untrusted content, holds private data and can act outward is in the [rule of two](docs/architecture/security-rule-of-two.md).
@@ -24,4 +24,4 @@ How the system treats secrets, untrusted input and data classes is in [security 
 
 ## Supported versions
 
-Only the latest commit of `main` and the latest plugin release are supported.
+Only the latest commit of `main` is supported; the plugin has no release yet.

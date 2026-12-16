@@ -19,7 +19,7 @@ Other harnesses are out of scope until a measured need appears; the reasoning is
 
 ## Load almost nothing, find everything
 
-An agent that reads everything before it starts wastes context and gets worse at the task. Engineering OS loads in five tiers, each with a token budget checked by tests:
+An agent that reads everything before it starts wastes context and gets worse at the task. Engineering OS loads in five tiers, each with a token budget (the spec limits and the always-loaded budgets are checked by tests; the other sizes are reported targets):
 
 | Tier | What enters the context | When |
 |---|---|---|
@@ -37,7 +37,7 @@ A rule the model can forget is a suggestion. Where a rule can be checked by a pr
 
 | Hook | Where it runs | What it does |
 |---|---|---|
-| [`guard.mjs`](../../tools/hooks/guard.mjs) | Before every shell command | Blocks `git stash`, `reset`, `checkout`, force pushes and killing processes by name in a shared tree ([R-GIT-01](../../rules/core.md), [R-OPS-01](../../rules/core.md)) |
+| [`guard.mjs`](../../tools/hooks/guard.mjs) | Before every shell command | In a shared tree, blocks `git stash`, `reset`, `checkout`, `restore`, `clean -f`, `rebase` and `commit --amend`; anywhere, blocks force pushes, forced deletes and killing processes by name ([R-GIT-01](../../rules/core.md), [R-OPS-01](../../rules/core.md)) |
 | [`account-guard.mjs`](../../tools/hooks/account-guard.mjs) | Before tool calls | Keeps each work context on its own accounts and remotes ([R-ACCT-01](../../rules/core.md)) |
 | [`session-context.mjs`](../../tools/hooks/session-context.mjs) | Session start | Prints the active project and its scope in about 100 tokens |
 | [`route-hint.mjs`](../../tools/hooks/route-hint.mjs) | Each prompt | When the prompt carries a ticket or PR link, names the fitting playbook; never blocks |
@@ -53,7 +53,7 @@ Why one agent is the default and when a second is justified: [agents and orchest
 
 ## How it reaches a session and a repository
 
-- **Your own machine.** Your user-level `CLAUDE.md` imports the rule files, and a hook reinstalls the playbooks when they change, so installed copies never drift from the source.
+- **Your own machine.** Your user-level `CLAUDE.md` imports the rule files, and a git hook reinstalls the playbooks after a commit or merge on `main` that touches them, while the session-start hook reports drift.
 - **A team repository.** Core builds a Claude Code plugin and a repository install from the same source, with a `team` rule profile; nothing is copied by hand. See [the plugin](../../plugin/README.md) and [install in a repository](../guides/install-in-a-repository.md).
 - **Project differences** are data (project maps and bindings), not forks of Core: [project isolation](../architecture/project-isolation.md).
 
