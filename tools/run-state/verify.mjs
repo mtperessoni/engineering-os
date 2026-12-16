@@ -680,7 +680,7 @@ export function verifyChecks(opts) {
     })();
     if (fallback.notRun) push('Regression test', 'none', { notRun: fallback.notRun, problem: `Regression test: ${fallback.notRun}` });
     else if (unfilled(headCmd) || unfilled(baseCmd)) push('Regression test', unfilled(headCmd) ? headCmd : baseCmd, refusedRow('Regression test', unfilled(headCmd) ? headCmd : baseCmd));
-    else if (reuse('Regression test', headCmd, (res) => res.includes(`red at the base ${b12}`) && res.endsWith(`; ${N}/${N} green at HEAD`))) { /* the recorded row stands */ }
+    else if (reuse('Regression test', headCmd, (res) => res.includes(`red at the base ${b12}`) && new RegExp(`; ${N}/${N} green at HEAD(?:, which rules out [^;|]*)?$`).test(res))) { /* the recorded row stands */ }
     else {
       let green = 0;
       for (let i = 1; i <= N; i++) {
@@ -1329,7 +1329,7 @@ export function headProblems(run, text, { headOf: readHead = gitHead, countSince
     if (!r?.worktree) { out.push(`state.yaml: repos.${repo}.worktree is not set: G4 cannot read its HEAD`); continue; }
     let real;
     try { real = String(readHead(r.worktree)).trim(); } catch (e) { out.push(`${repo}: cannot read HEAD in ${r.worktree}: ${String(e.message).split('\n')[0]}`); continue; }
-    if (!real.startsWith(h)) { out.push(`final.md: the block of ${repo} is at ${h}, the tree's HEAD is ${sha12(real)}: rerun \`verify.mjs checks\` and \`verify.mjs suite\``); continue; }
+    if (!real.startsWith(h)) { out.push(`final.md: the block of ${repo} is at ${h}, the tree's HEAD is ${sha12(real)}: rerun \`verify.mjs checks\`, and \`verify.mjs suite\` only when the owner asked for the suite (working-defaults §8 T-B1)`); continue; }
     // B3 (shared/qa.md): the final batch is the only proof the AC matrix cites. A run that recorded batches (it listed specs with
     // --specs or --e2e) needs a green final batch at the tree's real HEAD (the record, not the row alone); a plain batch or a rerun of
     // what failed is not the proof. A run with no batch record (a run of before, or one that listed no spec) is read as it always was.

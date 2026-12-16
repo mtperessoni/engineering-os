@@ -500,7 +500,7 @@ test('a commit after both checks and suite: G4 compares the block with the tree\
   assert.deepEqual(blockProblems(finalOf(f.run)), [], 'the block alone looks clean');
   const later = `dddddddddddd${'4'.repeat(28)}`;
   assert.deepEqual(headProblems(f.run, finalOf(f.run), { headOf: () => later }),
-    ['final.md: the block of fe is at aaaaaaaaaaaa, the tree\'s HEAD is dddddddddddd: rerun `verify.mjs checks` and `verify.mjs suite`']);
+    ['final.md: the block of fe is at aaaaaaaaaaaa, the tree\'s HEAD is dddddddddddd: rerun `verify.mjs checks`, and `verify.mjs suite` only when the owner asked for the suite (working-defaults §8 T-B1)']);
   assert.ok(g4Problems(f.run, { headOf: () => later }).some((p) => /tree's HEAD is dddddddddddd/.test(p)));
 });
 
@@ -1596,6 +1596,10 @@ test('plan 097 T-B2: an intermittent regression row states what its green runs r
   const det = fixture({ ledger: [BASELINE()] });
   checks(det, fakeExec(RED_AT_BASE).exec);
   assert.doesNotMatch(finalOf(det.run), /rules out/);
+  // Final review: the rules-out clause does not stop a green row of N > 1 from standing at the same clean HEAD.
+  const again = fakeExec(RED_AT_BASE);
+  assert.ok(checks(flaky, again.exec).reused.some((x) => x.check === 'Regression test'));
+  assert.ok(!again.calls.some((c) => c.cmd.startsWith(`runner ${TEST}`)), 'the regression did not rerun');
 });
 
 test('plan 097 T-B1: a lockfile or root configuration in the diff names the suite as recommended, and runs nothing more', T, () => {
