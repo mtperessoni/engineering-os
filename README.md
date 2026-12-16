@@ -10,7 +10,7 @@
 <p align="center"><strong>Own the context. Share the knowledge. Rent the intelligence.</strong></p>
 
 <p align="center">
-  A harness kit for AI-assisted software engineering: rules, playbooks, run records and project knowledge as plain Markdown under git, with proof gates and a loop that learns from every run.
+  A harness kit for AI-assisted software engineering: rules, playbooks, run records and project knowledge as plain Markdown under git, with proof gates and a loop that turns what real runs show into reviewed changes.
 </p>
 
 <p align="center">
@@ -25,7 +25,7 @@
 
 ---
 
-Engineering OS keeps what an AI coding agent needs to work well (rules, playbooks, skills, agent roles and knowledge) **once**, in plain Markdown, and generates the thin files a harness needs to use it. [Claude Code](https://claude.com/claude-code) is the harness in use today. Models and harnesses are interchangeable executors; the context stays yours.
+Engineering OS keeps what an AI coding agent needs to work well (rules, playbooks, skills, agent roles and knowledge) **once**, in plain Markdown, and generates the thin files a harness needs to use it. [Claude Code](https://claude.com/claude-code) is the harness in use today. The system is built so that your context outlives any one model; Claude Code is the only harness supported today.
 
 ## Why
 
@@ -33,7 +33,7 @@ Agent-driven engineering fails in three recurring ways. Each one has a mechanism
 
 | Problem | What goes wrong | What Engineering OS does |
 |---|---|---|
-| **Context bloat** | The same rule restated in many files, and tens of thousands of tokens loaded before the first question | Loads only what a step needs, in five tiers with tested token budgets |
+| **Context bloat** | The same rule restated in many files, and tens of thousands of tokens loaded before the first question | Loads only what a step needs, in five tiers with token budgets (the always-loaded ones are checked by tests) |
 | **Drift** | Copies of skills and rules silently diverge across projects | One canonical file per fact; installed copies are generated and hash-checked |
 | **Unverified claims** | An agent says "fixed" or "done" with nothing behind it | Every gate needs recorded evidence; claims are labelled confirmed or probable; components earn trust through evals and field runs |
 
@@ -43,7 +43,7 @@ Agent-driven engineering fails in three recurring ways. Each one has a mechanism
 |---|---|---|---|
 | 1 | **The harness** | The system configures the agent runtime: lazy loading, guard hooks, a main thread with subagents for noisy phases, a plugin for teams | [Harness](docs/concepts/harness.md) |
 | 2 | **Artifacts** | Each run leaves typed files (a decision sheet, a ledger, evidence, a report, a run note) that the owner, the next session and the audits can check | [Artifacts](docs/concepts/artifacts.md) |
-| 3 | **Self-improvement** | Audits of real runs, a kit retro, a practice watch and an eval gate turn failures into changes, and a person approves each one | [Self-improvement](docs/concepts/self-improvement.md) |
+| 3 | **Self-improvement** | Audits of real runs, a kit retro, a practice watch and an eval gate turn failures into changes, and a person approves each change to a playbook or rule | [Self-improvement](docs/concepts/self-improvement.md) |
 | 4 | **Methodology** | Scope first, test first, three proof bars, independent review, no outward action without a request | [Methodology](docs/concepts/methodology.md) |
 
 The whole system on one page: [docs/architecture/overview.md](docs/architecture/overview.md).
@@ -84,9 +84,9 @@ Playbooks are multi-phase agent skills for the real kinds of engineering work. E
 | Playbook | What it does |
 |---|---|
 | [`/start-work`](playbooks/start-work/SKILL.md) | Starts from a ticket, PR, plan or plain text when no playbook is named, shows where the work stands and hands it on |
-| [`/bug-resolution`](playbooks/bug-resolution/SKILL.md) | Reproduces a reported defect with a failing test first, diagnoses from it, and stops for a go-ahead before any fix and before any push, PR or ticket comment |
+| [`/bug-resolution`](playbooks/bug-resolution/SKILL.md) | Reproduces a reported defect with a failing test first, diagnoses from it, and stops for a go-ahead before any fix; a push, PR or ticket comment runs only on your answer |
 | [`/feature-development`](playbooks/feature-development/SKILL.md) | Reads the ticket and its comments, stops at a complete plan, builds with tests, reviews up to 3 rounds, runs every test and ships on your answer |
-| [`/pr-review`](playbooks/pr-review/SKILL.md) | Reviews a teammate's pull request at pinned SHAs, refutes every serious finding, and drafts comments you post item by item |
+| [`/pr-review`](playbooks/pr-review/SKILL.md) | Reviews a teammate's pull request at pinned SHAs, refutes every serious finding, and drafts comments, each posted only on your answer to that item |
 | [`/pr-feedback`](playbooks/pr-feedback/SKILL.md) | Decides per review comment on your own PR whether it makes sense, fixes or answers it with evidence, then pushes, replies and resolves |
 | [`/ticket-tester`](playbooks/ticket-tester/SKILL.md) | Tests an implemented ticket read-only: proves each acceptance criterion, compares screens with the design, ends with a verdict |
 | [`/product`](playbooks/product/SKILL.md) | Takes your narration of a new product, organizes it into PRDs, designs it as TRDs and ADRs, then plans and builds it with parallel executors |
@@ -109,7 +109,7 @@ Shared contracts (run state, outward actions, PR-host adapters, definition of do
 
 ## Tools
 
-Small, dependency-free Node scripts, each with an offline unit test beside it.
+Small, dependency-free Node scripts, most with an offline unit test beside them.
 
 | Tool | Purpose |
 |---|---|
@@ -127,22 +127,30 @@ Small, dependency-free Node scripts, each with an offline unit test beside it.
 
 Requirements: Node 24, git, and [gitleaks](https://github.com/gitleaks/gitleaks) on the PATH. Developed and used on Windows with Git Bash; macOS and Linux are untested.
 
+### Look around and run the checks
+
 ```sh
 git clone https://github.com/mtperessoni/engineering-os.git
 cd engineering-os
-git config core.hooksPath hooks          # enable the secret, term and document checks
-node tools/doc-audit/check.mjs --list-checks
-node --test "tools/**/*.test.mjs"        # run the offline unit tests
+node tools/doc-audit/check.mjs --no-terms --list-checks
+node --test "tools/**/*.test.mjs"        # offline unit tests; no Vault needed
 ```
 
-Then:
+### Use it with Claude Code
 
-1. Import the rule pack from your user-level `CLAUDE.md`, one `@` import per file in [rules/](rules/).
-2. Point the resolver at your private Vault through the git-ignored `local/vault.path` or the `EOS_VAULT` variable.
-3. Register each project with its account context ([configure projects](docs/guides/configure-projects.md), checked by `node tools/config-check.mjs`).
-4. Invoke a playbook by name in Claude Code, for example `/bug-resolution ABC-123`.
+Setup follows the maintainer's own layout today, so treat these steps as a map rather than a one-command install:
+
+1. **Rules.** Import the three always-loaded files from your user-level `CLAUDE.md`: [bootstrap](rules/bootstrap.md), [core](rules/core.md) and [delivery](rules/delivery.md). Do not import `rules/index.md`; it is a reference, never loaded.
+2. **Playbooks.** Install each as a skill, for example `node tools/install-skill.mjs --src playbooks/bug-resolution --target ~/.claude/skills/bug-resolution` (it also copies the shared contracts and records a source hash for drift detection).
+3. **Guards.** Run `node tools/hooks/install-hooks.mjs` from this checkout to register the shell guard and the tier check in your Claude profile's `settings.json` (it keeps the previous file as a backup; `--check` writes nothing).
+4. **Vault and projects.** Point the resolver at your private Vault through the git-ignored `local/vault.path` or the `EOS_VAULT` variable, then register each project with its account context ([configure projects](docs/guides/configure-projects.md), checked by `node tools/config-check.mjs`).
+5. **Run a playbook** by name in Claude Code, for example `/bug-resolution ABC-123`.
 
 For a team, build the plugin or the repository install instead: [plugin](plugin/README.md) and [install in a repository](docs/guides/install-in-a-repository.md).
+
+### Maintainers: Core's own commit hooks
+
+`git config core.hooksPath hooks` enables the secret scan, the client-term check and the document checks on every commit. It also turns on two side effects: after a commit or merge on `main` that touches `playbooks/`, the post-commit and post-merge hooks reinstall the playbooks into `~/.claude/skills`, and the cockpit's VS Code bridge is installed. The term check reads a private list from the maintainer's Vault and fails closed without one, so it is not meant for outside contributors ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Repository layout
 

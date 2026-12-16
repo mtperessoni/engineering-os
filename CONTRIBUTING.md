@@ -6,7 +6,7 @@ Thank you for looking at this project. It is early, maintained by one person, an
 
 1. **Open an issue first** for anything beyond a typo or a broken link. Say what you saw, what you expected, and the evidence (a command, its output, a run record).
 2. **Know what kind of change it is.** Changes are classed by how far they reach ([governance](docs/architecture/governance.md)):
-   - **Constitution** (`docs/architecture/`, `rules/`, `docs/standards/`, the guard hooks, the budgets in `eos.yaml`): changes only on the maintainer's explicit approval. Propose it as an issue first, show *today versus proposed*, and expect questions.
+   - **Constitution** (`docs/architecture/`, `docs/standards/`, `docs/decisions/`, `rules/`, the guard hooks, the budgets in `eos.yaml`): changes only on the maintainer's explicit approval. Propose it as an issue first, show *today versus proposed*, and expect questions.
    - **Playbooks, agents and profiles**: a playbook is added or changed only for a recorded failure, with a failing case first ([the gate](docs/standards/skill-authoring/README.md#the-gate-no-skill-without-a-measured-gap), [evaluation](docs/standards/evaluation.md)). "It reads better" is not enough.
    - **Docs, tools and tests**: pull requests are welcome directly.
 

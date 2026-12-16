@@ -12,7 +12,7 @@
     <text x="470" y="270" font-size="84" font-weight="700" fill="#F8FAFC">Engineering OS</text>
     <text x="472" y="345" font-size="34" font-weight="500" fill="#A5B4FC">Own the context. Share the knowledge.</text>
     <text x="472" y="391" font-size="34" font-weight="500" fill="#A5B4FC">Rent the intelligence.</text>
-    <text x="472" y="480" font-size="26" fill="#94A3B8">A harness, evidence-gated playbooks and run artifacts that</text>
-    <text x="472" y="518" font-size="26" fill="#94A3B8">learn from every run, for AI-assisted software engineering.</text>
+    <text x="472" y="480" font-size="26" fill="#94A3B8">A harness, evidence-gated playbooks and run artifacts</text>
+    <text x="472" y="518" font-size="26" fill="#94A3B8">that feed an audit-and-eval loop, for AI-assisted engineering.</text>
   </g>
 </svg>

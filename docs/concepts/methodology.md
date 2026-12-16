@@ -45,15 +45,15 @@ The size of the work decides how much process it gets ([working defaults §1](..
 
 A change ships only when three bars hold at the commit that ships ([R-PROOF-01](../../rules/core.md)):
 
-- **Acceptance criteria.** Each criterion, including those changed in the ticket's comments, maps to a test that ran green at that commit or to the owner's recorded manual check.
-- **Design.** On a user-facing change, the built interface matches its design source by values (spacing, size, colour, radius, type) and structure, at the states and widths the design shows. A screenshot alone shows only structure.
-- **Regression.** A regression test fails at the base and passes with the change, the full suite fails nothing the baseline did not, and an independent review leaves no Critical or High finding open.
+- **Acceptance criteria.** Each one maps to a green test or to the owner's recorded manual check.
+- **Design.** On a user-facing change, the built interface matches its design source by values and structure.
+- **Regression.** A test fails at the base and passes with the change, the suite fails nothing new, and an independent review leaves no Critical or High finding open.
 
 A bar that is not met is reported as not met. The outcome contract, which explains why these are the right bars, is [outcome-contract](../standards/playbook-authoring/outcome-contract.md).
 
 ## Defects: the failing test comes first
 
-For a reported bug, [`/bug-resolution`](../../playbooks/bug-resolution/SKILL.md) reproduces it with a failing test before anything else (an end-to-end test or a forced API failure), diagnoses from that reproduction, and stops for a go-ahead before the fix and again before any push, pull request or ticket comment. A reproduction that cannot be made is reported as such rather than worked around ([R-ASK-01](../../rules/core.md)).
+For a reported bug, [`/bug-resolution`](../../playbooks/bug-resolution/SKILL.md) reproduces it with a failing test before anything else, diagnoses from that reproduction, and stops for a go-ahead before the fix; a push, pull request or ticket comment runs only on the owner's answer. A reproduction that cannot be made is reported as such rather than worked around ([R-ASK-01](../../rules/core.md)).
 
 ## Control stays with the person
 
@@ -68,7 +68,7 @@ Autonomy is opt-in per run, never the default. `--hyper` is a standing approval 
 
 ## Measured, not assumed
 
-A rule, playbook or standard earns its place by a measured gap and keeps it by field results ([self-improvement](self-improvement.md#what-an-improvement-must-prove)). Cost is treated as a result too: context budgets are tested ([harness](harness.md#load-almost-nothing-find-everything)), and the audits report tokens, time and owner turns per phase.
+A rule, playbook or standard earns its place by a measured gap and keeps it by field results ([self-improvement](self-improvement.md#what-an-improvement-must-prove)). Cost is treated as a result too: the always-loaded context budgets are tested ([harness](harness.md#load-almost-nothing-find-everything)), and the audits report tokens, time and owner turns per phase.
 
 ## Where the method came from
 

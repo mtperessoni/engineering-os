@@ -40,11 +40,11 @@ The split follows who owns the file and who may see it ([stores and layout](../a
 
 | Store | Holds | Shareable |
 |---|---|---|
-| **Core** (this repository) | Rules, playbooks, standards, evals, tools, plans of Core itself | Yes; never any client data |
+| **Core** (this repository) | Rules, playbooks, standards, evals, tools, plans of Core itself | Yes; meant to hold no client data |
 | **Vault** (a private repository per owner) | Each project's maps, run folders, run notes, learnings and metrics | No |
 | **Project repository** | The team's own docs, ADRs and product documents | By the team |
 
-A run's records go to the project's artifacts root (the Vault, or the project's own repository in in-repo mode; [run contract §1](../../playbooks/_shared/run-contract.md)), so a project's names and data never enter Core. A hook enforces that for Core's own commits ([harness](harness.md#guards-that-make-rules-mechanical)).
+A run's records go to the project's artifacts root (the Vault, or the project's own repository in in-repo mode; [run contract §1](../../playbooks/_shared/run-contract.md)), so a project's names and data stay out of Core. A hook checks Core's commits against a registered list of terms ([harness](harness.md#guards-that-make-rules-mechanical)).
 
 ## Evidence and labels
 
@@ -53,7 +53,7 @@ Two habits run through every artifact ([R-EVID-01](../../rules/core.md), [princi
 - A claim such as "reproduced", "fixed" or "done" is recorded with the evidence ID that supports it. An absence claim ("nothing was posted") cites a snapshot of the ledger's outward-action count, not an unrelated record.
 - Every claim is labelled **confirmed** (checked by a command or a test in this session) or **probable** (inferred), so the reader knows what to re-check.
 
-The proof bars a change must meet before it ships (every acceptance criterion tied to a green test, the built UI matching its design, a regression test that fails at the base and passes with the fix) are in [R-PROOF-01](../../rules/core.md) and explained in [methodology](methodology.md).
+The proof bars a change must meet before it ships are [R-PROOF-01](../../rules/core.md), summarised in [methodology](methodology.md#proof-before-done).
 
 ## Choosing the artifact for the work
 
