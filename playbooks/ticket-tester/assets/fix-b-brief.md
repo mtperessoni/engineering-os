@@ -19,6 +19,8 @@ Named at a step: `shared/subagents.md` for your records, the project's maps.
 
 **Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks apply here as if written out.
 
+**Tests.** Each regression test and related check keeps the boundaries of `$EOS_CORE/docs/standards/working-defaults.md` §8.
+
 **Skills.** {each `tests`, `e2e` or `workspace` binding that is a skill, or the `workspace` binding's `after:` skill, with the step that runs it; or none}. Run each with the Skill tool when its step comes; no other skill.
 
 **Browser.** Each regression test reruns or extends the finding's saved spec; a screen it does not cover is reached through your own `browser` tool first (the common Browser block).

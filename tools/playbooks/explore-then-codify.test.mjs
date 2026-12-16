@@ -58,7 +58,8 @@ test('the browser rule binds the main thread and every subagent, and each report
   assert.match(method, /tells the owner at once that the tool is not running and why/);
   // Plan 076: the owner's words moved with the rest of R-TEST-05 to browser-testing.md ("The rule in full").
   assert.match(method, /always starts with the tool; when it cannot start or reach the screen, the agent stops and tells the owner at once what fails and why the tool is not running/);
-  for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) assert.match(read(a), /A screen check always starts with the tool; when it cannot start or reach the screen, stop and return at once a gap that says what fails and why/, a);
+  // Plan 097: the agents point to the method and keep its one rule every subagent needs (2026-12-04, about 15 minutes).
+  for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) assert.match(read(a), /follows `shared\/browser-testing\.md`[^\n]*a screen check starts with the tool[^\n]*never a spec-only fallback[^\n]*never guessed from the source/, a);
 });
 
 // 2026-12-04, the owner: no fixed reading order and no new commands. The agent knows what the kit and the maps hold

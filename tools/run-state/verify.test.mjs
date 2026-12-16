@@ -70,6 +70,7 @@ function fakeExec(answers = {}) {
   const exec = (cmd, { cwd }) => {
     calls.push({ cmd, cwd });
     if (cmd === 'git rev-parse HEAD') return { code: 0, out: `${typeof answers.head === 'function' ? answers.head(cwd) : answers.head ?? HEAD}\n` };
+    if (cmd.startsWith('git diff --name-only --diff-filter=M')) return { code: 0, out: `${(answers.modified ?? []).join('\n')}\n` };
     if (cmd.startsWith('git diff --name-only')) return { code: 0, out: `${(answers.diff ?? ['src/cart/cart.ts', TEST]).join('\n')}\n` };
     if (cmd === 'git ls-files') return { code: 0, out: `${walk(cwd).join('\n')}\n` };
     if (cmd.startsWith('git rev-list --count')) return { code: 0, out: `${typeof answers.ahead === 'function' ? answers.ahead(cmd, cwd) : answers.ahead ?? '1'}\n` };
@@ -78,7 +79,7 @@ function fakeExec(answers = {}) {
     if (cmd === 'git rev-parse HEAD^{tree}') return { code: 0, out: `${answers.tree ?? 'TREE1'}\n` };
     if (cmd.startsWith('git status --porcelain')) return { code: 0, out: typeof answers.status === 'function' ? answers.status() : answers.status ?? '' };
     for (const [k, v] of Object.entries(answers)) {
-      if (['head', 'diff', 'ahead', 'ct', 'status', 'wdiff', 'tree'].includes(k)) continue;
+      if (['head', 'diff', 'modified', 'ahead', 'ct', 'status', 'wdiff', 'tree'].includes(k)) continue;
       const [part, where] = k.split('@');
       if (cmd.includes(part) && (!where || cwd.endsWith(where))) return typeof v === 'function' ? v(cmd, cwd) : v;
     }
@@ -1576,6 +1577,53 @@ test('plan 096 round 2: G4 needs the Module tests row, as it needs every other c
   const without = fin.split('\n').filter((l) => !l.startsWith('| Module tests |')).join('\n');
   assert.match(blockProblems(without).join('\n'), /Module tests \(fe\) has no row: run `verify\.mjs checks`/);
   assert.match(blockProblems(without, { mode: 'change' }).join('\n'), /Module tests \(fe\) has no row/);
+});
+
+test('plan 097 T-B2: an intermittent regression row states what its green runs rule out; a deterministic one does not', T, () => {
+  const g1 = (r) => `# G1 K-1\n- Test: evidence/repro/cart.repro.test.ts; command as bound: runner\n- Result: ${r} runs red\n- Failing assertion: expected 4, actual 1; matches the ticket's actual: yes\n- Status: red\n`;
+  const flaky = fixture({ ledger: [BASELINE()], g1: g1('2/5') });
+  checks(flaky, fakeExec(RED_AT_BASE).exec);
+  assert.match(finalOf(flaky.run), /3\/3 green at HEAD, which rules out a failure rate above about 63% \(T-B2\)/);
+  const more = fixture({ ledger: [BASELINE()], g1: g1('2/5') });
+  checks(more, fakeExec(RED_AT_BASE).exec, { runs: '10' });
+  assert.match(finalOf(more.run), /10\/10 green at HEAD, which rules out a failure rate above about 26%/);
+  // S5 review 1: a red run rules nothing out.
+  let n = 0;
+  const red = fixture({ ledger: [BASELINE()], g1: g1('2/5') });
+  checks(red, fakeExec({ ...RED_AT_BASE, [`runner ${TEST}@tree`]: () => ({ code: ++n === 2 ? 1 : 0, out: '' }) }).exec);
+  assert.match(finalOf(red.run), /2\/3 green at HEAD \|/);
+  assert.doesNotMatch(finalOf(red.run), /rules out/);
+  const det = fixture({ ledger: [BASELINE()] });
+  checks(det, fakeExec(RED_AT_BASE).exec);
+  assert.doesNotMatch(finalOf(det.run), /rules out/);
+});
+
+test('plan 097 T-B1: a lockfile or root configuration in the diff names the suite as recommended, and runs nothing more', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  put(f.tree, 'package-lock.json', '{}\n');
+  const fx = fakeExec({ ...RED_AT_BASE, diff: ['src/cart/cart.ts', TEST, 'package-lock.json'] });
+  const r = checks(f, fx.exec);
+  assert.match(finalOf(f.run), /\| Full suite \| none \| not run: on request \([^|]*; suite recommended: package-lock\.json reach every module that depends on them\) \|/);
+  assert.ok(r.notes.some((n) => /^Full suite: recommended, package-lock\.json reach every module/.test(n)), r.notes.join(' | '));
+  assert.equal(fx.calls.filter((c) => c.cmd === 'runner --all').length, 0);
+  assert.deepEqual(blockProblems(finalOf(f.run)), []);
+  const g = fixture({ ledger: [BASELINE()] });
+  checks(g, fakeExec(RED_AT_BASE).exec);
+  assert.doesNotMatch(finalOf(g.run), /suite recommended/);
+  // S5 review 9: a nested or non-JavaScript lockfile is named too; an e2e runner's configuration is not.
+  const h = fixture({ ledger: [BASELINE()] });
+  checks(h, fakeExec({ ...RED_AT_BASE, diff: ['src/cart/cart.ts', TEST, 'apps/x/package-lock.json', 'poetry.lock', 'go.mod', 'playwright.config.ts'] }).exec);
+  assert.match(finalOf(h.run), /suite recommended: apps\/x\/package-lock\.json, poetry\.lock, go\.mod reach every module that depends on them/);
+});
+
+test('plan 097 T-B6: an existing test the diff edits is named for the review; a new test is not', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  // S5 review 8: git says which tests were modified, so no base tree is needed.
+  const fx = fakeExec({ ...RED_AT_BASE, diff: ['src/cart/cart.ts', TEST, 'src/cart/totals.test.ts'], modified: ['src/cart/cart.ts', 'src/cart/totals.test.ts'] });
+  const r = checks(f, fx.exec);
+  assert.ok(r.notes.some((n) => /^Edited existing tests: src\/cart\/totals\.test\.ts: the review reads each/.test(n)), r.notes.join(' | '));
+  assert.match(finalOf(f.run), /\| Related tests \| [^|]+ \| pass \| exit 0; \d+ test files; edited existing tests: src\/cart\/totals\.test\.ts/);
+  assert.ok(!r.notes.some((n) => n.includes(TEST)), 'the new regression test is not an edited one');
 });
 
 test('plan 096 T-B1: a document, a lockfile, an e2e spec or a deleted file names no module', T, () => {

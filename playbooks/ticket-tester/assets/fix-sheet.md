@@ -23,8 +23,8 @@ Fixes (one block per finding, in the order they are fixed)
 Regression guard: at the fix HEAD, build, lint, typecheck and, in each repository the fix changed, the touched modules' tests against the baseline; every row re-proved or carried; flag-off for the gated rows a fix touches; layout for the screens it changes; the verdict recomputed. At most two fix rounds, then the final sheet with what is open.
 
 Done when:
-1. {each fixed row confirmed N/N at the fix HEAD, by its regression test}.
-2. No full-suite failure at the fix HEAD outside the baseline, no new finding, the last review round read the fix HEAD with no open Critical or High (`checks.mjs review`).
+1. {each fixed row confirmed at the fix HEAD, by its regression test}.
+2. No test failure at the fix HEAD outside the baseline, no new finding, the last review round read the fix HEAD with no open Critical or High (`checks.mjs review`).
 3. {the verdict after the fix is PASS or PASS WITH NOTES | other item}.
 
 Choices

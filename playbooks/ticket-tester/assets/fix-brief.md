@@ -17,6 +17,8 @@ Named at a step: `shared/subagents.md` for your records, the project's maps.
 
 **Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks apply here as if written out.
 
+**Tests.** A spec you rerun to see a screen keeps the boundaries of `$EOS_CORE/docs/standards/working-defaults.md` §8.
+
 **Browser.** A screen you look at to name a cause is reached by rerunning the finding's saved spec, or through your own `browser` tool (the common Browser block).
 
 **Never**, on top of the common block: change any file (read-only); touch a machine-wide service.

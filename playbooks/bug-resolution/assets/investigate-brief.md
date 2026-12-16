@@ -15,6 +15,8 @@ Named where needed: `references/evidence-records.md`, `shared/workspace.md`, con
 
 **Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks apply here as if written out.
 
+**Tests.** The reproduction's runs keep the boundaries of `$EOS_CORE/docs/standards/working-defaults.md` §8.
+
 **Ledger lines** go to `subagents/investigate-lines.txt`.
 
 **Acceptance items.**

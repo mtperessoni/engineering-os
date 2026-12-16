@@ -54,7 +54,7 @@ test('the contract: five pieces first, the three proof bars with their tools, li
     const line = done.split(/\r?\n/).find((l) => l.includes(`**${bar}.**`)) ?? '';
     for (const t of tools) assert.match(line, new RegExp(`\`${t}\``), `${bar} names ${t}`);
   }
-  assert.match(done, /\(G-GREEN\)[^\n]*N of N/, 'a fix is proved N of N');
+  assert.match(done, /\(G-GREEN\)[^\n]*T-B2/, 'a fix is proved as the tests contract says');
   const limits = section(skill, 'Hard limits').split(/\r?\n/).filter((l) => l.startsWith('- '));
   assert.ok(limits.length >= 5);
   for (const l of limits) assert.match(l, /Prose only|checks\.mjs|guard\.mjs|ledger/, `a mechanism, or "Prose only": ${l.slice(0, 60)}`);
@@ -94,11 +94,14 @@ test('every path SKILL.md names exists, each Know-how line has its condition, an
 
 test('the proof asks for less machine time and proves the same rows', T, () => {
   const proofs = read(SKILL, 'references', 'checks-and-proofs.md');
-  assert.match(proofs, /N of N/, 'the repeated proof of a written spec stays');
   assert.match(proofs, /whole repository when the diff touches root configuration/, 'a scoped check cannot pass a root config change unseen');
   const fix = read(SKILL, 'references', 'fix-to-green.md');
   assert.match(fix, /in a new detached tree at the fix HEAD/, 'a tree stays at the anchor, so a regression never reads as pre-existing');
-  assert.match(fix, /A fix is green only when the whole ticket is re-proved/, 'the guard after a fix stays');
+  assert.match(fix, /A fix is proved at the commit that would be pushed/, 'the guard after a fix stays');
+  // Plan 097 S5 review 7: every carried row still runs once in the final batch (plan 079 B3, the owner's 2026-12-10 point).
+  assert.match(fix, /every other row[^\n]*carried: its spec runs once, in the final batch/);
+  // Plan 097 round 2: a dev run's spec is stable only headless, with no failing run at the tested commit (or the PR head rule).
+  assert.match(read(SKILL, 'references', 'checks-and-proofs.md'), /passing headless with no failing run of it at that commit[^\n]*PR head/);
 });
 
 // Plan 086 S8: a gate is written as its outcome and the check that grades it (shared/gates.md §5), in no fixed grammar.
@@ -134,11 +137,6 @@ test('plan 061: the design reference is a spec by values, shared with feature-de
   const layout = read(SKILL, 'references', 'layout.md');
   assert.match(layout, /shared\/design-parity\.md` §3/);
   assert.match(layout, /\*\*Criterion against frame\*\*: each difference is a Medium D-row, asked as `shared\/design-parity\.md` §1 says: [^\n]*the criterion says \{[^\n]*the frame says \{[^\n]*\(owner decides\)/, 'a Medium D-row showing both sides, the rule cited from §1');
-});
-
-test('the dev run of the subject is a source, and its stable specs run once', T, () => {
-  const proofs = read(SKILL, 'references', 'checks-and-proofs.md');
-  assert.match(proofs, /recorded it passing N of N .* §1a counts its runs: once in each runner project[^\n]* where that record holds, N of N where it lacks/);
 });
 
 // Plan 074 slice 1: an earlier run's red at an equivalent base is reused, and no base stack starts for it.

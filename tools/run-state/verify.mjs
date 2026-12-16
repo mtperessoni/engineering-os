@@ -65,6 +65,10 @@ const TEST_FILE = /[\w@.\/\\-]+\.(?:spec|test|cy)\.\w+|[\w@.\/\\-]*test_[\w.-]*\
 const E2E = /(^|\/)e2e\/|\.e2e\.|\.cy\./;
 /** Changed files no unit test reaches, so they name no module (plan 096 T-B1): documents, lockfiles, images. */
 const NO_MODULE = /\.(md|mdx|txt|rst|log|png|jpe?g|gif|svg|ico|webp)$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|LICENSE|CODEOWNERS)$/i;
+/** Root files that reach every module (plan 097 T-B1): lockfiles, the manifest, workspace and root test or build configuration. */
+// A lockfile at any depth (NO_MODULE drops it from the modules, so it is named here), or a root manifest or unit-test or build
+// configuration; an e2e runner's configuration reaches no unit test.
+const ROOT_WIDE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Pipfile\.lock|go\.sum|Cargo\.lock|Gemfile\.lock|composer\.lock)$|^(package\.json|go\.mod|pyproject\.toml|requirements[\w.-]*\.txt|setup\.cfg|pytest\.ini|tox\.ini|conftest\.py|pnpm-workspace\.yaml|nx\.json|turbo\.json|lerna\.json|angular\.json|tsconfig(\.[\w-]+)?\.json|(jest|vitest|vite|webpack|babel|karma)\.config\.[cm]?[jt]s|babel\.config\.json|\.babelrc)$/;
 /** A runner's "no test found" exit (jest, vitest, pytest). */
 const NO_TESTS = /No tests? (files )?found|no tests ran/i;
 const PLACEHOLDER = /<[A-Za-z][\w-]*>/;
@@ -716,7 +720,10 @@ export function verifyChecks(opts) {
       if (baseRed === true && !failure) p.push('Regression test: G1.md has no `Failing assertion: expected X, actual Y` line to find at the base: pass --failure with the text the runner prints');
       else if (baseRed === true && !sameFailure) p.push(`Regression test: red at the base, but not with G1's failure (${failure.join('; ')}): pass --failure with the text the runner prints when its wording differs`);
       if (green !== N) p.push(`Regression test: ${green}/${N} green at HEAD`);
-      rows.push(row('Regression test', headCmd, ok ? 'pass' : 'fail', `${baseText}; ${green}/${N} green at HEAD`, 'n/a', sha12(head)));
+      // Plan 097 T-B2: green repeats say what they rule out: M green runs rule out, at about 95%, a failure rate above 1 − 0.05^(1/M).
+      // A red run rules nothing out, so the clause is only for a row green on every run.
+      const rulesOut = N > 1 && green === N ? `, which rules out a failure rate above about ${Math.round((1 - 0.05 ** (1 / N)) * 100)}% (T-B2)` : '';
+      rows.push(row('Regression test', headCmd, ok ? 'pass' : 'fail', `${baseText}; ${green}/${N} green at HEAD${rulesOut}`, 'n/a', sha12(head)));
       problems.push(...p);
     }
   }
@@ -729,6 +736,11 @@ export function verifyChecks(opts) {
   const found = [...changed.filter(isTestFile), ...importers(c.tree, tracked, changed)].filter((f) => !E2E.test(f));
   const related = [...new Set([...listed, ...found])];
   fs.writeFileSync(path.join(c.outDir, `related-${repo}.txt`), `${related.join('\n')}\n`);
+  // Plan 097 T-B6: an existing test the diff edits (modified since the base, by git) is named for the review (R-TEST-03).
+  const modified = new Set(runCmd(`git diff --name-only --diff-filter=MR ${c.base} HEAD`, { cwd: c.tree }).out.split('\n').map((l) => norm(l.trim())).filter(Boolean));
+  const edited = changed.filter((f) => isTestFile(f) && modified.has(f));
+  const editedNote = edited.length ? `; edited existing tests: ${edited.join(', ')} (T-B6: the review reads each)` : '';
+  if (edited.length) says.push(`Edited existing tests: ${edited.join(', ')}: the review reads each (working-defaults §8 T-B6, R-TEST-03)`);
   const t = resolveCmd(c.bindings, 'test_cmd', repo, c.tree);
   if (t.notRun) push('Related tests', 'none', { notRun: t.notRun });
   else if (!related.length) push('Related tests', 'none', { notRun: 'no test imports a changed file' });
@@ -736,7 +748,7 @@ export function verifyChecks(opts) {
     const cmd = fill(t.cmd, related, opts.url, contextOf(c.tree, related, c.bindings));
     if (!reuse('Related tests', cmd)) {
       const r = runCheck({ check: 'Related tests', kind: 'test', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline });
-      push('Related tests', cmd, { ...r, result: `${r.result}; ${related.length} test files` });
+      push('Related tests', cmd, { ...r, result: `${r.result}; ${related.length} test files${editedNote}` });
     }
   }
 
@@ -807,7 +819,13 @@ export function verifyChecks(opts) {
   // Only a row the suite wrote at this HEAD stands; an older one would ask for the suite again, which nobody asked for.
   const oldAt = old?.match(/\|\s*at (\w+)/)?.[1] ?? old?.match(/last ran at (\w+)/)?.[1];
   if (old && oldAt && sameSha(oldAt, head) && !/\|\s*pending\s*\|/.test(old) && !/\|\s*not run: on request/.test(old)) rows.push(old);
-  else rows.push(row(SUITE, 'none', `not run: on request (plan 096 T-B1: the module and related tests are the proof; \`verify.mjs suite\` runs it${old && oldAt && !sameSha(oldAt, head) ? `; last ran at ${sha12(oldAt)}` : ''})`, '', '', sha12(head)));
+  else {
+    // Plan 097 T-B1: a lockfile, the manifest or a root test or build configuration reaches every module: the suite is
+    // recommended on the ship sheet, and the owner decides.
+    const wide = changedAll.filter((f) => ROOT_WIDE.test(f));
+    if (wide.length) says.push(`Full suite: recommended, ${wide.join(', ')} reach every module that depends on them: list it on the ship sheet for the owner (working-defaults §8 T-B1)`);
+    rows.push(row(SUITE, 'none', `not run: on request (plan 096 T-B1: the module and related tests are the proof; \`verify.mjs suite\` runs it${old && oldAt && !sameSha(oldAt, head) ? `; last ran at ${sha12(oldAt)}` : ''}${wide.length ? `; suite recommended: ${wide.join(', ')} reach every module that depends on them` : ''})`, '', '', sha12(head)));
+  }
 
   // The proof batch row is kept as the suite row is: its own head says when it is stale (blockProblems).
   const oldBatch = blockRows(readIf(path.join(run, 'evidence', 'final.md')), repo).find((l) => l.startsWith(`| ${PROOF} |`));

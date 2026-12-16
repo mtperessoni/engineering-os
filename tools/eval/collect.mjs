@@ -13,6 +13,10 @@
 // (docs/standards/evaluation/eval-driven-development.md §4): pass | fail | n/a | unknown, each with `why`.
 // A `fail` is a fact; what needs interpretation is `unknown`, for the judges. Only the current audit's run folder
 // (--exclude-run) is left out; a run folder whose state cannot be read is listed under `skipped` with the reason.
+// Per run, beside the counters (plan 097 slice 4): `tests_by_kind` (calls and minutes by e2e, targeted, module, suite, typecheck,
+// lint, batch), `tests_repeat` (e2e calls against the executions `--repeat-each` makes of them) and `escape_candidates` (later
+// runs on the same subject whose records name a defect, for a person to label); a session shared by runs is apportioned as for
+// the counters. All three come from records and transcripts that exist.
 // Exit 0 done · 2 usage error or unreadable projects folder.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -1201,6 +1205,52 @@ const stripCmd = (cmd) => String(cmd)
 const statements = (cmd) => stripCmd(cmd).split(/\n|;|&&|\|\||(?<![|>])\|(?!\|)/).map((s) => s.trim().replace(/^(?:do|then|else|time|nohup|exec)\s+/, '').replace(/^\$\w+\s*=\s*/, '').trim()).filter(Boolean);
 const isCheck = (s, sig) => !READER.test(s) && !isReaderStatement(s) && (RUNNER.test(s) || WRAPPED_SPEC.test(s) || SPEC_ARG.test(s) || KIT_RUN.test(s) || SUITE.test(s) || [...sig.runner, ...sig.suite].some((re) => re.test(s)));
 const isSuite = (s, sig) => !READER.test(s) && (SUITE.test(s) || sig.suite.some((re) => re.test(s)));
+
+// --- Plan 097 slice 4: test calls and minutes by kind ----------------------------------------------------------------------
+// Derived from the calls the counters already read; no new record. A call is one execution of the first test statement it
+// holds (a call with several runners is counted once, as the measurement of plan 097 did). The kinds: e2e; targeted (a test
+// file, a name pattern or the tests related to a change); module (a runner with one config folder); suite (`verify.mjs suite`,
+// the machine's bound full suite, or a runner with no scope); typecheck; lint; batch (`verify.mjs checks`, the change's
+// checks in one call). A command whose output goes to a file classifies like any other: the redirect is not part of it.
+export const TEST_KINDS = ['e2e', 'targeted', 'module', 'suite', 'typecheck', 'lint', 'batch'];
+const TEST_READER = /^(?:Test-Path|Get-ChildItem|Write-Error|printf|cat|head|tail|sed|grep|rg|ls|wc|echo|type|find|awk|cut|sort|Get-Content|Select-String|Write-Output|Write-Host|git|gh|cd|Set-Location|export|\$env:|#)\b/i;
+const E2E_RUN = /\bnx\s+(?:e2e\b|run\s+[\w-]*e2e)|\bnx\s+(?:affected|run-many)\b.*(?:-t|--targets?)[= ]?\S*e2e|\bplaywright\s+test\b|\brun(?:-pw)?\.ps1\b|\be2e-one\.ps1\b|\bcypress\s+run\b|\.spec\.ts\b.*\b(?:e2e|kit)\b|\be2e-kit\b.*\.spec\./;
+const UNIT_RUN = /\b(?:jest|vitest)\b|\bnx\s+(?:run\s+[\w:-]+:test|test|affected|run-many)\b|\b(?:npm|yarn|pnpm)\s+(?:run\s+)?test\b/;
+const testStatements = (cmd) => stripCmd(cmd).replace(/@'[\s\S]*?'@/g, "''")
+  .split(/\n|;|&&|\|\||(?<![|>])\|(?!\|)/).map((s) => s.trim().replace(/^(?:do|then|else|time|nohup|exec|&)\s+/, '').trim()).filter(Boolean);
+
+/** The kind of one shell statement, or null when it runs no test, typecheck or lint. `sig.suite`: the machine's bound suite. */
+export function testKind(stmt, sig = NO_SIG) {
+  const s = String(stmt).trim();
+  if (!s || TEST_READER.test(s)) return null;
+  if (/verify\.mjs["']?\s+suite(?!\s+record)/.test(s) || (sig.suite ?? []).some((re) => re.test(s))) return 'suite';
+  if (/verify\.mjs["']?\s+checks\b/.test(s)) return 'batch';
+  if (E2E_RUN.test(s) && !/--list\b/.test(s)) return 'e2e';
+  if (UNIT_RUN.test(s) && !/\bnx\b.*\b(?:e2e|lint|build)\b/.test(s)) {
+    if (/--findRelatedTests|--related\b/.test(s)) return 'targeted';
+    const nxWide = /\bnx\s+(?:run-many|affected)\b/.test(s); // there `-t` is nx's target, not a test name
+    if (/\.(?:test|spec)\.[tj]sx?|--testPathPattern|--testNamePattern/.test(s) || (!nxWide && /\s-t\s/.test(s))) return 'targeted';
+    if (/\bnx\s+affected\b/.test(s)) return 'module'; // the projects a change affects (plan 097 S5 review 10)
+    if (nxWide || !/--config|--rootDir|--selectProjects|\bnx\s+(?:run\s+)?[\w-]+:?test|\bnx\s+test\s+\S|\$\w+\s*(?:>|$)/.test(s)) return 'suite';
+    return 'module';
+  }
+  if (/\btsc\b/.test(s)) return 'typecheck';
+  if (/\beslint\b|\bnx\b.*\blint\b/.test(s)) return 'lint';
+  return null;
+}
+
+/** What a Bash or PowerShell call executes: the costliest kind among its test statements (`tsc && playwright test` is e2e;
+ *  plan 097 S5 review 10) and, for an e2e one, its `--repeat-each` count (1 when absent). Null when the call runs no test. */
+const KIND_COST = ['e2e', 'suite', 'batch', 'module', 'targeted', 'typecheck', 'lint'];
+export function testExecution(cmd, sig = NO_SIG) {
+  let best = null;
+  for (const s of testStatements(cmd)) {
+    const kind = testKind(s, sig);
+    if (!kind || (best && KIND_COST.indexOf(kind) >= KIND_COST.indexOf(best.kind))) continue;
+    best = { kind, rep: kind === 'e2e' ? Number(/--repeat-each[= ](\d+)/.exec(s)?.[1] ?? 1) : 1 };
+  }
+  return best;
+}
 /** A statement as the same proof: output paths, redirections and `*OUT*=` variables are not part of what is proved. */
 const proofKey = (s) => s.replace(/\s\d?>>?\s*\S+|\s2>&1|\s&>\s*\S+/g, ' ').replace(/\b\w*OUT\w*=\S+/g, '').replace(/--(?:output|outputFile|out|log)[\w-]*[= ]\S+/g, '').replace(/\s+/g, ' ').trim();
 const underTree = (p, tree) => { const x = slash(p); return !tree || x === tree || x.startsWith(`${tree}/`); };
@@ -1262,6 +1312,8 @@ export function analyseSession(file, sig = NO_SIG) {
     if (prior && !tl.some((e) => e.ts > prior.ts && e.ts < c.ts && changes(c.tree)(e))) out.same.push({ ts: c.ts, first: prior.ts, again: c.ts, class: c.suite ? 'suite' : 'check', minutes: durMin(c) });
     if (exitOf(c) === 0) seen.set(key, c);
   }
+  // 1b. plan 097 slice 4: each test execution with its kind, minutes and `--repeat-each` count (a refused call ran nothing)
+  out.tests = calls.flatMap((c) => { const x = c.cmd !== null && !c.denied ? testExecution(c.cmd, sig) : null; return x ? [{ ts: c.ts, agent: c.agent, kind: x.kind, rep: x.rep, minutes: durMin(c) }] : []; });
   // 2. refused_calls: a hook denial or a tool refusal, with the seconds to the agent's next call
   out.refused = [];
   const byAgent = new Map();
@@ -1438,6 +1490,46 @@ export function runCounters(parts, machine = null, entries = []) {
   };
 }
 
+/** Plan 097 slice 4: a run's test calls and minutes by kind, and the repeat multiplier of its e2e calls, from the same parts
+ *  as `runCounters` (a call of a session shared with another run is apportioned). `tests_repeat`: e2e calls against the
+ *  executions they stand for (`--repeat-each N` runs each test N times), and the calls and minutes that repeated. */
+export function testCounts(parts) {
+  const items = parts.flatMap(({ a, weigh }) => (a.tests ?? []).map((x) => ({ x, w: weigh(x.ts) })).filter((i) => i.w > 0));
+  const sum = (list, f) => r1(list.reduce((n, i) => n + i.w * f(i.x), 0));
+  const kind = (k) => items.filter((i) => i.x.kind === k);
+  const e2e = kind('e2e'); const rep = e2e.filter((i) => i.x.rep > 1);
+  return {
+    tests_by_kind: { ...Object.fromEntries(TEST_KINDS.map((k) => [k, { calls: sum(kind(k), () => 1), minutes: sum(kind(k), (x) => x.minutes) }])), total: { calls: sum(items, () => 1), minutes: sum(items, (x) => x.minutes) } },
+    tests_repeat: {
+      e2e_calls: sum(e2e, () => 1), e2e_executions: sum(e2e, (x) => x.rep), repeat_calls: sum(rep, () => 1), repeat_executions: sum(rep, (x) => x.rep), repeat_minutes: sum(rep, (x) => x.minutes),
+      repeat_each: [...new Set(rep.map((i) => i.x.rep))].sort((p, q) => p - q),
+    },
+  };
+}
+
+// Plan 097 slice 4 (decision D4): escape candidates. A later run of the Vault on the same subject whose records name a defect
+// is a candidate for a person to label (escaped, found later by design, unrelated); never a verdict. The records that name a
+// defect are the final sheet's verdict (`sheets/final*.md`: `Verdict: FAIL`) and a finding classed as caused by the change
+// (`evidence/F*.md`: `Cause class`). Blind spot: a breakage in another module that no later run on this subject records,
+// or one found after the Vault's last run, is not seen; the tracker read is the real measure.
+export const ESCAPE_NOTE = 'candidates for a person to label, not a verdict; cross-module breakage no later run on this subject records is a blind spot';
+const VERDICT_FAIL = /\bVerdict[^:\n]{0,40}:\s*FAIL\b/;
+const CAUSED_BY_CHANGE = /Cause class:\s*(?:caused by (?:this|the) change|the change|introduced)\b/i;
+/** The defect signals one run folder's records name: [{signal, file}] ('verdict_fail' | 'introduced_finding'). */
+export function defectSignals(dir) {
+  const out = [];
+  const files = (sub, re) => (fs.existsSync(path.join(dir, sub)) ? fs.readdirSync(path.join(dir, sub)).filter((f) => re.test(f)).sort() : []);
+  for (const f of files('sheets', /^final.*\.md$/)) if (VERDICT_FAIL.test(readText(path.join(dir, 'sheets', f)) ?? '')) out.push({ signal: 'verdict_fail', file: `sheets/${f}` });
+  for (const f of files('evidence', /^F\d+.*\.md$/)) if (CAUSED_BY_CHANGE.test(readText(path.join(dir, 'evidence', f)) ?? '')) out.push({ signal: 'introduced_finding', file: `evidence/${f}` });
+  return out;
+}
+/** The candidates of one run: runs of `all` ({subject, rel, dir, start, playbook}) on its subject that started later and name a
+ *  defect. A re-test by the same playbook is not a later defect. `signalsOf` reads one folder (cached by the caller). */
+export function escapeCandidates(run, all, signalsOf = defectSignals) {
+  const later = all.filter((o) => o.rel !== run.rel && o.subject === run.subject && o.start > run.start && !(run.playbook === 'ticket-tester' && o.playbook === 'ticket-tester'));
+  return { later_runs: later.length, candidates: later.flatMap((o) => signalsOf(o.dir).map((s) => ({ run: o.rel, playbook: o.playbook, ...s }))), note: ESCAPE_NOTE };
+}
+
 /** Every run of one project that overlaps [since, until] (from its start to its last ledger line), with its facts.
  *  excludeRun: the current audit's own run folder (as `rel` prints it); earlier audits are runs like any other. */
 export function collect({ projects, project, since, until, transcripts = path.join(os.homedir(), '.claude', 'projects'), excludeRun = null }) {
@@ -1474,6 +1566,10 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       found.push({ subject, dir, rel, state, start, lastMs, entries, ids: [...new Set(entries.map((e) => e.session).filter(Boolean))] });
     }
   }
+  // plan 097 S4: every run of the project (any period) as a later-run candidate, its records read once
+  const laterRuns = found.map((f) => ({ subject: f.subject, rel: f.rel, dir: f.dir, start: f.start, playbook: f.state.playbook ?? null }));
+  const signalCache = new Map();
+  const signalsOf = (d) => { if (!signalCache.has(d)) signalCache.set(d, defectSignals(d)); return signalCache.get(d); };
   const users = new Map();
   for (const f of found) for (const id of f.ids) users.set(id, (users.get(id) ?? 0) + 1);
   for (const { subject, dir, rel, state, start, lastMs, entries, ids } of found) {
@@ -1525,6 +1621,8 @@ export function collect({ projects, project, since, until, transcripts = path.jo
           // cited (kpi.knowledge_hits counts only evidence citing knowledge/, never what the run read)
           context: { main_models: tiers.main_models, subject_size: subjectSize(state), cited_knowledge: kpi.knowledge_hits } },
         time_map: dl?.minutes ? { main: dl.minutes, agents: dl.minutes_agents, calls: dl.calls, subagents: dl.agents } : null,
+        ...(parts.length ? testCounts(parts) : { tests_by_kind: null, tests_repeat: null }),
+        escape_candidates: escapeCandidates({ subject, rel, start, playbook: state.playbook ?? null }, laterRuns, signalsOf),
         record_waste: recordWaste(dir, entries),
         cost: {
           // A session shared with another run is priced from the same transcript window as its tokens; the others from their

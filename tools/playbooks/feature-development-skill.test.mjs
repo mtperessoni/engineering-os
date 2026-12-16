@@ -85,7 +85,7 @@ test('plan 085: SKILL.md opens with the goal and the five pieces, and the Done w
   assert.match(parity, /"not covered", with its reason/, 'a row that cannot be measured is named');
   assert.match(parity, /"no design source"/);
   assert.match(done, /refuses a G3\.4 `pass` while `checks\.mjs proof <run>`/);
-  assert.match(done, /a merge from the base at Ship\) reruns `verify\.mjs checks --final` \(the suite only with `--full`, on the owner's request: working-defaults §8 T-B1\) at the new HEAD, and `checks\.mjs proof` is clean there before the push/);
+  assert.match(done, /a merge from the base at Ship\) reruns `verify\.mjs checks --final` \(the suite only with `--full`, on the owner's request\) at the new HEAD, and `checks\.mjs proof` is clean there before the push/);
   const limits = phase('Hard limits').split('\n').filter((l) => l.startsWith('- '));
   assert.ok(limits.length >= 6);
   for (const l of limits) assert.match(l, /Prose only|prose only|`[\w./-]+\.mjs[^`]*`/, `a mechanism or "prose only": ${l.slice(0, 60)}`);

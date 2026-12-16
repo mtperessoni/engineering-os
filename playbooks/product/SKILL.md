@@ -28,7 +28,7 @@ Each stage ends with its hand-back table and the next stage named, and:
 3. **Build**, over the combined diff from the base branch to the integration HEAD the owner receives (the shipping HEAD), graded through the bindings and `verify.mjs ids` as `references/build.md` says ([R-PROOF-01]):
    - **P-AC.** Every `REQ` of the phase built maps to a test or acceptance command green at the shipping HEAD, or to the owner's recorded manual check; a `REQ` with neither leaves the bar unmet.
    - **P-DESIGN.** When the build touches a user-facing screen, the parity check of `shared/design-parity.md` is green at the shipping HEAD against the design source the PRD, the TRD or the `design` binding names; with none, "no design source" is said on the plan sheet and in the hand-back.
-   - **P-REGRESSION.** Each `REQ`'s test was red before its change; the related tests, lint, types and build green at the shipping HEAD; the e2e of the touched flows green; the `full_suite` binding once there, every failure also present at the base; one independent review of the combined diff, not only of each wave, with no Critical or High open.
+   - **P-REGRESSION.** Each `REQ`'s test was red before its change; the related tests, lint, types and build green at the shipping HEAD; the e2e of the touched flows green; the touched modules' tests failing only as at the base (working-defaults §8, T-B1); one independent review of the combined diff, not only of each wave, with no Critical or High open.
 
 ## Hard limits
 

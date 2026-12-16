@@ -87,7 +87,7 @@ Every input that was a default (identity, role, tenant, flag state, build, data)
 
 ## 6. N for the final rerun
 
-The tests contract's T-B2 (`$EOS_CORE/docs/standards/working-defaults.md` §8): a reproduction red on every run at the base (two runs or more: a single run cannot tell a deterministic bug from an intermittent one) reruns once at HEAD, headless, at a local build of the fix when the environment cannot deploy it, with the same bound command. An intermittent one (red k of N, k < N), or a fix the diagnosis names as timing (`verify.mjs checks --runs <N>`), reruns max(3, k) times, N of N green, and the run may propose a higher N or a test that forces the race on go-ahead item 4, with its reason (plan 076). A run that ends before the assertion counts toward neither.
+How often the regression reruns at HEAD is the tests contract's T-B2 (`$EOS_CORE/docs/standards/working-defaults.md` §8): no fixed count; an intermittent result, or a fix the diagnosis names as timing, is proved by a test that forces the condition when one can be written, else by the default reruns (`verify.mjs checks --runs <N>`), whose record says what they rule out; a higher N goes on go-ahead item 4 with its reason and runs on the owner's word (plan 076). The reruns are headless, with the same bound command, at a local build of the fix when the environment cannot deploy it.
 
 ## 7. Identities, credentials and media
 

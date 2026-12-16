@@ -90,7 +90,7 @@ test('several runs go side by side and queue only for a single-holder resource',
 // Plan 074 slice 2: QA reuses an earlier base result only in the safe direction; stability N and the judge keep their bar.
 test('QA reuses an earlier base result only where it cannot hide a cause, and Core names no repository fact', T, () => {
   assert.match(read('_shared', 'ac-verify.md'), /passes once, in the final batch at HEAD/);
-  assert.match(read('bug-resolution', 'references', 'reproduction.md'), /reruns max\(3, k\) times/);
+  assert.match(read('bug-resolution', 'references', 'reproduction.md'), /T-B2/); // plan 097 D2: the count is the tests contract's
   const q = read('_shared', 'qa.md');
   assert.match(q, /reuses that result as `shared\/ac-verify\.md` §3 says an earlier result stands/);
   assert.match(read('_shared', 'ac-verify.md'), /only a result that counts the failure as caused by the change stands/);
@@ -105,7 +105,6 @@ test('QA reuses an earlier base result only where it cannot hide a cause, and Co
 // Plan 074 slice 3: machine and product facts come from the project's maps; CI and equivalent records are reused.
 test('install check, wait bound and viewports come from the maps, and CI or equivalent records skip reruns', T, () => {
   assert.match(read('_shared', 'ac-verify.md'), /passes once, in the final batch at HEAD/);
-  assert.match(read('feature-development', 'references', 'tests.md'), /unless a green CI status of this exact commit ran that suite/);
   // Review 2: a base tree stays per run (a shared one would take two builds), and a reused base result can only mark a failure introduced.
   assert.doesNotMatch(read('_shared', 'workspace.md'), /may share one detached tree/);
   const c = read('ticket-tester', 'references', 'checks-and-proofs.md');

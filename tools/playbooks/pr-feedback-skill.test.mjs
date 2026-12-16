@@ -39,7 +39,7 @@ test('the rules that would force the old process name the exception', T, () => {
 test('its contract names the three proof bars, and no rule exempts it from the full suite', T, () => {
   const done = skill().split(/^## /m).find((s) => s.startsWith('Done when')) ?? '';
   for (const bar of ['P-AC', 'P-DESIGN', 'P-REGRESSION']) assert.match(done, new RegExp(`\\*\\*${bar}`), `${bar} in Done when`);
-  assert.match(done, /full_suite/);
+  assert.match(done, /T-B1/); // plan 097: the suite on request is the tests contract's T-B1
   for (const heading of ['Done when', 'Hard limits', 'Gotchas', 'Stops']) assert.match(skill(), new RegExp(`^## ${heading}\\r?$`, 'm'));
   // Plan 085: the full-suite clause lives in R-PROOF-01 (core.md), the process defaults in working-defaults.md.
   const rules = [...['index.md', 'core.md', 'delivery.md'].map((f) => path.join('rules', f)), path.join('docs', 'standards', 'working-defaults.md')]

@@ -23,6 +23,8 @@ Read when the main thread continues you, and not before:
 
 **Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks apply here as if written out.
 
+**Tests.** The tests you write and run keep the boundaries of `$EOS_CORE/docs/standards/working-defaults.md` §8.
+
 **Ledger lines** go to `subagents/build-lines.txt`: each commit's `side_effect`, and a `step` line when the part you were sent ends.
 
 **Acceptance items.**

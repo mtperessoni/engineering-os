@@ -48,7 +48,7 @@ test('Done when: the five outcomes, each proof bar with its tool, and the gate',
   assert.match(done, /`checks\.mjs g1` \(the ledger refuses a G1 pass[^)]*G2 pass/);
   assert.match(done, /\*\*P-AC:\*\*[^\n]*`checks\.mjs ac`/);
   assert.match(done, /\*\*P-DESIGN:\*\*[^\n]*`checks\.mjs design`/);
-  assert.match(done, /\*\*P-REGRESSION:\*\*[^\n]*full suite[^\n]*`checks\.mjs g4`[^\n]*`checks\.mjs review`/);
+  assert.match(done, /\*\*P-REGRESSION:\*\*[^\n]*T-B1[^\n]*`checks\.mjs g4`[^\n]*`checks\.mjs review`/);
   assert.match(done, /refuses a G4 pass unless `checks\.mjs g4` and `checks\.mjs proof`/);
 });
 
