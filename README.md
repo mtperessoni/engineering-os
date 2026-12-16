@@ -10,7 +10,7 @@
 <p align="center"><strong>Own the context. Share the knowledge. Rent the intelligence.</strong></p>
 
 <p align="center">
-  A harness kit for AI-assisted software engineering: rules, playbooks, run records and project knowledge as plain Markdown under git, with proof gates and a loop that turns what real runs show into reviewed changes.
+  An engineering layer over the Claude Code harness: gated playbooks, lazy-loaded project knowledge, proof bars and run records that feed an owner-approved improvement loop.
 </p>
 
 <p align="center">
