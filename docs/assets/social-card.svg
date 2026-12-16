@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="Engineering OS: own the context, share the knowledge, rent the intelligence">
+  <title>Engineering OS</title>
+  <rect width="1280" height="640" fill="#0F172A"/>
+  <rect x="0" y="0" width="1280" height="8" fill="#6366F1"/>
+  <g transform="translate(110 150) scale(2.6)">
+    <path d="M16 78 L64 102 L112 78" fill="none" stroke="#6366F1" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M16 58 L64 82 L112 58" fill="none" stroke="#818CF8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M64 14 L112 38 L64 62 L16 38 Z" fill="#A5B4FC" stroke="#A5B4FC" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M48 38 L59 46 L80 29" fill="none" stroke="#0F172A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+    <text x="470" y="270" font-size="84" font-weight="700" fill="#F8FAFC">Engineering OS</text>
+    <text x="472" y="345" font-size="34" font-weight="500" fill="#A5B4FC">Own the context. Share the knowledge.</text>
+    <text x="472" y="391" font-size="34" font-weight="500" fill="#A5B4FC">Rent the intelligence.</text>
+    <text x="472" y="480" font-size="26" fill="#94A3B8">A harness, evidence-gated playbooks and run artifacts</text>
+    <text x="472" y="518" font-size="26" fill="#94A3B8">that feed an audit-and-eval loop, for AI-assisted engineering.</text>
+  </g>
+</svg>
