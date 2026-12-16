@@ -15,6 +15,7 @@ Read when you write `evidence/G1.md` (§1, §2), the promoted test's record (§3
 - Identity: {env-var name}; role {role}; tenant {id or default}; flags {name: state}
 - Inputs that were defaults: {each, and how it was confirmed | none}
 - Result: {k}/{N} runs red
+- Reported intermittent: {yes | no}
 - Failing assertion: expected {value}, actual {value}; matches the ticket's actual: {yes | no: what differs}
 - Excerpt (at most 5 lines, redacted per contract §4a: method, path pattern, status, body shape):
   {lines}
@@ -32,7 +33,7 @@ Read when you write `evidence/G1.md` (§1, §2), the promoted test's record (§3
 
 **Coverage** has one row per `PRE`, `STEP` and `OBS` item of the intake's Items table; `checks.mjs g1 <run>` reads it against the intake and the spec in `evidence/repro/`. A `STEP` or `OBS` row cites a line of that spec; an `OBS` row says `yes` only when the assertion is the ticket's actual result. A `PRE` value holds every word of the ticket's quote, else it cites the owner's answer that accepted it (an answer line without `assumed: true`). A row that cannot be filled is a fidelity gap: a question to the owner, never a pass.
 
-Every field is filled; a field that does not apply says why ("Build: not run, environment down"). An empty field fails G1. `red` requires the failing assertion to match the ticket's actual value; a red for another reason is a broken test (`reproduction.md` §4), not a status.
+Every field is filled; a field that does not apply says why ("Build: not run, environment down"). An empty field fails G1. `red` requires the failing assertion to match the ticket's actual value; a red for another reason is a broken test (`reproduction.md` §4), not a status. `Reported intermittent` is `yes` when the ticket reports the defect as intermittent or occasional (working-defaults §8 T-B2).
 
 ## 2. The ledger line
 
@@ -47,7 +48,7 @@ Status by record: `red` is `confirmed` (with a forced condition, the claim names
 - Promoted: evidence/repro/{file} -> {tracked path} ({unchanged | form changed: how})
 ```
 
-One `evidence` line, `kind: check`. The `Promoted:` line is the only content: `verify.mjs` and `checks.mjs` read it to find the test. The red at the base, the green at HEAD and the red again after a review fix that changed the test are the regression row of the `verify.mjs checks` block, which reruns them (the first red is E-G1), so no row of this file repeats them. A promoted test that no longer fails at the base for the E-G1 reason is not a regression test; the step reopens the go-ahead.
+One `evidence` line, `kind: check`. The `Promoted:` line is the only content: `verify.mjs` and `checks.mjs` read it to find the test. The red at the base, the green at HEAD and the red again after a review fix that changed the test are the regression row of the `verify.mjs checks` block (the red at the base is E-G1's, working-defaults §8 T-B3), so no row of this file repeats them. A promoted test that no longer fails at the base for the E-G1 reason is not a regression test; the step reopens the go-ahead.
 
 ## 4. `evidence/final.md`: the final verification
 

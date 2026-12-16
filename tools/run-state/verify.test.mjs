@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { resolveCmd, finalBatch, readBatches, readAreas, areasReached, verifyChecks, verifySuite, blockProblems, headProblems, shellExec, defaultShell, fill, testIds, tscIds, lintIds, totalOf, isMain, verifySuiteRecord, killTree } from './verify.mjs';
+import * as V from './verify.mjs';
 import { g4Problems } from './checks.mjs';
 import { proofCheck } from './proof.mjs';
 import { readLedger } from './ledger.mjs';
@@ -67,19 +68,33 @@ const KNOWN = ['runner', 'linter', 'tsc --noEmit', 'builder'];
  *  known runner with no answer exits 0; any other command throws, so nothing passes by accident. */
 function fakeExec(answers = {}) {
   const calls = [];
-  const exec = (cmd, { cwd }) => {
-    calls.push({ cmd, cwd });
+  const exec = (cmd, { cwd, timeoutMs } = {}) => {
+    calls.push({ cmd, cwd, timeoutMs });
     if (cmd === 'git rev-parse HEAD') return { code: 0, out: `${typeof answers.head === 'function' ? answers.head(cwd) : answers.head ?? HEAD}\n` };
     if (cmd.startsWith('git diff --name-only --diff-filter=M')) return { code: 0, out: `${(answers.modified ?? []).join('\n')}\n` };
-    if (cmd.startsWith('git diff --name-only')) return { code: 0, out: `${(answers.diff ?? ['src/cart/cart.ts', TEST]).join('\n')}\n` };
-    if (cmd === 'git ls-files') return { code: 0, out: `${walk(cwd).join('\n')}\n` };
+    if (cmd.startsWith('git diff --name-only')) return { code: 0, out: `${((typeof answers.diff === 'function' ? answers.diff(cmd) : answers.diff) ?? ['src/cart/cart.ts', TEST]).join('\n')}\n` };
+    if (cmd === 'git ls-files') {
+      // A file `git status` reports untracked (`?? <path>`) is not tracked (plan 098 review N3).
+      const st = typeof answers.status === 'function' ? answers.status() : answers.status ?? '';
+      const untracked = new Set(st.split('\n').filter((l) => l.startsWith('?? ')).map((l) => l.slice(3).trim()));
+      return { code: 0, out: `${walk(cwd).filter((f) => !untracked.has(f)).join('\n')}\n` };
+    }
+    if (cmd.startsWith('git ls-tree -r --name-only HEAD --')) {
+      // HEAD's tree holds every file in the tree except those `git status` reports untracked and those `notAtHead` names (an
+      // ignored file, which status never shows; review round 4). `lsTree` overrides the answer (a git failure).
+      if (answers.lsTree) return typeof answers.lsTree === 'function' ? answers.lsTree(cmd) : answers.lsTree;
+      const st = typeof answers.status === 'function' ? answers.status() : answers.status ?? '';
+      const gone = new Set([...st.split('\n').filter((l) => l.startsWith('?? ')).map((l) => l.slice(3).trim()), ...(answers.notAtHead ?? [])]);
+      const asked = [...cmd.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+      return { code: 0, out: `${asked.filter((p) => fs.existsSync(path.join(cwd, p)) && !gone.has(p)).join('\n')}\n` };
+    }
     if (cmd.startsWith('git rev-list --count')) return { code: 0, out: `${typeof answers.ahead === 'function' ? answers.ahead(cmd, cwd) : answers.ahead ?? '1'}\n` };
     if (cmd.startsWith('git log -1 --format=%ct')) return { code: 0, out: `${answers.ct ?? '1000'}\n` };
     if (cmd === 'git diff HEAD') return { code: 0, out: answers.wdiff ?? '' };
     if (cmd === 'git rev-parse HEAD^{tree}') return { code: 0, out: `${answers.tree ?? 'TREE1'}\n` };
     if (cmd.startsWith('git status --porcelain')) return { code: 0, out: typeof answers.status === 'function' ? answers.status() : answers.status ?? '' };
     for (const [k, v] of Object.entries(answers)) {
-      if (['head', 'diff', 'modified', 'ahead', 'ct', 'status', 'wdiff', 'tree'].includes(k)) continue;
+      if (['head', 'diff', 'modified', 'ahead', 'ct', 'status', 'wdiff', 'tree', 'lsTree', 'notAtHead'].includes(k)) continue;
       const [part, where] = k.split('@');
       if (cmd.includes(part) && (!where || cwd.endsWith(where))) return typeof v === 'function' ? v(cmd, cwd) : v;
     }
@@ -89,6 +104,14 @@ function fakeExec(answers = {}) {
   return { exec, calls };
 }
 
+/** Plan 098 D5 (review H3): a runner start that shows, for each spec in its command, a test that ran and passed. */
+const KITPASS = (cmd) => ({ code: 0, out: `${cmd.split(' ').filter((x) => /\.spec\.ts$/.test(x)).map((x) => `  ✓  [regression] › ${x}:1:1 › case`).join('\n')}\n` });
+/** A Playwright list output for the specs of a command: the named ones fail, the others pass, each on its own line. */
+const pwOut = (...bad) => (cmd) => {
+  const specs = cmd.split(' ').filter((x) => /\.spec\.ts$/.test(x));
+  const n = specs.filter((sp) => bad.includes(sp)).length;
+  return { code: n ? 1 : 0, out: `${specs.map((sp) => (bad.includes(sp) ? `  1) [chromium] › ${sp}:3:1 › case` : `  ✓  1 [chromium] › ${sp}:3:1 › case`)).join('\n')}\n${n ? `  ${n} failed\n` : ''}` };
+};
 const RED_AT_BASE = { [`runner ${TEST}@base`]: { code: 1, out: `FAIL ${TEST} > keeps rows\nExpected: 4\nReceived: 1\n` } };
 const checks = (f, exec, extra = {}) => verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec, outDir: tmp(), ...extra });
 const atHead = () => HEAD;
@@ -171,7 +194,7 @@ test('checks: all green writes the block of evidence/final.md with every row, Bu
   assert.deepEqual(r.problems, []);
   const fin = finalOf(f.run);
   assert.match(fin, new RegExp(`<!-- verify:begin repo=fe head=${H12} clean -->`));
-  assert.match(fin, /\| Regression test \| runner src\/cart\/cart\.test\.ts \| pass \| red at the base bbbbbbbbbbbb \(1\/1, G1's assertion\); 1\/1 green at HEAD \|/);
+  assert.match(fin, /\| Regression test \| runner src\/cart\/cart\.test\.ts \| pass \| red at the base bbbbbbbbbbbb \(1\/1, G1's assertion\); 1\/1 green at HEAD; 1 run at HEAD: G1's red is deterministic \(T-B2\); a timing fix takes --runs \|/);
   assert.match(fin, /\| Type check \| tsc --noEmit \| pass \|/);
   assert.match(fin, /\| Lint \| linter src\/cart\/cart\.ts src\/cart\/cart\.test\.ts \| pass \|/);
   assert.match(fin, /\| Build \| builder \| pass \| exit 0 \|/);
@@ -231,9 +254,12 @@ test('checks: the related tests are every test that imports a touched file (step
   assert.deepEqual(checks(f, exec).problems, []);
   const related = calls.find((c) => c.cmd.startsWith('runner ') && c.cmd.includes('totals'));
   assert.ok(related, 'the importer by alias ran');
-  assert.match(related.cmd, /src\/cart\/cart\.test\.ts/, 'the importer by a relative path and the changed test ran');
+  // Plan 098 E6: the changed test (an importer by a relative path) ran green at HEAD as the regression test in this call, so
+  // the Related row names it as covered instead of running it a second time.
+  assert.ok(calls.some((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(f.tree)), 'the importer by a relative path and the changed test ran');
   assert.doesNotMatch(related.cmd, /menu\.test/, 'a test that imports no touched file did not');
-  assert.match(finalOf(f.run), /\| Related tests \| runner [^|]*totals\.test\.ts[^|]* \| pass \| exit 0; 2 test files \|/);
+  assert.doesNotMatch(related.cmd, /cart\.test\.ts/, 'not twice in one call');
+  assert.match(finalOf(f.run), /\| Related tests \| runner src\/cart\/totals\.test\.ts \| pass \| exit 0; 1 test files; 1 covered in this call: src\/cart\/cart\.test\.ts \(Regression test\) \|/);
 });
 
 test('checks: a failing build fails its row; an unbound build is not run, which G4 lets through', T, () => {
@@ -271,7 +297,7 @@ test('checks: a command that still holds a placeholder is refused, never run', T
 });
 
 test('checks: failures compare by test ID, full tsc error and lint ID, each against its own kind in the baseline', T, () => {
-  const relFail = (out) => ({ ...RED_AT_BASE, ...DIRTY, [`runner ${TEST} src/cart/totals.test.ts@tree`]: { code: 1, out } });
+  const relFail = (out) => ({ ...RED_AT_BASE, ...DIRTY, ['runner src/cart/totals.test.ts@tree' /* plan 098 E6: the regression test is not rerun in Related */]: { code: 1, out } });
   // A new failing test in a file that already failed at the base is new.
   const known = fixture({ ledger: [BASELINE(['src/cart/totals.test.ts > sums'])] });
   assert.deepEqual(checks(known, fakeExec(relFail('FAIL src/cart/totals.test.ts > sums\n')).exec).problems, []);
@@ -546,7 +572,7 @@ test('isMain matches the script path with spaces and escapes in its URL', T, () 
 // Review round 2 (plan 073 slice 3).
 test('a non-zero exit fails when the runner counts more failures than it names, even with every named one in the baseline', T, () => {
   const f = fixture({ ledger: [BASELINE(['src/cart/totals.test.ts > sums', "src/a.ts: TS2322: X"])] });
-  const rel = (out) => checks(f, fakeExec({ ...RED_AT_BASE, ...DIRTY, [`runner ${TEST} src/cart/totals.test.ts@tree`]: { code: 1, out } }).exec).problems.join('\n');
+  const rel = (out) => checks(f, fakeExec({ ...RED_AT_BASE, ...DIRTY, ['runner src/cart/totals.test.ts@tree' /* plan 098 E6: the regression test is not rerun in Related */]: { code: 1, out } }).exec).problems.join('\n');
   assert.equal(rel('FAIL src/cart/totals.test.ts > sums\n Tests  1 failed | 3 passed\n'), '', 'the total matches the named failures');
   assert.match(rel('FAIL src/cart/totals.test.ts > sums\n Tests  2 failed | 3 passed\n'), /Related tests: the runner counts 2 failures, 1 named/);
   assert.match(rel('FAIL src/cart/totals.test.ts > sums\n Tests  1 failed | 3 passed\n Errors  1 error\n'), /Related tests: the runner counts 2 failures, 1 named/, 'a vitest unhandled error');
@@ -640,7 +666,7 @@ test('a repository with no worktree is skipped only with no fix_branch, no commi
 test('with no runner total, every strict FAIL line must name a test; IDs keep their repeats (test.each)', T, () => {
   assert.deepEqual(testIds('FAIL src/a.test.ts > adds 1\nFAIL src/a.test.ts > adds 1\n'), ['src/a.test.ts > adds 1', 'src/a.test.ts > adds 1']);
   const f = fixture({ ledger: [BASELINE(['src/cart/totals.test.ts > sums'])] });
-  const rel = (out) => checks(f, fakeExec({ ...RED_AT_BASE, [`runner ${TEST} src/cart/totals.test.ts@tree`]: { code: 1, out } }).exec).problems.join('\n');
+  const rel = (out) => checks(f, fakeExec({ ...RED_AT_BASE, ['runner src/cart/totals.test.ts@tree' /* plan 098 E6: the regression test is not rerun in Related */]: { code: 1, out } }).exec).problems.join('\n');
   assert.match(rel('FAIL src/cart/totals.test.ts > sums\nFAIL  Unhandled error in setup\n'), /Related tests: 1 FAIL line names no test/);
   assert.equal(rel('FAIL src/cart/totals.test.ts > sums\n'), '');
   assert.equal(rel('FAIL src/cart/totals.test.ts > sums\nFAIL src/cart/totals.test.ts > sums\nTests: 2 failed, 1 passed\n'), '', 'two cases of one test.each, both in the baseline');
@@ -787,7 +813,7 @@ test('checks: the regression\'s red at the base is G1\'s when the test file is u
   const r = checks(f, fx.exec);
   assert.deepEqual(r.problems, []);
   assert.ok(!baseRuns(fx, f), 'no run at the base');
-  assert.match(finalOf(f.run), /\| Regression test \| runner [^|]* \| pass \| red at the base bbbbbbbbbbbb \(reused G1: 3\/3 red, G1's assertion\); 1\/1 green at HEAD \|/);
+  assert.match(finalOf(f.run), /\| Regression test \| runner [^|]* \| pass \| red at the base bbbbbbbbbbbb \(reused G1: 3\/3 red, G1's assertion\); 1\/1 green at HEAD; 1 run at HEAD: G1's red is deterministic \(T-B2\); a timing fix takes --runs \|/);
   assert.ok(r.notes.some((n) => /^reused G1's red at the base/.test(n)), r.notes.join('|'));
   // A changed test file, another base SHA, or a --failure G1 does not hold: the base runs.
   const changed = withRepro(SHORT, 'other\n'); const cx = fakeExec(RED_AT_BASE); checks(changed, cx.exec);
@@ -883,10 +909,18 @@ test('checks (change mode): no touched-flow spec listed, or an unbound e2e runne
   changeChecks(none, fakeExec().exec);
   verifySuite({ run: none.run, repo: 'fe', project: none.projectFile, exec: fakeExec().exec, outDir: tmp() });
   assert.match(blockProblems(finalOf(none.run), { mode: 'change' }).join('\n'), /Touched-flow e2e \(fe\) was not run: no touched-flow spec listed: pass --e2e <list>/);
+  // Plan 098 W7: a spec listed for a runner that is not bound is a malformed call, refused before any check runs.
   const unbound = changeFixture({ project: PROJECT, e2e: ['e2e/orders.spec.ts'] });
-  const r = changeChecks(unbound, fakeExec().exec);
+  const ux = fakeExec();
+  const ur = changeChecks(unbound, ux.exec);
+  assert.match(ur.problems.join('\n'), /Spec e2e\/orders\.spec\.ts: its runner is not bound \(no e2e bound\)/);
+  assert.equal(ranTools(ux.calls).length, 0, 'nothing ran');
+  assert.equal(fs.existsSync(path.join(unbound.run, 'evidence', 'final.md')), false, 'no record written');
+  // No spec listed: the unbound runner is the touched-flow row's not run, as before.
+  const bare = changeFixture({ project: PROJECT });
+  const r = changeChecks(bare, fakeExec().exec);
   assert.match(r.notes.join('\n'), /Touched-flow e2e: not run: no e2e bound/);
-  assert.match(blockProblems(finalOf(unbound.run), { mode: 'change' }).join('\n'), /Touched-flow e2e \(fe\) was not run: no e2e bound/);
+  assert.match(blockProblems(finalOf(bare.run), { mode: 'change' }).join('\n'), /Touched-flow e2e \(fe\) was not run: no e2e bound/);
   const off = changeFixture({ project: PROJECT.replace('  full_suite: "runner --all"\n', '  full_suite: "runner --all"\n  e2e: { kind: none }\n') });
   changeChecks(off, fakeExec().exec);
   verifySuite({ run: off.run, repo: 'fe', project: off.projectFile, exec: fakeExec().exec, outDir: tmp() });
@@ -911,7 +945,9 @@ test('checks (change mode): a spec command that does not take the spec\'s path f
   const { exec, calls } = fakeExec({ 'npm run e2e:smoke': { code: 0, out: '' } });
   const r = changeChecks(f, exec, { e2eCmd: 'npm run e2e:smoke' });
   assert.match(r.problems.join('\n'), /Spec e2e\/orders\.parity\.spec\.ts: the command does not take the spec's path \(<path>\)/);
-  assert.doesNotMatch(finalOf(f.run), /\| Spec e2e\/orders\.parity\.spec\.ts \|[^\n]*\| pass \|/);
+  // Plan 098 W7: the call is refused before any check runs, so no record is written at all.
+  const fin = path.join(f.run, 'evidence', 'final.md');
+  assert.equal(fs.existsSync(fin), false, 'no record written');
   assert.equal(calls.filter((c) => c.cmd.startsWith('npm run e2e:smoke')).length, 0, 'nothing runs');
 });
 
@@ -1025,15 +1061,16 @@ test('--only-failed: also reruns the regression specs of the areas a given diff 
   const kit = kitWithSpecs();
   changeChecks(f, fakeExec({ 'browser-run': e2eFails('e2e/b.spec.ts') }).exec);
   const changes = put(f.root, 'changed.txt', 'src/jobs/row.ts\nsrc/other/x.ts\n');
-  const fx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, 'scripts/run.mjs': { code: 0, out: '' } });
+  const fx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, 'scripts/run.mjs': KITPASS });
   const r = rerun(f, fx.exec, { kit, changed: changes });
   const ran = fx.calls.filter((c) => c.cmd.startsWith('browser-run') || c.cmd.startsWith('node scripts/run.mjs')).map((c) => c.cmd);
-  assert.deepEqual(ran, ['browser-run e2e/b.spec.ts', 'node scripts/run.mjs specs/regression/jobs/job-drawer.spec.ts', 'node scripts/run.mjs specs/regression/jobs/list.spec.ts']);
+  // Plan 098 D5 (W1): the kit's runner takes both area specs in one start.
+  assert.deepEqual(ran, ['browser-run e2e/b.spec.ts', 'node scripts/run.mjs specs/regression/jobs/job-drawer.spec.ts specs/regression/jobs/list.spec.ts']);
   assert.match(r.notes.join('\n'), /areas reached by the diff: jobs; unmapped: src\/other\/x\.ts/);
   // The same through a diff base: git names the changed files.
   const g = batchFx();
   changeChecks(g, fakeExec({ 'browser-run': e2eFails('e2e/a.spec.ts') }).exec);
-  const gx = fakeExec({ diff: ['src/menu/menu.ts'], 'browser-run': { code: 0, out: '' }, 'scripts/run.mjs': { code: 0, out: '' } });
+  const gx = fakeExec({ diff: ['src/menu/menu.ts'], 'browser-run': { code: 0, out: '' }, 'scripts/run.mjs': KITPASS });
   rerun(g, gx.exec, { kit, diffBase: 'origin/main' });
   assert.ok(gx.calls.some((c) => c.cmd === 'git diff --name-only origin/main HEAD'));
   assert.ok(gx.calls.some((c) => c.cmd === 'node scripts/run.mjs specs/regression/menu/menu.spec.ts'));
@@ -1050,12 +1087,13 @@ test('--final: every listed spec, the touched areas\' regression specs and the s
   const f = batchFx();
   const kit = kitWithSpecs();
   put(f.tree, 'src/jobs/row.ts', 'export const r = 1;\n');
-  const fx = fakeExec({ diff: ['src/jobs/row.ts'], 'browser-run': { code: 0, out: '1 passed\n' }, 'scripts/run.mjs': { code: 0, out: '' } });
+  const fx = fakeExec({ diff: ['src/jobs/row.ts'], 'browser-run': { code: 0, out: '1 passed\n' }, 'scripts/run.mjs': KITPASS });
   const r = changeChecks(f, fx.exec, { final: true, full: true, kit });
   assert.deepEqual(r.problems, []);
   const ran = fx.calls.filter((c) => c.cmd.startsWith('browser-run')).map((c) => c.cmd.replace(/^browser-run /, ''));
   assert.equal(ran.length, 3, 'the 3 listed specs, each once, in the tree');
-  assert.equal(fx.calls.filter((c) => c.cmd.startsWith('node scripts/run.mjs')).length, 2, 'the 2 regression specs of the touched area, once each, in the kit');
+  assert.equal(fx.calls.filter((c) => c.cmd.startsWith('node scripts/run.mjs')).length, 1, 'the 2 regression specs of the touched area, once each, in the kit, in one runner start (plan 098 D5)');
+  assert.match(fx.calls.find((c) => c.cmd.startsWith('node scripts/run.mjs')).cmd, /job-drawer\.spec\.ts specs\/regression\/jobs\/list\.spec\.ts$/);
   assert.equal(fx.calls.filter((c) => c.cmd === 'runner --all').length, 1, 'the suite runs once');
   const fin = finalBatch(f.run, 'fe', HEAD);
   assert.equal(fin.ok, true);
@@ -1181,7 +1219,9 @@ test('--final again at the exact state of a final batch that is green and only w
   put(g.tree, 'e2e/b.spec.ts', '// edited\n');
   const edited = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
   changeChecks(g, edited.exec, { final: true, full: true });
-  assert.equal(edited.calls.filter((x) => x.cmd.startsWith('browser-run')).length, 3);
+  // Plan 098 D1 supersedes plan 079 B3 (owner, 2026-12-16): the edited spec runs; the two unchanged ones stand at this state.
+  assert.deepEqual(edited.calls.filter((x) => x.cmd.startsWith('browser-run')).map((x) => x.cmd), ['browser-run e2e/b.spec.ts']);
+  assert.deepEqual(readBatches(g.run, 'fe').at(-1).reused.map((x) => x.spec), ['e2e/a.spec.ts', 'e2e/c.spec.ts']);
 });
 
 // Review of plan 082 (round 1): the hold stands only on equality, and "infra" only on positive evidence of a launch error.
@@ -1200,7 +1240,10 @@ test('review C1: a batch recorded after the held final batch (a flake seen since
   const [held] = readBatches(f.run, 'fe');
   fs.appendFileSync(path.join(f.run, 'evidence', 'proof-batches.jsonl'), `${JSON.stringify({ ...held, id: 'fe-batch-2', kind: 'only-failed', suite: undefined, green: false, flaky: ['e2e/a.spec.ts'] })}\n`);
   assert.deepEqual(readBatches(f.run, 'fe').at(-1).flaky, ['e2e/a.spec.ts'], 'the later batch saw a flake at this tree');
-  assert.equal(specRunsOf(finalAgain(f)), 3, 'not held: the final batch runs again');
+  // Plan 098 D1 supersedes plan 079 B3 (owner, 2026-12-16): not held, so a new final batch is recorded; the flaky spec runs, the
+  // two specs green at this state stand.
+  assert.equal(specRunsOf(finalAgain(f)), 1, 'not held: the final batch runs again, the flaky spec in it');
+  assert.equal(readBatches(f.run, 'fe').at(-1).kind, 'final');
   assert.deepEqual(readBatches(f.run, 'fe').at(-1).flaky, ['e2e/a.spec.ts'], 'and carries the flake');
 });
 
@@ -1220,7 +1263,13 @@ test('review H2/M1: a failed row of the block (lint, type check, build) at this 
   const text = finalOf(f.run).replace(/(\| Lint \| [^|]* \| )pass( \|)/, '$1fail$2');
   assert.notEqual(text, finalOf(f.run), 'the fixture has a Lint row to fail');
   fs.writeFileSync(path.join(f.run, 'evidence', 'final.md'), text);
-  assert.equal(specRunsOf(finalAgain(f)), 3);
+  // Plan 098 D1 supersedes plan 079 B3 (owner, 2026-12-16): the hold stops (a second final batch is recorded and the Lint row
+  // runs again), while the specs green at this exact state stand, each named.
+  const fx = finalAgain(f);
+  assert.equal(readBatches(f.run, 'fe').length, 2, 'the hold stopped: a new final batch');
+  assert.ok(fx.calls.some((x) => x.cmd.startsWith('linter')), 'the failed row runs again');
+  assert.equal(specRunsOf(fx), 0);
+  assert.equal(readBatches(f.run, 'fe').at(-1).reused.length, 3);
 });
 
 test('review C2: a run that timed out or was interrupted is a failure of the spec, never infra; infra needs a launch-error message or a zero total', T, () => {
@@ -1352,7 +1401,9 @@ test('review 1 (3): --final without lists takes the specs of the earlier batches
   const fx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
   const r = changeChecks(f, fx.exec, { final: true, e2e: undefined, specs: undefined });
   assert.deepEqual(r.problems, []);
-  for (const s of BSPECS) assert.equal(runsOf(fx, s).length, 1, `${s} is in the final batch`);
+  // Plan 098 D1 supersedes plan 079 B3 (owner, 2026-12-16): each is in the final batch, standing from the green batch at this state.
+  for (const s of BSPECS) assert.equal(runsOf(fx, s).length, 0, `${s} stands from fe-batch-1`);
+  for (const s of BSPECS) assert.ok(r.notes.some((n) => n.startsWith(`reused Spec ${s}: green in fe-batch-1`)), s);
   const fin = finalBatch(f.run, 'fe', HEAD);
   assert.deepEqual(Object.keys(fin.record.specs).sort(), BSPECS);
   assert.equal(fin.ok, true);
@@ -1362,11 +1413,12 @@ test('review 1 (4, 6): kit area specs run through the kit\'s own command in the 
   const f = batchFx();
   const kit = kitWithSpecs();
   put(f.tree, 'src/jobs/row.ts', 'export const r = 1;\n');
-  const fx = fakeExec({ diff: ['src/jobs/row.ts'], 'browser-run': { code: 0, out: '1 passed\n' }, 'scripts/run.mjs': { code: 0, out: '1 passed\n' } });
+  const fx = fakeExec({ diff: ['src/jobs/row.ts'], 'browser-run': { code: 0, out: '1 passed\n' }, 'scripts/run.mjs': KITPASS });
   const r = changeChecks(f, fx.exec, { final: true, kit });
   assert.deepEqual(r.problems, []);
   const kitCalls = fx.calls.filter((c) => c.cmd.startsWith(KITRUN));
-  assert.deepEqual(kitCalls.map((c) => c.cmd), [`${KITRUN} specs/regression/jobs/job-drawer.spec.ts`, `${KITRUN} specs/regression/jobs/list.spec.ts`]);
+  // Plan 098 D5 (W1): both area specs in one runner start of the kit.
+  assert.deepEqual(kitCalls.map((c) => c.cmd), [`${KITRUN} specs/regression/jobs/job-drawer.spec.ts specs/regression/jobs/list.spec.ts`]);
   assert.ok(kitCalls.every((c) => path.resolve(c.cwd) === path.resolve(kit)), 'in the kit folder');
   assert.equal(fx.calls.filter((c) => c.cmd.startsWith('browser-run')).length, 3, 'the tree\'s runner runs only the tree\'s specs');
   // --kit-cmd names another kit command.
@@ -1378,7 +1430,7 @@ test('review 1 (4, 6): kit area specs run through the kit\'s own command in the 
   // A relative --kit.
   const h = batchFx();
   put(h.tree, 'src/jobs/row.ts', 'x\n');
-  const hx = fakeExec({ diff: ['src/jobs/row.ts'], 'browser-run': { code: 0, out: '' }, 'scripts/run.mjs': { code: 0, out: '' } });
+  const hx = fakeExec({ diff: ['src/jobs/row.ts'], 'browser-run': { code: 0, out: '' }, 'scripts/run.mjs': KITPASS });
   const here = process.cwd();
   process.chdir(path.dirname(kit));
   try { changeChecks(h, hx.exec, { final: true, kit: path.basename(kit) }); } finally { process.chdir(here); }
@@ -1387,7 +1439,7 @@ test('review 1 (4, 6): kit area specs run through the kit\'s own command in the 
   const k = batchFx();
   put(k.tree, 'src/jobs/row.ts', 'x\n');
   changeChecks(k, fakeExec({ diff: ['src/jobs/row.ts'], 'browser-run': { code: 0, out: '' }, 'scripts/run.mjs': { code: 1, out: 'FAIL\n' } }).exec, { final: true, kit });
-  const kx = fakeExec({ 'scripts/run.mjs': { code: 0, out: '' } });
+  const kx = fakeExec({ 'scripts/run.mjs': KITPASS });
   rerun(k, kx.exec, { kit });
   assert.ok(kx.calls.filter((c) => c.cmd.startsWith(KITRUN)).length >= 1 && kx.calls.filter((c) => c.cmd.startsWith(KITRUN)).every((c) => path.resolve(c.cwd) === path.resolve(kit)));
 });
@@ -1395,20 +1447,23 @@ test('review 1 (4, 6): kit area specs run through the kit\'s own command in the 
 test('review 1 (5): a deleted file still reaches its area', T, () => {
   const f = batchFx();
   const kit = kitWithSpecs();
-  const fx = fakeExec({ diff: ['src/jobs/gone.ts'], 'browser-run': { code: 0, out: '' }, 'scripts/run.mjs': { code: 0, out: '' } }); // gone.ts is not in the tree
+  const fx = fakeExec({ diff: ['src/jobs/gone.ts'], 'browser-run': { code: 0, out: '' }, 'scripts/run.mjs': KITPASS }); // gone.ts is not in the tree
   const r = changeChecks(f, fx.exec, { final: true, kit });
   assert.match(r.notes.join('\n'), /areas reached by the diff: jobs/);
-  assert.equal(fx.calls.filter((c) => c.cmd.startsWith(KITRUN)).length, 2);
+  assert.equal(fx.calls.filter((c) => c.cmd.startsWith(KITRUN)).length, 1, 'both area specs in one runner start (plan 098 D5)');
 });
 
-test('review 1 (7): --final reruns every spec (no reuse of a green row at the same clean HEAD) and the suite once; only a process still up holds the suite back', T, () => {
+// Plan 098 D1 supersedes plan 079 B3 (owner, 2026-12-16): the final batch no longer reruns a spec green at the same HEAD and
+// tracked state; it names each one it lets stand.
+test('review 1 (7): --final lets a spec green at the same HEAD and tracked state stand, named (plan 098 D1), and runs the suite once; only a process still up holds the suite back', T, () => {
   const f = batchFx();
   const green = { 'browser-run': { code: 0, out: '1 passed\n' } };
   changeChecks(f, fakeExec(green).exec);
   const fx = fakeExec(green);
   const r = changeChecks(f, fx.exec, { final: true, full: true });
   assert.deepEqual(r.problems, []);
-  for (const s of BSPECS) assert.equal(runsOf(fx, s).length, 1, `${s} reruns in the final batch`);
+  for (const s of BSPECS) assert.equal(runsOf(fx, s).length, 0, `${s} stands in the final batch`);
+  assert.deepEqual(finalBatch(f.run, 'fe', HEAD).record.reused, BSPECS.map((spec) => ({ spec, from: 'fe-batch-1' })));
   assert.equal(fx.calls.filter((c) => c.cmd === 'runner --all').length, 1, 'the suite runs once, inside --final');
   // Any other failure of the suite command is an error, never a pending batch.
   const g = batchFx();
@@ -1472,11 +1527,12 @@ test('review 2 (M2): --only-failed after a kit spec failed uses the kit folder t
   put(f.tree, 'src/jobs/row.ts', 'x\n');
   changeChecks(f, fakeExec({ diff: ['src/jobs/row.ts'], 'browser-run': { code: 0, out: '' }, 'scripts/run.mjs': { code: 1, out: 'FAIL\n' } }).exec, { final: true, kit });
   assert.equal(readBatches(f.run, 'fe').at(-1).kit, path.resolve(kit));
-  const fx = fakeExec({ 'scripts/run.mjs': { code: 0, out: '' } });
+  const fx = fakeExec({ 'scripts/run.mjs': KITPASS });
   const r = rerun(f, fx.exec); // no --kit
   assert.deepEqual(r.problems, []);
   const ran = fx.calls.filter((c) => c.cmd.startsWith(KITRUN));
-  assert.equal(ran.length, 2);
+  assert.equal(ran.length, 1, 'the two failed kit specs in one runner start (plan 098 D5)');
+  assert.match(ran[0].cmd, /job-drawer\.spec\.ts specs\/regression\/jobs\/list\.spec\.ts$/);
   assert.ok(ran.every((c) => path.resolve(c.cwd) === path.resolve(kit)), 'in the recorded kit folder');
   // A record with no kit folder (made before) asks for --kit, never crashes.
   const g = batchFx();
@@ -1673,7 +1729,9 @@ test('plan 096 T-B1: a final batch waiting for the suite holds only when the sui
   assert.match(finalBatch(f.run, 'fe', HEAD).reason, /runs on request only \(plan 096 T-B1\): rerun `verify\.mjs checks --final`/);
   const again = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
   changeChecks(f, again.exec, { final: true });
-  assert.equal(again.calls.filter((x) => x.cmd.startsWith('browser-run')).length, 3, 'the specs ran again');
+  // Plan 098 D1 supersedes plan 079 B3 (owner, 2026-12-16): not held, a new final batch is recorded; its specs stand at this state.
+  assert.equal(again.calls.filter((x) => x.cmd.startsWith('browser-run')).length, 0, 'the specs stand, named');
+  assert.equal(readBatches(f.run, 'fe').length, 2, 'a new final batch is recorded');
   assert.equal(finalBatch(f.run, 'fe', HEAD).ok, true, 'a final batch with no suite is the proof');
 });
 
@@ -1699,17 +1757,29 @@ test('plan 096 T-B2: a G1 red on every run is rerun once at HEAD; an intermitten
   const fx = fakeExec(RED_AT_BASE);
   checks(det, fx.exec);
   assert.equal(fx.calls.filter((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(det.tree)).length, 1);
-  assert.match(finalOf(det.run), /\| Regression test \| [^|]* \| pass \| [^|]*; 1\/1 green at HEAD \|/);
+  assert.match(finalOf(det.run), /\| Regression test \| [^|]* \| pass \| [^|]*; 1\/1 green at HEAD; 1 run at HEAD: G1's red is deterministic \(T-B2\); a timing fix takes --runs \|/);
   const flaky = fixture({ ledger: [BASELINE()], g1: '# G1 K-1\n- Test: evidence/repro/cart.repro.test.ts; command as bound: runner\n- Result: 2/5 runs red\n- Failing assertion: expected 4, actual 1; matches the ticket\'s actual: yes\n- Status: red\n' });
   const fy = fakeExec(RED_AT_BASE);
   checks(flaky, fy.exec);
   assert.equal(fy.calls.filter((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(flaky.tree)).length, 3);
-  // S5 review M8 and plan 095's single runs: 1/1 cannot tell a deterministic bug from an intermittent one, so it keeps max(3, k).
+  // Plan 098 T-B2 (E2): a 1/1 red for the reported reason is the defect found, deterministic unless G1, the ticket or the
+  // diagnosis says otherwise, so one green run at HEAD proves the fix (it was max(3, k) under plan 096).
   const single = fixture({ ledger: [BASELINE()], g1: '# G1 K-1\n- Test: evidence/repro/cart.repro.test.ts; command as bound: runner\n- Result: 1/1 runs red\n- Failing assertion: expected 4, actual 1; matches the ticket\'s actual: yes\n- Status: red\n' });
   const fs1 = fakeExec(RED_AT_BASE);
   checks(single, fs1.exec);
-  assert.equal(fs1.calls.filter((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(single.tree)).length, 3);
+  assert.equal(fs1.calls.filter((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(single.tree)).length, 1);
   assert.doesNotThrow(() => checks(fixture({ ledger: [BASELINE()] }), fakeExec(RED_AT_BASE).exec, { runs: '1' }));
+  // Plan 098 T-B2 (review L1): an N of 1 the tool derived is said in the row, with how a timing fix gets more runs; an N the
+  // go-ahead gives (--runs), or one an intermittent red sets, says nothing of it. G4 reads the row green.
+  assert.ok(finalOf(single.run).includes(`1/1 green at HEAD${V.ONE_RUN} |`), finalOf(single.run));
+  assert.equal(V.ONE_RUN, "; 1 run at HEAD: G1's red is deterministic (T-B2); a timing fix takes --runs");
+  assert.deepEqual(g4Problems(single.run, { headOf: atHead }), []);
+  const given = fixture({ ledger: [BASELINE()] });
+  checks(given, fakeExec(RED_AT_BASE).exec, { runs: '1' });
+  assert.match(finalOf(given.run), /; 1\/1 green at HEAD \|/);
+  assert.doesNotMatch(finalOf(flaky.run), /1 run at HEAD/);
+  // The row stands on a second call with the note in it.
+  assert.ok(checks(single, fakeExec(RED_AT_BASE).exec).reused.some((x) => x.check === 'Regression test'));
 });
 
 test('plan 096 T-B1: --final records the batch with no suite by default; --full runs the suite once in it', T, () => {
@@ -1725,4 +1795,418 @@ test('plan 096 T-B1: --final records the batch with no suite by default; --full 
   changeChecks(g, gx.exec, { final: true, full: true });
   assert.equal(gx.calls.filter((c) => c.cmd === 'runner --all').length, 1);
   assert.deepEqual(finalBatch(g.run, 'fe', HEAD).record.suite, { status: 'pass' });
+});
+
+// Plan 098: every test result once, for the purpose it serves. Each test below fails at 4e72f0e (the tool before plan 098).
+const G1_AT = (matches, extra = '') => `# G1 K-1\n- Test: evidence/repro/cart.repro.test.ts; command as bound: runner\n- Build: ${SHORT}\n- Result: 1/1 runs red\n- Failing assertion: expected 4, actual 1; matches the ticket's actual: ${matches}\n- Status: red${extra}\n`;
+const atBase = (fx, g) => fx.calls.some((c) => c.cmd === `runner ${TEST}` && c.cwd === g.base);
+const atTree = (fx, g) => fx.calls.filter((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(g.tree)).length;
+
+test('plan 098 T-B2: only a red for the reported reason stands; a 1/1 red for it is proved by one green run, an intermittent one keeps max(3, k)', T, () => {
+  const make = (g1) => { const g = fixture({ ledger: [BASELINE()], g1 }); put(g.run, 'evidence/repro/cart.repro.test.ts', fs.readFileSync(path.join(g.tree, TEST))); return g; };
+  // A red from the spec itself (G1 says it does not match the ticket's actual) is no red: G1 does not stand, the base runs.
+  const no = make(G1_AT('no: the spec timed out on its locator'));
+  const nx = fakeExec(RED_AT_BASE);
+  const r = checks(no, nx.exec);
+  assert.ok(atBase(nx, no), 'one run at the base');
+  assert.ok(r.notes.some((n) => /G1's red does not stand for the base: its failing assertion does not say `matches the ticket's actual: yes`/.test(n)), r.notes.join(' | '));
+  // A red for the reported reason stands, and 1/1 is proved by one green run at HEAD.
+  const yes = make(G1_AT('yes'));
+  const yx = fakeExec(RED_AT_BASE);
+  assert.deepEqual(checks(yes, yx.exec).problems, []);
+  assert.ok(!atBase(yx, yes), 'G1 stands for the base');
+  assert.equal(atTree(yx, yes), 1);
+  // D4: a G1 that records the defect as intermittent keeps max(3, k).
+  const d4 = make(`${G1_AT('yes')}- Reported intermittent: yes\n`);
+  const dx = fakeExec(RED_AT_BASE);
+  const dr = checks(d4, dx.exec);
+  assert.equal(atTree(dx, d4), 3);
+  assert.ok(dr.notes.some((n) => /intermittent \(G1: Reported intermittent: yes \(D4\)\): 3 runs at HEAD/.test(n)), dr.notes.join(' | '));
+  // Review M5: the word alone ("not intermittent") is no report; only the field counts.
+  const not = make(`${G1_AT('yes', ' (not intermittent)')}- Reported intermittent: no\n`);
+  const ox = fakeExec(RED_AT_BASE);
+  checks(not, ox.exec);
+  assert.equal(atTree(ox, not), 1);
+});
+
+test('plan 098 E1 (review H1): G1\'s red stands only for the same test code (bytes, or whitespace and comments); any other edit runs the base, named', T, () => {
+  const copy = "import { x } from './cart';\ntest('keeps rows', async ({ page }) => {\n  await page.goto('/cart');\n  await expect(\n    page.getByTestId('rows')\n  ).toHaveText('4');\n});\n";
+  const make = (now) => { const g = fixture({ ledger: [BASELINE()], g1: G1_AT('yes') }); put(g.run, 'evidence/repro/cart.repro.test.ts', copy); put(g.tree, TEST, now); return g; };
+  // Whitespace and comments only: the same code, G1 stands.
+  const same = make("import { x } from './cart';\n// promoted from the reproduction\ntest('keeps rows', async ({ page }) => {\n  await page.goto('/cart'); /* the cart */\n  await expect(page.getByTestId('rows')).toHaveText('4');\n});\n");
+  const sx = fakeExec(RED_AT_BASE);
+  const r = checks(same, sx.exec);
+  assert.deepEqual(r.problems, []);
+  assert.ok(!atBase(sx, same), 'no base run');
+  assert.ok(r.notes.some((n) => /^reused G1's red at the base bbbbbbbbbbbb: the test file differs from G1's copy only in whitespace and comments/.test(n)), r.notes.join(' | '));
+  assert.match(finalOf(same.run), /\| Regression test \| [^|]+ \| pass \| red at the base bbbbbbbbbbbb \(reused G1: 1\/1 red, G1's assertion\); 1\/1 green at HEAD; 1 run at HEAD: G1's red is deterministic \(T-B2\); a timing fix takes --runs \|/);
+  // A changed route, test id or expected value, inside a multi-line assertion included: one base run, and the edit is named.
+  for (const [now, removed, added] of [
+    [copy.split("'/cart'").join("'/basket'"), "await page.goto('/cart');", "await page.goto('/basket');"],
+    [copy.split("getByTestId('rows')").join("getByTestId('lines')"), "page.getByTestId('rows')", "page.getByTestId('lines')"],
+    [copy.split("toHaveText('4')").join("toHaveText('5')"), ").toHaveText('4');", ").toHaveText('5');"],
+  ]) {
+    const g = make(now);
+    const gx = fakeExec(RED_AT_BASE);
+    const gr = checks(g, gx.exec);
+    assert.ok(atBase(gx, g), `a new base run for ${added}`);
+    assert.ok(gr.notes.some((n) => n.includes(`differs from G1's copy (evidence/repro/cart.repro.test.ts) beyond whitespace and comments: removed \`${removed}\`; added \`${added}\`; one run at the base`)), gr.notes.join(' | '));
+  }
+  assert.equal(V.codeOf("const u = 'http://a//b'; // c"), "const u='http://a//b';", 'a string keeps its slashes');
+  assert.equal(V.codeOf('x = 1  # set\n', { hash: true }), 'x=1');
+});
+
+test('plan 098 E1 (review N2): in Python indentation is code, so G1\'s red stands only for the same bytes; an assert moved out of a loop runs the base', T, () => {
+  const py = 'tests/test_cart.py';
+  const copy = 'def test_rows():\n    for n in [1, 2]:\n        r = total(n)\n        assert r == n\n';
+  const make = (now) => {
+    const g = fixture({ ledger: [BASELINE()], g1: G1_AT('yes').split('cart.repro.test.ts').join('test_cart.py') });
+    put(g.run, 'evidence/repro/test_cart.py', copy); put(g.tree, py, now);
+    put(g.run, 'evidence/E-S17.md', `# E-S17 fe\n- Promoted: evidence/repro/test_cart.py -> ${py} (unchanged)\n`);
+    return g;
+  };
+  const answers = { [`runner ${py}@base`]: { code: 1, out: `FAILED ${py}::test_rows\nExpected: 4\nReceived: 1\n` } };
+  const pyBase = (fx, g) => fx.calls.some((c) => c.cmd === `runner ${py}` && c.cwd === g.base);
+  // The assert moved out of the loop: the same code once indentation is dropped, another test in Python.
+  const moved = make('def test_rows():\n    for n in [1, 2]:\n        r = total(n)\n    assert r == n\n');
+  assert.equal(V.codeOf(copy), V.codeOf(fs.readFileSync(path.join(moved.tree, py), 'utf8')), 'codeOf alone cannot tell them apart');
+  const mx = fakeExec(answers);
+  const mr = checks(moved, mx.exec, { test: py });
+  assert.ok(pyBase(mx, moved), 'one run at the base');
+  assert.ok(mr.notes.some((n) => n.includes("differs from G1's copy (evidence/repro/test_cart.py), and in .py indentation is code, so only the same bytes stand; one run at the base")), mr.notes.join(' | '));
+  // The same bytes: G1 stands.
+  const same = make(copy);
+  const sx = fakeExec(answers);
+  checks(same, sx.exec, { test: py });
+  assert.ok(!pyBase(sx, same), 'no base run');
+  assert.equal(V.INDENT_SIGNIFICANT.test('a/test_b.py'), true);
+  assert.equal(V.INDENT_SIGNIFICANT.test('a/b.test.ts'), false);
+});
+
+test('plan 098 E4: at a new HEAD a row stands while no file it reaches changed since its record, and the tool names the record', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const since = (files) => (cmd) => (cmd.includes(BASE) ? ['src/cart/cart.ts', TEST] : files);
+  const next = `cccccccccccc${'3'.repeat(28)}`;
+  const docs = fakeExec({ ...RED_AT_BASE, head: next, diff: since(['docs/notes.md']) });
+  const r = checks(f, docs.exec);
+  assert.deepEqual(r.problems, []);
+  // Review H2: prose may be bundled, so it reaches the build; no test row and no check reads it.
+  assert.deepEqual(r.reused.map((x) => x.check), ['Regression test', 'Related tests', 'Type check', 'Lint'], 'a documentation commit reaches only the build');
+  assert.deepEqual(ranTools(docs.calls).map((c) => c.cmd), ['builder']);
+  assert.ok(r.notes.some((n) => new RegExp(`^reused Type check \\(fe@${H12}, evidence/final\\.md\\): recorded passing at ${H12}; none of the 1 file\\(s\\) changed since reaches it \\(docs/notes\\.md\\)`).test(n)), r.notes.join(' | '));
+  assert.match(finalOf(f.run), new RegExp(`\\| Type check \\| tsc --noEmit \\| pass \\| exit 0 \\| none; stands from ${H12}: no file it reaches changed \\| cccccccccccc \\|`));
+  assert.deepEqual(blockProblems(finalOf(f.run)), []);
+  // A commit that only edits a related test: the build and the regression stand; the related tests and the type check run.
+  const third = `dddddddddddd${'4'.repeat(28)}`;
+  const tx = fakeExec({ ...RED_AT_BASE, head: third, diff: since(['src/cart/totals.test.ts']) });
+  assert.deepEqual(checks(f, tx.exec).reused.map((x) => x.check), ['Regression test', 'Build']);
+  assert.ok(tx.calls.some((c) => c.cmd === 'runner src/cart/totals.test.ts') && tx.calls.some((c) => c.cmd.startsWith('tsc')));
+  assert.ok(!tx.calls.some((c) => c.cmd.startsWith('builder')), 'a test file reaches no build');
+  // A source file reaches every row.
+  const fourth = `eeeeeeeeeeee${'5'.repeat(28)}`;
+  assert.deepEqual(checks(f, fakeExec({ ...RED_AT_BASE, head: fourth, diff: since(['src/cart/cart.ts']) }).exec).reused, []);
+  // Review H2: only a test file itself is narrow; a helper, page object, fixture or snapshot under a test folder reaches every row
+  // that runs tests, and the build is skipped only for a test file.
+  assert.equal(V.reaches('Regression test', 'e2e/pages/cart.page.ts', { testPath: TEST }), true, 'a page object under a test folder');
+  assert.equal(V.reaches('Related tests', 'src/cart/__tests__/helpers.ts', { related: [] }), true, 'a helper under __tests__');
+  assert.equal(V.reaches('Related tests', 'tests/fixtures/notes.txt', { related: [] }), true, 'a fixture under a test folder');
+  assert.equal(V.reaches('Regression test', 'src/cart/__snapshots__/cart.test.ts.snap', { testPath: TEST }), true, 'a snapshot');
+  assert.equal(V.reaches('Build', 'specs/app/main.ts'), true, 'product code under specs/');
+  assert.equal(V.reaches('Build', 'src/logo.svg'), true);
+  assert.equal(V.reaches('Build', 'README.md'), true, 'the build may bundle prose');
+  assert.equal(V.reaches('Type check', 'README.md'), false);
+  assert.equal(V.reaches('Build', TEST), false, 'a test file itself');
+  assert.equal(V.reaches('Regression test', 'src/cart/totals.test.ts', { testPath: TEST }), false, 'another test file');
+});
+
+test('plan 098 W6 (review H4): the run\'s own untracked specs and runner outputs leave the tree clean; any other untracked file keeps it unclean', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  const outputs = { status: '?? test-results/run-1/trace.zip\n?? playwright-report/index.html\n' };
+  checks(f, fakeExec({ ...RED_AT_BASE, ...outputs }).exec);
+  assert.match(finalOf(f.run), new RegExp(`head=${H12} clean -->`));
+  const again = fakeExec({ ...RED_AT_BASE, ...outputs });
+  assert.deepEqual(checks(f, again.exec).reused.map((x) => x.check), GREEN_ROWS);
+  assert.equal(ranTools(again.calls).length, 0);
+  const own = fakeExec({ ...RED_AT_BASE, status: '?? src/cart/totals.test.ts\n' });
+  assert.ok(!checks(f, own.exec).reused.some((x) => x.check === 'Related tests'), 'its test file is untracked: it runs');
+  // A source file someone forgot to add is no output of the run: the tree is unclean, nothing is stamped clean or reused.
+  const h = fixture({ ledger: [BASELINE()] });
+  const forgot = { status: '?? src/cart/new-helper.ts\n' };
+  checks(h, fakeExec({ ...RED_AT_BASE, ...forgot }).exec);
+  assert.doesNotMatch(finalOf(h.run), / clean -->/);
+  assert.deepEqual(checks(h, fakeExec({ ...RED_AT_BASE, ...forgot }).exec).reused, []);
+  // Review N3 (round 3): the run's playbook decides, not the spec's folder. Outside ticket-tester, every own spec (a test file
+  // outside the kit folder) ships in the commit: untracked, the tree is unclean and the tool names it, wherever the spec lives
+  // (A: a new module's test beside another module's tracked tests). In a ticket-tester run its specs, written untracked into the
+  // e2e folder when there is no kit, stay its own (B).
+  const k = batchFx();
+  const kr = changeChecks(k, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, status: '?? e2e/a.spec.ts\n' }).exec, { final: true });
+  assert.equal(finalBatch(k.run, 'fe', HEAD).ok, false, 'a forgotten `git add` of a criterion spec: no proof of the commit');
+  assert.ok(kr.notes.some((n) => /^untracked e2e\/a\.spec\.ts: a spec of this run is not in HEAD's tree/.test(n)), kr.notes.join(' | '));
+  const a = changeFixture({ specs: ['src/orders/orders.test.ts'] });
+  const ar = changeChecks(a, fakeExec({ status: '?? src/orders/orders.test.ts\n' }).exec);
+  assert.doesNotMatch(finalOf(a.run), / clean -->/, 'A: a new module\'s untracked test, beside tracked src/cart tests');
+  assert.ok(ar.notes.some((n) => n.startsWith("untracked src/orders/orders.test.ts: a spec of this run is not in HEAD's tree")), ar.notes.join(' | '));
+  const t = batchFx();
+  put(t.run, 'state.yaml', CHANGE_STATE(t.tree).split('feature-development').join('ticket-tester'));
+  const tr = changeChecks(t, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, status: '?? e2e/a.spec.ts\n' }).exec, { final: true });
+  assert.equal(finalBatch(t.run, 'fe', HEAD).ok, true, 'B: a ticket-tester spec in the e2e folder stays the run\'s own');
+  assert.ok(!tr.notes.some((n) => n.startsWith('untracked ')), tr.notes.join(' | '));
+  // The regression test untracked: unclean, named.
+  const u = fixture({ ledger: [BASELINE()] });
+  const ur = checks(u, fakeExec({ ...RED_AT_BASE, status: `?? ${TEST}\n` }).exec);
+  assert.doesNotMatch(finalOf(u.run), / clean -->/);
+  assert.ok(ur.notes.some((n) => n.startsWith(`untracked ${TEST}: the regression test is not in HEAD's tree`)), ur.notes.join(' | '));
+  // Review round 4: git is asked directly whether each own spec is in HEAD's tree. A spec of any shape (`.feature`,
+  // `*Test.java`, `*.e2e.ts`) counts; an ignored one, which `git status` never shows, is caught; a git failure fails closed.
+  const shapes = ['e2e/checkout.feature', 'e2e/OrderTest.java', 'e2e/checkout.e2e.ts'];
+  const sh = changeFixture({ e2e: shapes });
+  const sr = changeChecks(sh, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, status: shapes.map((p) => `?? ${p}`).join('\n') }).exec, { final: true });
+  assert.equal(finalBatch(sh.run, 'fe', HEAD).ok, false);
+  for (const p of shapes) assert.ok(sr.notes.some((n) => n.startsWith(`untracked ${p}: a spec of this run is not in HEAD's tree`)), `${p}: ${sr.notes.join(' | ')}`);
+  const ig = fixture({ ledger: [BASELINE()] });
+  const ir = checks(ig, fakeExec({ ...RED_AT_BASE, notAtHead: [TEST] }).exec);
+  assert.doesNotMatch(finalOf(ig.run), / clean -->/, 'an ignored regression test: git status is silent, HEAD lacks it');
+  assert.ok(ir.notes.some((n) => n.startsWith(`untracked ${TEST}: the regression test is not in HEAD's tree`)), ir.notes.join(' | '));
+  const gf = fixture({ ledger: [BASELINE()] });
+  const gr = checks(gf, fakeExec({ ...RED_AT_BASE, lsTree: { code: 128, out: 'fatal: not a git repository\n' } }).exec);
+  assert.doesNotMatch(finalOf(gf.run), / clean -->/, 'git failed: unclean');
+  assert.ok(gr.notes.some((n) => /^the tree counts unclean: git could not say whether the run's specs are in HEAD's tree \(git ls-tree exited 128\)/.test(n)), gr.notes.join(' | '));
+  const m = batchFx();
+  changeChecks(m, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, status: '?? src/cart/new-helper.ts\n' }).exec, { final: true });
+  assert.equal(finalBatch(m.run, 'fe', HEAD).ok, false, 'an untracked source file: no proof of the commit');
+  // A final batch on a tree whose only changes are the run's untracked outputs is clean, and citable.
+  const g = batchFx();
+  changeChecks(g, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, status: '?? test-results/\n' }).exec, { final: true });
+  assert.equal(finalBatch(g.run, 'fe', HEAD).ok, true);
+});
+
+test('plan 098 D1: the final batch lets a spec green at this HEAD and tracked state stand, names and records it; a changed spec runs', T, () => {
+  // Review N3: a ticket-tester run keeps its edited spec untracked, so the tree stays clean.
+  const f = batchFx();
+  put(f.run, 'state.yaml', CHANGE_STATE(f.tree).split('feature-development').join('ticket-tester'));
+  const green = { 'browser-run': { code: 0, out: '1 passed\n' } };
+  changeChecks(f, fakeExec(green).exec);
+  put(f.tree, 'e2e/c.spec.ts', '// edited, untracked\n');
+  const fx = fakeExec({ ...green, status: '?? e2e/c.spec.ts\n' });
+  const r = changeChecks(f, fx.exec, { final: true });
+  assert.deepEqual(r.problems, []);
+  assert.equal(runsOf(fx, 'e2e/a.spec.ts').length + runsOf(fx, 'e2e/b.spec.ts').length, 0, 'green at this state: they stand');
+  assert.equal(runsOf(fx, 'e2e/c.spec.ts').length, 1, 'its content changed: it runs');
+  assert.ok(r.notes.some((n) => /^reused Spec e2e\/a\.spec\.ts: green in fe-batch-1 at this HEAD and tracked state, same spec content and command/.test(n)), r.notes.join(' | '));
+  const fin = finalBatch(f.run, 'fe', HEAD);
+  assert.equal(fin.ok, true);
+  assert.deepEqual(fin.record.reused, [{ spec: 'e2e/a.spec.ts', from: 'fe-batch-1' }, { spec: 'e2e/b.spec.ts', from: 'fe-batch-1' }]);
+  assert.match(finalOf(f.run), /\| Spec e2e\/a\.spec\.ts \| browser-run e2e\/a\.spec\.ts \| pass \| 1\/1 green at HEAD \| n\/a; stands from fe-batch-1 \|/);
+});
+
+test('plan 098 E11: a CI status at the subject SHA is the Module tests row, and checks keeps it instead of running the modules', T, async () => {
+  const project = PROJECT.split('  full_suite: "runner --all"\n').join('  full_suite: "runner --all"\n  module_ci: "ci:unit"\n');
+  const make = () => { const g = fixture({ ledger: [BASELINE()], project }); put(g.tree, 'src/cart/jest.config.ts', 'export default {};\n'); return g; };
+  const ci = (head, result = 'SUCCESS') => async () => ({ head, checks: [{ name: 'unit', result }], complete: true });
+  const f = make();
+  const m = await V.verifyModulesCi({ run: f.run, repo: 'fe', project: f.projectFile, pr: '7', exec: fakeExec().exec, readCi: ci(HEAD), outDir: tmp() });
+  assert.deepEqual(m.problems, []);
+  assert.match(finalOf(f.run), new RegExp(`\\| Module tests \\| ci: PR #7, checks unit \\| pass \\| at ${H12}: unit SUCCESS \\| n/a \\| ${H12} \\|`));
+  const fx = fakeExec(RED_AT_BASE);
+  const r = checks(f, fx.exec);
+  assert.deepEqual(r.problems, []);
+  assert.ok(!fx.calls.some((c) => c.cmd === 'runner src/cart'), 'the modules did not run locally');
+  assert.ok(r.notes.some((n) => new RegExp(`^reused Module tests \\(fe@${H12}, evidence/final\\.md\\): ci: PR #7`).test(n)), r.notes.join(' | '));
+  assert.deepEqual(blockProblems(finalOf(f.run)), []);
+  // CI at another SHA, or red, writes nothing, and the modules run locally.
+  const g = make();
+  const gm = await V.verifyModulesCi({ run: g.run, repo: 'fe', project: g.projectFile, pr: '7', exec: fakeExec().exec, readCi: ci(`cccccccccccc${'3'.repeat(28)}`), outDir: tmp() });
+  assert.match(gm.problems.join('\n'), /Module tests: the CI of PR #7 is not accepted/);
+  assert.equal(fs.existsSync(path.join(g.run, 'evidence', 'final.md')), false);
+  const gx = fakeExec(RED_AT_BASE);
+  checks(g, gx.exec);
+  assert.ok(gx.calls.some((c) => c.cmd === 'runner src/cart'));
+});
+
+const FILES_PROJECT = E2E_PROJECT.split('browser-run <path>').join('browser-run <files>');
+test('plan 098 D5 (W1): a runner bound with <files> takes the batch in one start, each spec keeping its own row; an unreadable start runs each alone; the record counts the starts', T, () => {
+  const f = changeFixture({ project: FILES_PROJECT, e2e: BSPECS });
+  const fx = fakeExec({ 'browser-run': pwOut('e2e/b.spec.ts') });
+  const r = changeChecks(f, fx.exec);
+  assert.deepEqual(fx.calls.filter((c) => c.cmd.startsWith('browser-run')).map((c) => c.cmd), ['browser-run e2e/a.spec.ts e2e/b.spec.ts e2e/c.spec.ts']);
+  const [rec] = readBatches(f.run, 'fe');
+  assert.deepEqual(Object.fromEntries(Object.entries(rec.specs).map(([p, s]) => [p, s.status])), { 'e2e/a.spec.ts': 'pass', 'e2e/b.spec.ts': 'fail', 'e2e/c.spec.ts': 'pass' });
+  assert.deepEqual(rec.runner_starts, { e2e: 1, test: 0 });
+  assert.match(finalOf(f.run), new RegExp(`\\| Spec e2e/a\\.spec\\.ts \\| browser-run e2e/a\\.spec\\.ts \\| pass \\| 1/1 green at HEAD \\| n/a \\| ${H12} \\|`));
+  assert.match(r.problems.join('\n'), /Spec e2e\/b\.spec\.ts: 0\/1 green at HEAD/);
+  // A start whose output does not say which spec failed (a crash): each spec runs alone.
+  const g = changeFixture({ project: FILES_PROJECT, e2e: BSPECS });
+  const gx = fakeExec({ 'browser-run': (cmd) => (cmd.split(' ').length > 2 ? { code: 1, out: 'Error: browser closed unexpectedly\n' } : e2eFails('e2e/b.spec.ts')(cmd)) });
+  const gr = changeChecks(g, gx.exec);
+  assert.equal(gx.calls.filter((c) => c.cmd.startsWith('browser-run')).length, 4, 'one start, then each spec alone');
+  assert.deepEqual(Object.fromEntries(Object.entries(readBatches(g.run, 'fe')[0].specs).map(([p, s]) => [p, s.status])), { 'e2e/a.spec.ts': 'pass', 'e2e/b.spec.ts': 'fail', 'e2e/c.spec.ts': 'pass' });
+  assert.deepEqual(readBatches(g.run, 'fe')[0].runner_starts, { e2e: 4, test: 0 });
+  assert.match(gr.notes.join('\n'), /one runner start of 3 specs \(e2e\) exited 1 and its output cannot name every failure to one spec .*: no spec of it counts green, and 3 \(e2e\/a\.spec\.ts, e2e\/b\.spec\.ts, e2e\/c\.spec\.ts\) run alone/);
+  // Review N1: a start that exits non-zero with failures it cannot all name (here a spec with one test passed and one failed,
+  // and 2 tests that did not run after maxFailures) credits no pass line: no spec of it counts green, each runs alone.
+  const n = changeFixture({ project: FILES_PROJECT, e2e: BSPECS });
+  const probe = { code: 1, out: '  ✓  1 [chromium] › e2e/a.spec.ts:3:1 › case\n  1) [chromium] › e2e/a.spec.ts:9:1 › other\n  ✓  2 [chromium] › e2e/b.spec.ts:3:1 › case\n  1 failed\n  2 did not run\n  1 passed\n' };
+  const nx = fakeExec({ 'browser-run': (cmd) => (cmd.split(' ').length > 2 ? probe : e2eFails('e2e/a.spec.ts')(cmd)) });
+  const nr = changeChecks(n, nx.exec);
+  assert.equal(nx.calls.filter((c) => c.cmd.startsWith('browser-run')).length, 4, 'one start, then each spec alone');
+  assert.deepEqual(Object.fromEntries(Object.entries(readBatches(n.run, 'fe')[0].specs).map(([p, s]) => [p, s.status])), { 'e2e/a.spec.ts': 'fail', 'e2e/b.spec.ts': 'pass', 'e2e/c.spec.ts': 'pass' });
+  assert.ok(nr.notes.some((x) => /exited 1 and its output cannot name every failure to one spec/.test(x)), nr.notes.join(' | '));
+  // The same from the kit's evidence file: a test interrupted, or no failure named at all, credits no pass.
+  const ev = (tests) => { const p = path.join(tmp(), 'evidence.json'); fs.writeFileSync(p, JSON.stringify({ tests })); return `evidence: ${p}\n`; };
+  const two = ['e2e/a.spec.ts', 'e2e/b.spec.ts'];
+  const cut = V.specOutcomes(ev([{ file: 'e2e/a.spec.ts', status: 'passed' }, { file: 'e2e/b.spec.ts', status: 'interrupted' }]), two, '.', 1);
+  assert.deepEqual([[...cut.passed], cut.unattributed], [[], true]);
+  const none = V.specOutcomes(ev([{ file: 'e2e/a.spec.ts', status: 'passed' }]), two, '.', 1);
+  assert.deepEqual([[...none.passed], none.unattributed], [[], true]);
+  const named = V.specOutcomes(ev([{ file: 'e2e/a.spec.ts', status: 'passed' }, { file: 'e2e/b.spec.ts', status: 'failed' }]), two, '.', 1);
+  assert.deepEqual([[...named.passed], [...named.failed], named.unattributed], [['e2e/a.spec.ts'], ['e2e/b.spec.ts'], false]);
+  // Review round 4: a pass line credits only the spec at its location (`file:line`, or Jest's `PASS <file>`), never a file
+  // name in its title.
+  const titled = V.specOutcomes('  ✓  1 [chromium] › e2e/a.spec.ts:3:1 › opens the link from b.spec.ts\n  1 passed\n', two, '.', 0);
+  assert.deepEqual([...titled.passed], ['e2e/a.spec.ts']);
+  assert.equal(V.passLocation('PASS src/cart/cart.test.ts (1.2 s)'), 'src/cart/cart.test.ts');
+  assert.equal(V.passLocation('  ✓ keeps b.spec.ts rows'), null, 'a title with no location credits nothing');
+  // A <path> runner names one spec: one start per spec, counted.
+  const h = changeFixture({ specs: [TEST], e2e: BSPECS });
+  changeChecks(h, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec);
+  assert.deepEqual(readBatches(h.run, 'fe')[0].runner_starts, { e2e: 3, test: 1 });
+});
+
+test('plan 098 W10: the stack\'s build at this HEAD serves the Build row when it is the same build; the row\'s own build output is stamped', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  const out = put(f.root, 'stack-build.txt', `HEAD ${HEAD}\n$ builder\nexit 0\nbuilt\n`);
+  const fx = fakeExec(RED_AT_BASE);
+  const r = checks(f, fx.exec, { buildOutput: out });
+  assert.deepEqual(r.problems, []);
+  assert.ok(!fx.calls.some((c) => c.cmd.startsWith('builder')), 'no second build');
+  assert.match(finalOf(f.run), new RegExp(`\\| Build \\| builder \\| pass \\| exit 0 \\(the stack's build at ${H12}: `));
+  assert.ok(r.notes.some((n) => /^reused the stack's build for the Build row/.test(n)));
+  const g = fixture({ ledger: [BASELINE()] });
+  const other = put(g.root, 'dev-build.txt', `HEAD ${HEAD}\n$ builder --dev\nexit 0\n`);
+  const gx = fakeExec(RED_AT_BASE);
+  const outDir = tmp();
+  const gr = checks(g, gx.exec, { buildOutput: other, outDir });
+  assert.ok(gx.calls.some((c) => c.cmd === 'builder'), 'another build: the row builds');
+  assert.ok(gr.notes.some((n) => /does not serve the Build row: it ran `builder --dev`, the bound build is `builder`: not the same build/.test(n)), gr.notes.join(' | '));
+  assert.ok(fs.readFileSync(path.join(outDir, 'build-fe.txt'), 'utf8').startsWith(`HEAD ${HEAD}\n$ builder\nexit 0\n`));
+});
+
+test('plan 098 W5: an environment trap stops the batch at its first occurrence and is reported as environment, not as a result', T, () => {
+  const f = batchFx();
+  const refused = { code: 1, out: 'page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:4200/\n' };
+  const fx = fakeExec({ 'browser-run': (cmd) => (cmd.includes('e2e/a.spec.ts') ? { code: 0, out: '1 passed\n' } : refused) });
+  const r = changeChecks(f, fx.exec);
+  assert.equal(runsOf(fx, 'e2e/c.spec.ts').length, 0, 'the batch stopped at b');
+  const said = r.problems.join('\n');
+  assert.match(said, /^environment: net::ERR_CONNECTION_REFUSED in e2e\/b\.spec\.ts: the batch stopped at its first occurrence; 2 spec\(s\) have no result/m);
+  assert.doesNotMatch(said, /Spec e2e\/b\.spec\.ts: 0\/1 green/, 'not a result of the spec');
+  const [rec] = readBatches(f.run, 'fe');
+  assert.equal(rec.specs['e2e/b.spec.ts'].env, true);
+  assert.equal(rec.specs['e2e/c.spec.ts'].env, true);
+  assert.equal(rec.green, false);
+  rerun(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec);
+  assert.deepEqual(readBatches(f.run, 'fe')[1].flaky, [], 'an environment failure then a pass is no flake');
+  // A trap the project records (bindings.env_traps).
+  const g = changeFixture({ project: `${E2E_PROJECT}  env_traps: ["property switch did not settle"]\n`, e2e: BSPECS });
+  const gx = fakeExec({ 'browser-run': (cmd) => (cmd.includes('e2e/a.spec.ts') ? { code: 1, out: 'Error: property switch did not settle in 30s\n' } : { code: 0, out: '1 passed\n' }) });
+  const gr = changeChecks(g, gx.exec);
+  assert.equal(runsOf(gx, 'e2e/b.spec.ts').length, 0);
+  assert.match(gr.problems.join('\n'), /environment: property switch did not settle in e2e\/a\.spec\.ts/);
+});
+
+test('plan 098 W7: a malformed call is refused before any check runs, and no record changes', T, () => {
+  const f = changeFixture({ e2e: ['e2e/orders.spec.ts', 'e2e/gone.spec.ts'] });
+  fs.rmSync(path.join(f.tree, 'e2e', 'gone.spec.ts'));
+  const fx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  const r = changeChecks(f, fx.exec, { final: true });
+  assert.equal(r.refused, true);
+  assert.match(r.problems.join('\n'), /Spec e2e\/gone\.spec\.ts: not found in the tree at HEAD/);
+  assert.equal(ranTools(fx.calls).length, 0, 'no spec, test, type check, lint or build ran');
+  assert.equal(fs.existsSync(path.join(f.run, 'evidence', 'final.md')), false);
+  assert.equal(readBatches(f.run, 'fe').length, 0);
+  assert.match(r.notes.join('\n'), /refused before any check ran: 1 malformed input/);
+});
+
+test('plan 098 W9: each command\'s ceiling follows its kind; --timeout-min sets them all', T, () => {
+  const f = changeFixture({ specs: [TEST], e2e: ['e2e/orders.spec.ts'] });
+  put(f.tree, 'src/cart/jest.config.ts', 'export default {};\n');
+  const fx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  changeChecks(f, fx.exec);
+  const min = (pred) => fx.calls.find(pred).timeoutMs / 60000;
+  assert.equal(min((c) => c.cmd.startsWith('browser-run')), 15, 'one e2e spec');
+  assert.equal(min((c) => c.cmd === `runner ${TEST}`), 15, 'one spec through test_cmd');
+  assert.equal(min((c) => c.cmd === 'runner src/cart'), 30, 'a module run');
+  assert.equal(min((c) => c.cmd.startsWith('tsc')), 30, 'a check');
+  const sx = fakeExec();
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: sx.exec, outDir: tmp() });
+  assert.equal(sx.calls.find((c) => c.cmd === 'runner --all').timeoutMs / 60000, 60, 'the suite');
+  const g = changeFixture({ e2e: ['e2e/orders.spec.ts'] });
+  const gx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  changeChecks(g, gx.exec, { timeoutMin: 5 });
+  assert.deepEqual([...new Set(ranTools(gx.calls).map((c) => c.timeoutMs / 60000))], [5]);
+});
+
+test('plan 098 W8: the rows that need the stack run first, and the tool says the stack is no longer needed before the rest', T, () => {
+  const f = changeFixture({ specs: [TEST], e2e: ['e2e/orders.spec.ts'] });
+  const order = [];
+  const fx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  const exec = (cmd, o) => { order.push(cmd); return fx.exec(cmd, o); };
+  const r = changeChecks(f, exec, { onStackFree: (m) => order.push(`STACK FREE: ${m}`) });
+  const free = order.findIndex((x) => x.startsWith('STACK FREE'));
+  assert.ok(free > order.findIndex((x) => x.startsWith('browser-run')), order.join(' | '));
+  assert.ok(free < order.indexOf(`runner ${TEST}`) && free < order.findIndex((x) => x.startsWith('tsc')), order.join(' | '));
+  assert.ok(r.notes.some((n) => /^stack no longer needed: the rows that need it \(1 e2e spec\(s\)\) are done/.test(n)));
+});
+
+test('plan 098 G2: --final with a list names every earlier green spec it leaves out, in the notes and the record', T, () => {
+  const f = batchFx();
+  changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec);
+  const small = put(f.run, 'small.txt', 'e2e/a.spec.ts\n');
+  const r = changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true, e2e: small });
+  assert.match(r.notes.join('\n'), /--final: the list leaves out 2 spec\(s\) green in earlier batches, which this final batch does not prove: e2e\/b\.spec\.ts, e2e\/c\.spec\.ts/);
+  assert.deepEqual(finalBatch(f.run, 'fe', HEAD).record.dropped, ['e2e/b.spec.ts', 'e2e/c.spec.ts']);
+});
+
+test('plan 098 G3: when the repository is the module, the Related row names the indirect dependents it did not run', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  put(f.tree, 'package.json', '{}\n');
+  const r = checks(f, fakeExec(RED_AT_BASE).exec);
+  assert.match(finalOf(f.run), /\| Related tests \| [^|]+ \| pass \| [^|]*; indirect dependents not run: the repository is the module of src\/cart\/cart\.ts, src\/cart\/cart\.test\.ts, so only the tests that import a changed file directly ran \(§8 T-B1\) \|/);
+  assert.ok(r.notes.some((n) => /^Related tests: indirect dependents not run/.test(n)), r.notes.join(' | '));
+  const g = fixture({ ledger: [BASELINE()] });
+  checks(g, fakeExec(RED_AT_BASE).exec);
+  assert.doesNotMatch(finalOf(g.run), /indirect dependents/);
+});
+
+test('plan 098 G1: the edited existing tests are a line of the verify block the review reads, whether the Related row ran or stood', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  const answers = { ...RED_AT_BASE, diff: ['src/cart/cart.ts', TEST, 'src/cart/totals.test.ts'], modified: ['src/cart/cart.ts', 'src/cart/totals.test.ts'] };
+  checks(f, fakeExec(answers).exec);
+  const line = /^Edited existing tests: src\/cart\/totals\.test\.ts \(T-B6, R-TEST-03: the review reads each\)$/m;
+  assert.match(finalOf(f.run), line);
+  assert.ok(checks(f, fakeExec(answers).exec).reused.some((x) => x.check === 'Related tests'), 'the Related row stood');
+  assert.match(finalOf(f.run), line);
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.match(finalOf(f.run), line, 'the suite rewrite keeps it');
+});
+
+test('plan 098 D5 (review H3, L12): a spec counts green from a shared start only when the output shows its own test ran and passed; else it runs alone', T, () => {
+  // Exit 0, but c ran no test (an \`.only\` elsewhere, a bail, no match): c runs alone.
+  const f = changeFixture({ project: FILES_PROJECT, e2e: BSPECS });
+  const fx = fakeExec({ 'browser-run': (cmd) => (cmd.split(' ').length > 2 ? { code: 0, out: '  ✓  1 [chromium] › e2e/a.spec.ts:3:1 › case\n  ✓  2 [chromium] › e2e/b.spec.ts:3:1 › case\n  2 passed\n' } : { code: 1, out: 'Error: No tests found\n' }) });
+  const r = changeChecks(f, fx.exec);
+  assert.deepEqual(fx.calls.filter((c) => c.cmd.startsWith('browser-run')).map((c) => c.cmd), ['browser-run e2e/a.spec.ts e2e/b.spec.ts e2e/c.spec.ts', 'browser-run e2e/c.spec.ts']);
+  const [rec] = readBatches(f.run, 'fe');
+  assert.deepEqual(Object.fromEntries(Object.entries(rec.specs).map(([p, x]) => [p, x.status])), { 'e2e/a.spec.ts': 'pass', 'e2e/b.spec.ts': 'pass', 'e2e/c.spec.ts': 'fail' });
+  assert.match(r.notes.join('\n'), /shows no test that ran for 1 of them \(e2e\/c\.spec\.ts\): each runs alone/);
+  // The kit's evidence file names each test's file and status.
+  const ev = put(tmp(), 'evidence.json', JSON.stringify({ tests: [{ file: 'e2e\\a.spec.ts:3', status: 'passed' }, { file: 'e2e/b.spec.ts:4', status: 'failed' }, { file: 'e2e/c.spec.ts:5', status: 'interrupted' }] }));
+  const o = V.specOutcomes(`failed e2e/b.spec.ts case: boom\n1 passed, 1 failed\nevidence: ${ev}\n`, BSPECS, '.');
+  assert.deepEqual([[...o.passed], [...o.failed]], [['e2e/a.spec.ts'], ['e2e/b.spec.ts']], 'an interrupted test proves nothing: c runs alone');
+  // Two specs where one path ends in the other: a line naming the shorter one is ambiguous, and proves neither.
+  const two = ['e2e/a.spec.ts', 'web/e2e/a.spec.ts'];
+  assert.deepEqual([...V.specOutcomes('  ✓  1 [chromium] › e2e/a.spec.ts:3:1 › case\n', two, '.').passed], []);
+  assert.equal(V.failedSpecsOf('  1) [chromium] › e2e/a.spec.ts:3:1 › case\n  1 failed\n', two, '.'), null);
 });

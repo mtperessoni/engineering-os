@@ -26,6 +26,7 @@ Goal: review the change of {ticket key, or the PR id} for defects, and against t
 Inputs:
 - The combined diff: for each repository, `git -C {worktree} diff {base SHA}...HEAD` (repositories: {list}).
 - What the change must do: {the approved acceptance items file, or the go-ahead's goal}.
+- The existing tests the diff edits: the `Edited existing tests:` line of the run's `evidence/final.md` at the reviewed HEAD (`verify.mjs` writes it on every checks call; working-defaults §8, T-B6); with no such line, the existing test files the reviewed diff modifies, read from the diff itself, never "none" unread.
 - {bug-resolution: the root-cause claim with its status; the reproduction record of the gate before diagnosis; the regression test it was promoted to, with its red run at the base; the names of the tests that failed before the fix}
 - {feature-development: sheets/plan.md; its e2e specs are written after or beside this review, so their absence is no finding}
 - {pr-feedback: the threads triaged "fix", each with its id, `path:line` and comment text; the fix list; the diff from the PR head as this request found it {head SHA as found} to the head to push}
@@ -36,7 +37,7 @@ Inputs:
 
 Cover each; the order is a default, intent first, because a change that does the wrong thing makes the rest moot:
 1. Intent: does the change do what it must (the cause removed, not the symptom hidden; each acceptance item, with its states; each reviewer request answered by code)?
-2. Tests: does each new test fail without the change for the stated reason, and would it catch the defect coming back? A test that passes without exercising the behaviour is a finding, and so is a UI-observable item with no e2e spec, or a regression test that no longer asserts the reported symptom.
+2. Tests: does each new test fail without the change for the stated reason, and would it catch the defect coming back? A test that passes without exercising the behaviour is a finding, and so is a UI-observable item with no e2e spec, or a regression test that no longer asserts the reported symptom, or an existing test edited only to pass.
 3. Scope: only the approved files; no unrelated refactor; no change to a safety net the sheet did not list.
 4. Regressions and contracts: adjacent flows that read the same data or code path; error and empty states; every changed field or parameter matches on both sides of a repository boundary, and old consumers keep working.
 5. Security and performance: the standards' areas 8 and 9, on every path the change opens; no weakened check or assertion.

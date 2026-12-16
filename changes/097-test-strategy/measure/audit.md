@@ -1,6 +1,6 @@
 # Audit of test instructions (2026-12-16, after plan 096)
 
-One read-only pass over `playbooks/**` and `agents/*.md`, each test instruction classed goal, boundary, done, method or tool fact against `working-defaults.md` §8. Counts are estimates from reading the ten main test files whole and searching the rest. Line numbers are at `4225770`.
+One read-only pass over `playbooks/**` and `agents/*.md`, each test instruction classed goal, boundary, done, method or tool fact against `working-defaults.md` §8. Counts are estimates from reading the ten main test files whole and searching the rest. Line numbers are at `4160898`.
 
 ## 1. Method by file (top, about 26k words of method against 2.5k of goal, boundary and done)
 

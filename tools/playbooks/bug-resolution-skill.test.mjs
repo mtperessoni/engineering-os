@@ -179,6 +179,20 @@ test('the shared suite, build and exit rules the playbook cites hold', T, () => 
   assert.match(b.split('## 2. Explore')[1] ?? '', /headless unless the owner asked in the session to watch/);
 });
 
+// Plan 098: structure only (EFF-36): the tests contract keeps its three purposes, every boundary with its reason, and the
+// Done-when line that a reused or skipped result never shows as green; the efficiency lesson points to it.
+test('the tests contract keeps its goal, each boundary with its reason, and the saving that never shows green', T, () => {
+  const tests = read('docs', 'standards', 'working-defaults.md').split(/^## /m).find((s) => s.startsWith('8. ')) ?? '';
+  for (const p of ['find the problem', 'prove it fixed', 'prove nothing else broke']) assert.ok(tests.includes(`**${p}**`), p);
+  for (let n = 1; n <= 9; n++) {
+    const line = tests.split('\n').find((l) => l.startsWith(`  - **T-B${n}. `)) ?? '';
+    assert.match(line, / Why: /, `T-B${n} states its reason`);
+  }
+  assert.match(tests, /A saving never shows as green/);
+  const eff = read('docs', 'standards', 'playbook-authoring', 'efficiency.md').split('\n').find((l) => l.startsWith('| EFF-40 |')) ?? '';
+  assert.match(eff, /working-defaults\.md#8-tests/);
+});
+
 test('a detached tree belongs to one run', T, () => {
   const w = shared('workspace.md');
   assert.match(w, /`<main>-<subject>-<run>-base-<sha12>`/);

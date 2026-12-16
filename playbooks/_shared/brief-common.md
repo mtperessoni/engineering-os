@@ -13,7 +13,7 @@ Read when: first, by every subagent whose brief says so, before its own brief's 
 - its **Loop guards**, for the attempt ceiling;
 - `shared/ac-verify.md` §1a, for a flaky pass.
 
-Why: in a sample of 106 reruns, 5 went past that line while those rules lived only in the QA layer (run audit 2026-12-11). Gotcha: one spec run N times as N separate commands paid N logins and N browser starts. The project's runner repeats a spec in one invocation, and the kit's README says how (plan 084, M1 grading: 4 k-of-N counts run as separate commands). `log.mjs signals` reports these loops from the transcript.
+Why: in a sample of 106 reruns, 5 went past that line while those rules lived only in the QA layer (run audit 2026-12-11). Gotcha: one spec run N times as N separate commands paid N logins and N browser starts. The project's runner repeats a spec in one invocation, and the kit's README says how (working-defaults §8 T-B7; plan 084, M1 grading: 4 k-of-N counts run as separate commands). `log.mjs signals` reports these loops from the transcript.
 
 **A change you write** meets the bar the review reads it against (`shared/review-standards.md`): the project's own rules and patterns, existing code reused before new code is written, and no file, abstraction or comment the change does not need.
 

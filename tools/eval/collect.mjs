@@ -17,6 +17,9 @@
 // lint, batch), `tests_repeat` (e2e calls against the executions `--repeat-each` makes of them) and `escape_candidates` (later
 // runs on the same subject whose records name a defect, for a person to label); a session shared by runs is apportioned as for
 // the counters. All three come from records and transcripts that exist.
+// Plan 098 adds two more per run: `established_reruns` (test executions that re-establish a result already on record at the
+// same state) and `runner_starts_per_batch` (each `verify.mjs checks` batch call: specs against runner starts). Their
+// definitions and blind spots are the comments above `establishedReruns` and `batchCounts`, and the `note` in each field.
 // Exit 0 done · 2 usage error or unreadable projects folder.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -1242,14 +1245,18 @@ export function testKind(stmt, sig = NO_SIG) {
 /** What a Bash or PowerShell call executes: the costliest kind among its test statements (`tsc && playwright test` is e2e;
  *  plan 097 S5 review 10) and, for an e2e one, its `--repeat-each` count (1 when absent). Null when the call runs no test. */
 const KIND_COST = ['e2e', 'suite', 'batch', 'module', 'targeted', 'typecheck', 'lint'];
-export function testExecution(cmd, sig = NO_SIG) {
+function bestTest(cmd, sig) {
   let best = null;
   for (const s of testStatements(cmd)) {
     const kind = testKind(s, sig);
     if (!kind || (best && KIND_COST.indexOf(kind) >= KIND_COST.indexOf(best.kind))) continue;
-    best = { kind, rep: kind === 'e2e' ? Number(/--repeat-each[= ](\d+)/.exec(s)?.[1] ?? 1) : 1 };
+    best = { kind, rep: kind === 'e2e' ? Number(/--repeat-each[= ](\d+)/.exec(s)?.[1] ?? 1) : 1, stmt: s };
   }
   return best;
+}
+export function testExecution(cmd, sig = NO_SIG) {
+  const b = bestTest(cmd, sig);
+  return b && { kind: b.kind, rep: b.rep };
 }
 /** A statement as the same proof: output paths, redirections and `*OUT*=` variables are not part of what is proved. */
 const proofKey = (s) => s.replace(/\s\d?>>?\s*\S+|\s2>&1|\s&>\s*\S+/g, ' ').replace(/\b\w*OUT\w*=\S+/g, '').replace(/--(?:output|outputFile|out|log)[\w-]*[= ]\S+/g, '').replace(/\s+/g, ' ').trim();
@@ -1289,6 +1296,87 @@ function changeTimeline(calls) {
 }
 const changes = (tree) => (e) => (e.head ? !tree || e.tree === tree : e.path === '(shell)' || underTree(e.path, tree) || KIT.test(slash(e.path)));
 
+// --- Plan 098: established results run again --------------------------------------------------------------------------------
+// `established_reruns`: test executions that re-establish a result already on record at the same state (plan 098 T-B3). A state
+// is the tree the command works in, unchanged since the earlier execution (no edit under it, no kit edit, no HEAD move: the
+// same timeline `same_proof_same_head` reads). Two kinds, over e2e and targeted executions that name a test:
+//   base_rerun   a test run again in a base tree after it was red there, same command or same test file, nothing changed in that
+//                tree between. Every execution of the call counts (`--repeat-each N` is N).
+//   head_repeat  a test that was red at a base and never green there (a base red seen with no green is deterministic, plan 098
+//                T-B2), run again outside a base tree at one unchanged state after a green run of it: each later call counts its
+//                executions, and the first green call counts its `--repeat-each` beyond the first. A base red is one the
+//                transcript shows (a red run in a base tree) or one the run's G1 record holds (`evidence/G1.md`, `Test:` file,
+//                `Result: k/k` red), counted only for executions after that file was last written.
+// Blind spots (the count is a lower bound for the first two and may over-count for the last):
+//   - a base is recognised by the folder a command works in (a folder named `...-base-<sha>`, `base`, or `$...BASE...`); a spec
+//     run from the e2e kit against a base stack served from another folder looks like a run at HEAD, and a `verify.mjs checks`
+//     call, whose base run leaves no line in the transcript, is not seen at all (over the 71-run base only 7 of 1,320 e2e and
+//     targeted calls work in a base folder, so `base_rerun` is near zero by construction: the base reruns that cost most run
+//     inside verify.mjs and need a record the tool writes, not a transcript);
+//   - a red is a non-zero exit, so a red from the spec itself (a locator, a timeout, a setup error) counts as the base red
+//     although plan 098 T-B2 says it establishes nothing; a test copied into a base tree by a shell edit resets the state;
+//   - a ticket that reports the defect as intermittent (plan 098 D4) is not known here, and `head_repeat` overlaps the passing
+//     reruns `same_proof_same_head` counts: the two are never added.
+export const ESTABLISHED_NOTE = 'test executions at a state whose result is already on record: a base test run again after its red, and repeats at one HEAD of a test red at the base (seen in a base tree or on record in G1) and never green there; lower bound for what runs outside the tree it names (e2e specs against a base stack, verify.mjs base runs), over-count where a red came from the spec itself or the ticket reports the defect as intermittent; overlaps same_proof_same_head, never added to it; not read from the batch records or evidence/final.md rows, where a verify.mjs base run is recorded: a transcript shows none of them';
+const TEST_PATH = /[\w.@$:/\\~-]*[\w-]\.(?:spec|test|cy)\.[cm]?[tj]sx?\b/g;
+const BASE_TREE = /(?:^|[\/\\])[^\/\\]*[-_.]base(?:[-_.][0-9a-f]{6,})?(?=[\/\\]|$)|[\/\\]base(?=[\/\\]|$)|\$\{?\w*BASE\w*\}?/i;
+/** Each e2e or targeted execution of a session that ended: when, its call's exit, the tree, its state (the number of changes of
+ *  that tree before it: two executions of one tree with one number ran at one state), whether the tree is a base, the command
+ *  as a proof and the test files it names. */
+function testExecs(calls, tl, sig) {
+  const out = [];
+  for (const c of calls) {
+    if (c.cmd === null || c.denied) continue;
+    const b = bestTest(c.cmd, sig);
+    const code = b ? exitOf(c) : null;
+    if (!b || (b.kind !== 'e2e' && b.kind !== 'targeted') || code === null) continue;
+    out.push({ ts: c.ts, rep: b.rep, code, tree: c.tree, base: BASE_TREE.test(c.tree), key: proofKey(b.stmt), minutes: durMin(c),
+      state: tl.filter((e) => e.ts < c.ts && changes(c.tree)(e)).length, paths: [...new Set((b.stmt.match(TEST_PATH) ?? []).map((p) => path.posix.basename(slash(p))))] });
+  }
+  return out;
+}
+/** The reruns among a session's executions (`execs` of `testExecs`), each { ts, why, executions, minutes }. `seeds`: base reds on
+ *  record from the run's G1 ({ ts, name }: a test file red at the base, from when it is on record). */
+function establishedReruns(execs, seeds = []) {
+  const same = (a, b) => a.key === b.key || a.paths.some((p) => b.paths.includes(p));
+  const unchanged = (a, b) => a.tree === b.tree && a.state === b.state;
+  const out = []; const reds = []; const greens = []; const headGreen = [];
+  for (const x of execs) {
+    if (x.base) {
+      const prior = reds.find((r) => same(r, x) && unchanged(r, x));
+      if (prior) out.push({ ts: x.ts, why: 'base_rerun', executions: x.rep, minutes: x.minutes });
+      else if (x.code !== 0) reds.push(x);
+      if (x.code === 0) greens.push(x);
+      continue;
+    }
+    const known = reds.some((r) => same(r, x)) || seeds.some((s) => s.ts < x.ts && x.paths.includes(s.name));
+    if (!known || greens.some((g) => same(g, x))) continue;
+    const prior = headGreen.find((g) => same(g, x) && unchanged(g, x));
+    if (prior) out.push({ ts: x.ts, why: 'head_repeat', executions: x.rep, minutes: x.minutes });
+    else if (x.code === 0) {
+      headGreen.push(x);
+      if (x.rep > 1) out.push({ ts: x.ts, why: 'head_repeat', executions: x.rep - 1, minutes: (x.minutes * (x.rep - 1)) / x.rep });
+    }
+  }
+  return out;
+}
+/** The batch calls of a session (`verify.mjs checks` with `--specs`, `--e2e`, `--final` or `--only-failed`), one per statement. */
+function batchCalls(calls, sig) {
+  const out = [];
+  for (const c of calls) {
+    if (c.cmd === null || c.denied) continue;
+    for (const s of testStatements(c.cmd)) {
+      if (testKind(s, sig) !== 'batch' || !/--(?:specs|e2e|final|only-failed)\b/.test(s)) continue;
+      const repo = /--repo[= ]\s*(\S+)/.exec(s)?.[1]?.replace(/^["']|["']$/g, '') ?? null;
+      out.push({
+        ts: c.ts, end: isBg(c) && c.bgEnd ? c.bgEnd : c.end ?? c.ts, repo: repo && !repo.startsWith('$') ? repo : null,
+        mode: /--final\b/.test(s) ? 'final' : /--only-failed\b/.test(s) ? 'only-failed' : 'batch', spec_runs: Number(/--spec-runs[= ](\d+)/.exec(s)?.[1] ?? 1),
+      });
+    }
+  }
+  return out;
+}
+
 /** Plan 075 slice 1: the counters of one transcript (main thread and subagents), as time-stamped items that a run window
  *  apportions (`weigh`). `sig`: the machine's signatures on top of the generic ones. */
 export function analyseSession(file, sig = NO_SIG) {
@@ -1314,6 +1402,9 @@ export function analyseSession(file, sig = NO_SIG) {
   }
   // 1b. plan 097 slice 4: each test execution with its kind, minutes and `--repeat-each` count (a refused call ran nothing)
   out.tests = calls.flatMap((c) => { const x = c.cmd !== null && !c.denied ? testExecution(c.cmd, sig) : null; return x ? [{ ts: c.ts, agent: c.agent, kind: x.kind, rep: x.rep, minutes: durMin(c) }] : []; });
+  // 1c. plan 098: established results run again, and the batch calls (their records are joined per run, `batchCounts`)
+  out.execs = testExecs(calls, tl, sig);
+  out.batches = batchCalls(calls, sig);
   // 2. refused_calls: a hook denial or a tool refusal, with the seconds to the agent's next call
   out.refused = [];
   const byAgent = new Map();
@@ -1507,6 +1598,81 @@ export function testCounts(parts) {
   };
 }
 
+/** Plan 098: a run's established reruns (see `establishedReruns`), from the same parts as `testCounts` (apportioned alike). */
+export function establishedCounts(parts, seeds = []) {
+  const items = parts.flatMap(({ a, weigh }) => establishedReruns(a.execs ?? [], seeds).map((x) => ({ x, w: weigh(x.ts) })).filter((i) => i.w > 0));
+  const sum = (list, f) => r1(list.reduce((n, i) => n + i.w * f(i.x), 0));
+  const of = (why) => { const l = items.filter((i) => i.x.why === why); return { calls: sum(l, () => 1), executions: sum(l, (x) => x.executions), minutes: sum(l, (x) => x.minutes) }; };
+  return { executions: sum(items, (x) => x.executions), calls: sum(items, () => 1), minutes: sum(items, (x) => x.minutes), base_rerun: of('base_rerun'), head_repeat: of('head_repeat'), note: ESTABLISHED_NOTE };
+}
+
+// Plan 098 (W1, D5): runner starts per batch. A batch call is one `verify.mjs checks` call with `--specs`, `--e2e`, `--final` or
+// `--only-failed`. Its specs come from the run's own record of it (`evidence/proof-batches.jsonl`: each spec with its `via`; the
+// e2e runner runs `e2e` and `kit` specs, the test runner the `test` ones), joined to the call by time (the record written inside
+// the call, else the latest call before it, because a batch started with `nohup ... &` returns at once). `specs` are the specs that
+// ran; a spec the record marks reused (`reused`, from an earlier batch) is counted in `reused` and never in `specs` or
+// `per_spec_starts`. The runner starts come only from a `runner_starts` object the record holds (`{ e2e, test, kit? }`, written by
+// a tool that shares a runner start; a `kit` start is an e2e runner start and is added to `e2e`); a record
+// with none gives null and says why, never a guess. `per_spec_starts` is what a tool that starts the runner once per spec and
+// per `--spec-runs` repeat makes (the tool before plan 098), an upper bound when a spec row did not run. Blind spots: a call that
+// wrote no record (a malformed call, a refusal) or whose record is gone has no specs; a call joined to the wrong record when two
+// batches of one run overlap in time.
+export const BATCH_NOTE = 'specs that ran (reused ones counted apart) from the run\'s proof-batches record joined to the call by time; runner_starts only where the record holds it (null otherwise, with the reason); per_spec_starts is what one start per spec run would make, an upper bound; a call with no record has no specs';
+/** The base reds on record in the run's G1 (`evidence/G1.md`): the test file of its `Test:` line, when `Result: k/k` says every
+ *  run was red, stamped with the file's last write. [] when there is no G1, no such line or a red that was not k of k. */
+export function g1Seeds(dir) {
+  const f = path.join(dir, 'evidence', 'G1.md');
+  const text = readText(f);
+  if (text === null) return [];
+  const test = /^[-*\s]*Test:\s*([^\n]*)/im.exec(text)?.[1] ?? '';
+  const name = /([\w.-]+\.(?:spec|test|cy)\.[cm]?[tj]sx?)\b/.exec(test)?.[1]?.toLowerCase();
+  const res = /Result:\s*(\d+)\s*\/\s*(\d+)/.exec(text);
+  if (!name || !res || Number(res[1]) < 1 || res[1] !== res[2]) return [];
+  return [{ ts: fs.statSync(f).mtimeMs, name }];
+}
+export function readBatchRecords(dir) {
+  const text = readText(path.join(dir, 'evidence', 'proof-batches.jsonl'));
+  return (text ?? '').split('\n').flatMap((l) => { try { const r = l.trim() ? JSON.parse(l) : null; return r && typeof r === 'object' ? [r] : []; } catch { return []; } });
+}
+export function batchCounts(parts, records) {
+  const items = parts.flatMap(({ a, weigh }) => (a.batches ?? []).map((x) => ({ x, w: weigh(x.ts) })).filter((i) => i.w > 0)).sort((p, q) => p.x.ts - q.x.ts);
+  const recs = records.filter((r) => Number.isFinite(Date.parse(r.ts))).sort((p, q) => Date.parse(p.ts) - Date.parse(q.ts));
+  const claimed = new Map();
+  for (const r of recs) {
+    const t = Date.parse(r.ts);
+    const open = items.filter((i) => i.x.ts <= t && !claimed.has(i) && (!i.x.repo || i.x.repo === r.repo));
+    const it = open.filter((i) => t <= i.x.end + 5000).at(-1) ?? open.at(-1);
+    if (it) claimed.set(it, r);
+  }
+  const runner = (via) => (via === 'test' ? 'test' : 'e2e');
+  const num = (v) => (Number.isFinite(v) ? v : 0);
+  // the kit's specs are e2e specs run through the e2e command, so a recorded `kit` start is an e2e runner start
+  const startsOf = (r) => (r.runner_starts && typeof r.runner_starts === 'object' ? { e2e: num(r.runner_starts.e2e) + num(r.runner_starts.kit), test: num(r.runner_starts.test) } : null);
+  const batches = items.map((it) => {
+    const { x, w } = it; const r = claimed.get(it) ?? null;
+    const specs = { e2e: 0, test: 0 }; const reused = { e2e: 0, test: 0 }; // reused: a spec that stood from an earlier batch and was not run
+    const stood = new Set((r?.reused ?? []).map((u) => u?.spec));
+    for (const [p, s] of Object.entries(r?.specs ?? {})) (s.reused || stood.has(p) ? reused : specs)[runner(s.via)]++;
+    const recorded = r ? startsOf(r) : null;
+    return {
+      at: new Date(x.ts).toISOString(), mode: x.mode, repo: r?.repo ?? x.repo, spec_runs: x.spec_runs, w, record: r?.id ?? null,
+      specs: r ? specs : null, reused: r ? reused : null, per_spec_starts: r ? { e2e: specs.e2e * x.spec_runs, test: specs.test * x.spec_runs } : null, runner_starts: recorded,
+      runner_starts_why: recorded ? null : r ? 'the batch record holds no runner_starts' : 'no batch record matched this call',
+    };
+  });
+  const sumOf = (list, f) => r1(list.reduce((n, b) => n + b.w * f(b), 0));
+  const matched = batches.filter((b) => b.specs); const rec = batches.filter((b) => b.runner_starts);
+  return {
+    calls: sumOf(batches, () => 1), with_record: sumOf(matched, () => 1), with_recorded_starts: sumOf(rec, () => 1),
+    specs: { e2e: sumOf(matched, (b) => b.specs.e2e), test: sumOf(matched, (b) => b.specs.test) },
+    reused: { e2e: sumOf(matched, (b) => b.reused.e2e), test: sumOf(matched, (b) => b.reused.test) },
+    per_spec_starts: { e2e: sumOf(matched, (b) => b.per_spec_starts.e2e), test: sumOf(matched, (b) => b.per_spec_starts.test) },
+    runner_starts: rec.length ? { e2e: sumOf(rec, (b) => b.runner_starts.e2e), test: sumOf(rec, (b) => b.runner_starts.test) } : null,
+    runner_starts_why: rec.length ? null : matched.length ? 'no batch record holds runner_starts' : 'no batch call matched a batch record',
+    batches: batches.map(({ w, ...b }) => b), note: BATCH_NOTE,
+  };
+}
+
 // Plan 097 slice 4 (decision D4): escape candidates. A later run of the Vault on the same subject whose records name a defect
 // is a candidate for a person to label (escaped, found later by design, unrelated); never a verdict. The records that name a
 // defect are the final sheet's verdict (`sheets/final*.md`: `Verdict: FAIL`) and a finding classed as caused by the change
@@ -1621,7 +1787,7 @@ export function collect({ projects, project, since, until, transcripts = path.jo
           // cited (kpi.knowledge_hits counts only evidence citing knowledge/, never what the run read)
           context: { main_models: tiers.main_models, subject_size: subjectSize(state), cited_knowledge: kpi.knowledge_hits } },
         time_map: dl?.minutes ? { main: dl.minutes, agents: dl.minutes_agents, calls: dl.calls, subagents: dl.agents } : null,
-        ...(parts.length ? testCounts(parts) : { tests_by_kind: null, tests_repeat: null }),
+        ...(parts.length ? { ...testCounts(parts), established_reruns: establishedCounts(parts, g1Seeds(dir)), runner_starts_per_batch: batchCounts(parts, readBatchRecords(dir)) } : { tests_by_kind: null, tests_repeat: null, established_reruns: null, runner_starts_per_batch: null }),
         escape_candidates: escapeCandidates({ subject, rel, start, playbook: state.playbook ?? null }, laterRuns, signalsOf),
         record_waste: recordWaste(dir, entries),
         cost: {
