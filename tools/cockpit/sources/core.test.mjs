@@ -67,7 +67,10 @@ test('no heading of a real playbook is dropped as a lane', T, () => {
   assert.ok(Object.keys(real).length >= 5, 'the playbooks of this Core have lanes');
   for (const pb of fs.readdirSync(path.join(CORE, 'playbooks'), { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('_'))) {
     let text; try { text = fs.readFileSync(path.join(CORE, 'playbooks', pb.name, 'SKILL.md'), 'utf8'); } catch { continue; }
-    const keys = [...new Set(text.split(/\r?\n/).map((l) => /^##\s+(?:([SP]\d+)\b|(Finish)\b)/.exec(l)).filter(Boolean).map((m) => m[1] ?? 'F'))];
+    let keys = [...new Set(text.split(/\r?\n/).map((l) => /^##\s+(?:([SP]\d+)\b|(Finish)\b)/.exec(l)).filter(Boolean).map((m) => m[1] ?? 'F'))];
+    // Plan 099: a SKILL.md with no phase headings has one lane per item of its "## Default flow" list.
+    const flow = /^## Default flow\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text);
+    if (!keys.length && flow) keys = [...flow[1].matchAll(/^(\d+)\.\s+\*\*/gm)].map((m) => `P${m[1]}`);
     assert.deepEqual(real[pb.name]?.lanes.map((l) => l.key) ?? [], keys, pb.name);
   }
 });

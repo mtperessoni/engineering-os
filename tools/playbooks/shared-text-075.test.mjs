@@ -9,21 +9,9 @@ const T = { timeout: 10000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const shared = (name) => fs.readFileSync(path.join(CORE, 'playbooks', '_shared', name), 'utf8');
 
-test('only ac-verify states the equalities of an earlier result; workspace and qa cite it', T, () => {
-  const av = shared('ac-verify.md');
-  assert.match(av, /\*\*An earlier result stands\*\*[^\n]*git diff --no-index[^\n]*git diff <that commit> <this base> -- <the changed files>/);
-});
-
 test('the ticket comment is offered in one line, in one place, and an unanswered offer holds nothing open', T, () => {
   const o = shared('outward.md');
   assert.match(o, /\*\*A ticket comment\*\* \(the one place[^\n]*is offered in one line[^\n]*when the owner asks for it or the project's conventions say the team comments, and always before it posts/);
-});
-
-// Slice 6: a file inside the plan's modules is no stop by itself.
-test('hyper validate stops for a file that adds behaviour, a module, a repository or a contract, not for one inside the plan', T, () => {
-  const h = shared('hyper.md');
-  assert.match(h, /a change beyond the plan that adds behaviour, another module, another repository or a contract \(a file the change needs inside the plan's modules is listed on the sheet and passes\)/);
-  assert.doesNotMatch(h, /a file or defect/);
 });
 
 // Slice 8: the parts of the contract a short run never reads are read on their trigger.
@@ -40,7 +28,7 @@ test('the contract keeps a pointer for each moved part, and the moved parts are 
 test('the _shared rule files name no term of the machine-local tool list', T, (t) => {
   const terms = toolTermsOrSkip(t);
   if (!terms) return;
-  for (const f of ['workspace.md', 'qa.md', 'run-contract.md', 'dod.md', 'ac-verify.md']) {
+  for (const f of ['workspace.md', 'delivery-contract.md', 'run-contract.md', 'dod.md', 'browser-testing.md']) {
     const lines = toolTermLines(terms, `playbooks/_shared/${f}`, shared(f));
     assert.deepEqual(lines, [], `${f}: a machine-local tool term (value withheld) on line(s) ${lines.join(', ')}`);
   }

@@ -101,8 +101,8 @@ test('dod.md keeps every proof and safety item whole at light depth (plan 086 S1
   const dod = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'dod.md'), 'utf8');
   const light = dod.split('**Depth.**')[1]?.split('\n1. **Stop**')[0] ?? '';
   assert.match(light, /size-S run/);
-  for (const keep of ['the proof bars', 'the go-ahead and ship stops', 'every owner answer', 'the `side_effect` lines', 'the independent review', 'the labels', 'the Kit retro, steps 1, 2 and 6', 'H-1 to H-5', 'a `validate` that passes']) assert.ok(light.includes(keep), `the light path keeps ${keep}`);
-  // The light path lists exactly the three differences dod.md names, and none of them drops the review, the Kit retro, `validate` or the proof check.
+  for (const keep of ['the proof bars', 'the go-ahead and ship stops', 'every owner answer', 'the `side_effect` lines', 'the independent review', 'the labels', 'steps 1, 2 and 6', 'H-1 to H-5', 'a `validate` that passes']) assert.ok(light.includes(keep), `the light path keeps ${keep}`);
+  // The light path lists exactly the three differences dod.md names, and none of them drops the review, `validate` or the proof check.
   const bullets = light.split('\n').filter((l) => /^- /.test(l));
   assert.equal(bullets.length, 3, `the light path lists three differences, found ${bullets.length}`);
   assert.deepEqual(bullets.map((b) => /^- (no closer|no `E-Finish-snap`|G-LEARN folded)/.exec(b)?.[1]), ['no closer', 'no `E-Finish-snap`', 'G-LEARN folded']);

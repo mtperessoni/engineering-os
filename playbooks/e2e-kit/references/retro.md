@@ -1,10 +1,10 @@
 # Kit retro: what this run lacked goes into the kit
 
-Read when: a run that wrote or ran a browser spec through a bound `e2e_kit` reaches its Finish (`shared/dod.md` §1). Every such run leaves the kit a little better, so the next run on that area reads less and loops less; `/e2e-kit harvest` remains for what a retro could not do.
+Read when: the owner asks for a kit retro after a run that wrote or ran a browser spec through a bound `e2e_kit`, or invokes `/e2e-kit` with it. It is opt-in: no run owes one (plan 099). A retro leaves the kit a little better, so the next run on that area reads less and loops less; `/e2e-kit harvest` remains for what a retro could not do.
 
 ## 1. Who and how much
 
-- **Who.** The agent `shared/dod.md` §1 names, because it holds what it read and what it missed. It returns ([R-AGT-02]) what it added, what it left for the owner, and its gaps.
+- **Who.** The agent that wrote the run's specs when it is still reachable (continued by its ID), else a fresh one, because the first holds what it read and what it missed. It returns ([R-AGT-02]) what it added, what it left for the owner, and its gaps.
 - **Budget.** About 10 minutes by default, because the retro runs after the run's proof, at its Finish: what does not fit is listed for the next harvest rather than squeezed in.
 - **Scope.** The kit of the active project only, in that project's session ([R-PROJ-01]). A repository with a **tracked suite** as its kit (`dir: e2e`): the retro writes only the catalog, and lists suite changes as items for the owner, because a tracked file changes only in a delivery.
 - **A run that closes `partial` or parks at its ship sheet** also runs the spec-commit and catalog parts (§3, gated as docs and catalog only), with no stack; a change that needs the code gate waits for a retro with a stack, as a harvest item.
@@ -15,7 +15,7 @@ Read when: a run that wrote or ran a browser spec through a bound `e2e_kit` reac
 ## 2. What the run lacked
 
 From the run's own records, never a new exploration:
-- the helpers, page objects and traps the run left in its `specs/tickets/<KEY>/` (`shared/ac-verify.md` §2, Bound kit), or, where the run deleted its specs from a tree before Finish, their copies in `<run>/work/specs/` and `<run>/evidence/repro/`;
+- the helpers, page objects and traps the run left in its `specs/tickets/<KEY>/`, or, where the run deleted its specs from a tree before Finish, their copies in `<run>/work/specs/` and `<run>/evidence/repro/`;
 - a raw locator or an inline wait in the run's spec where a capability or a page object should have been;
 - every red that was not the assertion (a selector, a login, data, the environment) and the fix that turned it green;
 - the trap and gap lines the run's report, its final message and the spec agent's state file name, each one, even when it cost no red in this run: a later run on the area pays for the trap this one stepped around (plan 068);
@@ -29,7 +29,7 @@ None of these: report `Nothing to add` in one line, and the retro ends.
 
 ## 2a. B5: never discover the same thing twice
 
-**Never discover the same thing twice (B5).** What it asks and why is the tests contract of `shared/qa.md`; a fact is written this way:
+**Never discover the same thing twice (B5).** A fact is written this way:
 
 ```
 npm run learn -- --area <tag> --kind <kind> --fact "<text>" --proof "proved: <date> run by <spec or command>"
@@ -62,7 +62,7 @@ A retro that changes a line of code that exists (a page object that misled, a ca
 
 ## 4. Apply, gate, merge by rebase
 
-**The run's kit worktree.** Every run that uses the kit works in its own worktree of the kit's repository, made at the run's start, or here when the run has none (a harvest, an older run): `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" open <kit> <worktree> --worktree run/<run name>` (`<worktree>` is `<tmp>/eos/e2e-kit/<project>/runs/<run name>`) runs `git -C <kit> worktree add <worktree> -b run/<run name>` and links the kit's `node_modules` into it (the link `close` unlinks at clean-up). The run's agents use it as their kit, so a fact `learn` commits there (§2a) is read by every later agent of the run, and the additions are written there too: another session's run may be using the kit, so nothing is written in the kit's own tree before the merge.
+**The retro's kit worktree.** A retro works in its own worktree of the kit's repository, made here (a run has none by default): `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" open <kit> <worktree> --worktree run/<run name>` (`<worktree>` is `<tmp>/eos/e2e-kit/<project>/runs/<run name>`) runs `git -C <kit> worktree add <worktree> -b run/<run name>` and links the kit's `node_modules` into it (the link `close` unlinks at clean-up). The additions and the facts `learn` commits (§2a) are written there: another session's run may be using the kit, so nothing is written in the kit's own tree before the merge.
 
 The rest runs in this order, because each part validates the next and the commit, the merge and the removal are not safely repeated: nothing is committed before its gate passes, nothing merges before it is committed, and the worktree is removed only after the merge.
 

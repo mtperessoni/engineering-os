@@ -4,15 +4,16 @@ Read when: a run writes a spec for a ticket in this kit (a reproduction, an acce
 
 ## Before writing
 
+Advice: how you write the spec is yours; this is what the kit has.
+
 1. Load what the spec needs, when it needs it: the action's recipe in [recipes/](recipes/README.md), the docs of the capabilities the spec will use ([capabilities/README.md](capabilities/README.md)), the area's traps (`areas/<tag>.md`), an existing regression spec of the area for its shape (not its assertions). `npm run brief -- <area>` is a shortcut that prints one area's routes, identities, recipes, product map, data rows and traps in one page.
-2. Sign-in, the tenant, the area, the records, the lookups and every recipe's flow are already written; a spec calls them and writes none of them again. The area's product map (rules, flows, roles) answers what the screen should do; the app's source answers what none of these does, and a fact found there is named in the report for the Kit retro.
-3. No recipe gives the steps and their locators: explore the screen live in the browser tool, signed in through `npm run session -- <identity>` (it prints the login code the tool runs), and write the spec from the code the tool printed (Core's `playbooks/_shared/browser-testing.md`). Never a throwaway spec to learn a screen.
+2. Sign-in, the tenant, the area, the records, the lookups and every recipe's flow are already written; a spec calls them and writes none of them again. The area's product map (rules, flows, roles) answers what the screen should do; the app's source answers what none of these does, and a fact found there may be named in the report for a kit retro.
+3. No recipe gives the steps and their locators: exploring the screen live in the browser tool, signed in through `npm run session -- <identity>` (it prints the login code the tool runs), and writing the spec from the code the tool printed is one way (Core's `playbooks/_shared/browser-testing.md`).
 4. Know the target: `E2E_BASE_URL` is the app the spec drives (a local stack or a deployed environment); the run's brief names it. The base build, for the red run, is another URL.
-5. Record the kit's commit: `git -C <kit> rev-parse --short HEAD`.
 
 ## The spec
 
-- Folder and name: `specs/tickets/<KEY>/<what-it-proves>.spec.ts`. Nothing else in the kit changes while the run proves. A missing helper is written in that folder and named in the report, and the run's Kit retro moves it into `pages/` or `api/` at Finish.
+- Folder and name: `specs/tickets/<KEY>/<what-it-proves>.spec.ts`. Nothing else in the kit changes while the run proves. A missing helper is written in that folder and named in the report, and a kit retro or a harvest may move it into `pages/` or `api/`.
 - Shape:
 
 ```ts
@@ -31,7 +32,7 @@ test('<KEY> AC-1: <the criterion in the user\'s words>', { tag: ['@<area>'] }, a
 });
 ```
 
-A capability that throws `CAPABILITY_NOT_ADAPTED`, `AREA_NOT_MAPPED` or `RECORD_KIND_NOT_ADAPTED` names the field the adapter lacks. The run writes what it needs in its ticket folder (a direct `goto`, an API call) and names the gap in its report, for its Kit retro at Finish.
+A capability that throws `CAPABILITY_NOT_ADAPTED`, `AREA_NOT_MAPPED` or `RECORD_KIND_NOT_ADAPTED` names the field the adapter lacks. The run writes what it needs in its ticket folder (a direct `goto`, an API call) and names the gap in its report, for a kit retro when the owner asks for one.
 
 - One test per criterion, each able to run alone and in any order. A second role: `const admin = await asIdentity('admin')`, with its own `admin.user` ([login-and-identities.md](login-and-identities.md)).
 - Locators by role, then label, then text, then test id; never generated class names or an index. A widget the app repeats (tabs, a confirm, a toast, a pager, a select, a table, a virtualized list) goes through `pages/components.ts` ([page-objects.md](page-objects.md)).

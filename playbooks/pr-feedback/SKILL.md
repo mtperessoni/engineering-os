@@ -24,10 +24,10 @@ metadata:
 1. Every thread, and every claim in a review body or conversation comment, has a verdict, a reply on the host and a resolved state read back from the host. Only an unanswered `owner question` stays open, listed in the closing table.
 2. **P-AC.** Each `fix` maps to a test or check green at the pushed SHA; a defect's test was red before its fix ([R-PROOF-01]). Otherwise the closing table names the thread unproven and the bar not met.
 3. **P-REGRESSION**, at the pushed SHA: the related tests, lint and typecheck of the touched files; the e2e of every flow whose code a fix changes (a comment, doc or test changes no flow); the touched modules' tests, every failure also present at the baseline (working-defaults §8, T-B1); one independent review of the pushed diff with no Critical or High open.
-4. **P-DESIGN**, when a fix touches a user-facing UI: the parity check of `shared/design-parity.md` green at the pushed SHA, or "no design source" in the closing table.
+4. **P-DESIGN**, when a fix touches a user-facing UI: the touched screens compared with the bound design by value (`shared/design-parity.md`), each difference listed for the owner, or "no design source" in the closing table.
 5. The closing table is the ship record: thread, verdict, what was done, its proof (`path:line`, SHA or test), and each bar met or not met with its evidence ([R-PROOF-01]).
 
-**Grading without a run folder.** `verify.mjs checks`, `verify.mjs suite` and `checks.mjs proof` read a run folder, so call the bindings yourself, output to files ([R-OPS-02]), and read failures with `node "$EOS_CORE/tools/run-state/verify.mjs" ids <test|tsc|lint> <output file>`. The baseline is the PR head as this request found it: a test red at the pushed SHA runs there once, in a detached worktree kept for reuse; green there makes it this request's regression. A failure the PR already had is reported, not fixed or skipped unless a comment asks ([R-TEST-03]). A suite the owner asked for runs while the review does; a later commit reruns what it can affect (`outcome-contract.md` §2). The review is `shared/review-brief.md` §1 with its §2 brief, one `eos-reviewer` over the diff from the head as found to the head to push; §1's `<run>` files and `review` ledger line do not apply, and the round goes in the closing table.
+**Grading.** Call the bindings yourself, output to files ([R-OPS-02]), and read the failures from each runner's output. A failure the PR head already had is not the fix's: it is reported, not fixed or skipped unless a comment asks ([R-TEST-03]). A suite the owner asked for runs while the review does; a later commit reruns what it can affect (`outcome-contract.md` §2). The review is `shared/review-brief.md` §1 with its §2 brief, one `eos-reviewer` over the diff from the head as found to the head to push; §1's `<run>` files and `review` ledger line do not apply, and the round goes in the closing table.
 
 ## Hard limits
 
@@ -58,7 +58,7 @@ Ask at once ([R-ASK-01]) when: the PR is merged or declined with threads open; t
 
 - Read the host file of the PR's host (`shared/host-<pr_host>.md`) by section: its intro, §1 to §3 and §5 when you first read the PR, its §4 before the first reply, resolve or description update.
 - Read `shared/review-standards.md` when you judge the first comment, with the project's conventions map (`<knowledge>conventions.md`) when there is one.
-- Read `shared/design-parity.md` when a fix touches a user-facing UI, and `shared/browser-testing.md` when a touched flow has no spec.
+- Read `shared/design-parity.md` when a fix touches a user-facing UI, and `shared/browser-testing.md` (goal and limits) when a touched flow is validated with e2e.
 
 ## 1. Read
 
@@ -80,7 +80,7 @@ A comment that holds but whose suggested fix breaks the standards is a `fix` don
 
 ## 3. Fix and prove
 
-New commits on the PR's branch, one per fix or group, thread ids in the body, in the repository's `git log` format, each proved as Done when says. The e2e default is one pass of each touched flow's existing spec (working-defaults §8, T-B2), because the flow was explored when the spec was written; a touched flow with no spec gets one. Review rounds count within this request; a new request starts at round 1.
+New commits on the PR's branch, one per fix or group, thread ids in the body, in the repository's `git log` format, each proved as Done when says. Each touched flow is validated with an e2e test of the real flow (`shared/browser-testing.md` §1). The project's e2e kit is an optional speed-up (same file, §3). Review rounds count within this request; a new request starts at round 1.
 
 ## 4. Ship
 

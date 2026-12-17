@@ -1,4 +1,4 @@
-// Tests of evals/retrieval/: the transcript grader, the arm builder and the shape of the 10 cases. Offline, per-test timeout.
+// Tests of evals/retrieval/: the transcript grader, the arm builder and the shape of the 9 cases. Offline, per-test timeout.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -128,10 +128,10 @@ test('summary: per case found, calls and tokens from the grader line; per arm th
   assert.match(s.markdown, /\| c \| no-index \| no \(turn cap\) \| 11 \| 1100 \|/);
 });
 
-test('the 10 cases: one folder each, a question, one expected file that exists, a grader that names it', T, () => {
+test('the 9 cases: one folder each, a question, one expected file that exists, a grader that names it', T, () => {
   const dir = path.join(ROOT, 'evals', 'retrieval');
   const names = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(dir, e.name, 'case.yaml'))).map((e) => e.name).sort();
-  assert.equal(names.length, 10);
+  assert.equal(names.length, 9);
   const areas = new Set();
   for (const n of names) {
     const yaml = fs.readFileSync(path.join(dir, n, 'case.yaml'), 'utf8');
@@ -151,5 +151,5 @@ test('the 10 cases: one folder each, a question, one expected file that exists, 
     for (const p of paths) assert.ok(fs.existsSync(path.join(ROOT, p)), `${n}: ${p} exists`);
     areas.add(paths[0].split('/').slice(0, 2).join('/'));
   }
-  for (const a of ['docs/architecture', 'docs/standards', 'playbooks/bug-resolution', 'playbooks/_shared']) assert.ok([...areas].some((x) => x.startsWith(a)), `an area of ${a}`);
+  for (const a of ['docs/architecture', 'docs/standards', 'playbooks/pr-review', 'playbooks/_shared']) assert.ok([...areas].some((x) => x.startsWith(a)), `an area of ${a}`);
 });

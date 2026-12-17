@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `npm run brief -- <area>`: the first thing a run reads for an area, at most 3k characters, whole lines only. It reads
+// `npm run brief -- <area>`: an area's summary a run may read when it helps, at most 3k characters, whole lines only. It reads
 // the area's file, `areas/<tag>.md` (and `areas/all.md`, what holds for every area), plus identities.ts, the recipes and the
 // spec files, so it never disagrees with them. It prints the area's routes, identities with their roles, page objects,
 // regression specs with their test titles, product map, capabilities (the stack included), recipes by goal, data and

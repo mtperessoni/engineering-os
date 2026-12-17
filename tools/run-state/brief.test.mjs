@@ -124,12 +124,12 @@ test('a relative template name resolves against the installed skill folder; the 
 
 test('every real brief template renders once each slot has a value, and its slots are all found', T, () => {
   const names = [];
-  for (const d of ['feature-development', 'bug-resolution', 'ticket-tester', 'pr-review']) {
+  for (const d of ['pr-review']) {
     const dir = path.join(CORE, 'playbooks', d, 'assets');
     for (const n of fs.readdirSync(dir)) if (/brief\.md$/.test(n)) names.push(path.join(dir, n));
   }
-  for (const n of ['qa-brief.md', 'closer-brief.md', 'review-brief.md', 'qa-judge-brief.md']) names.push(path.join(CORE, 'playbooks', '_shared', n));
-  assert.ok(names.length >= 15);
+  for (const n of ['closer-brief.md', 'review-brief.md']) names.push(path.join(CORE, 'playbooks', '_shared', n));
+  assert.ok(names.length >= 4);
   for (const file of names) {
     const text = fs.readFileSync(file, 'utf8');
     const values = new Map(slotsOf(text).map((s) => [s, 'VALUE']));

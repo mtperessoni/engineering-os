@@ -25,9 +25,9 @@ Each stage ends with its hand-back table and the next stage named, and:
 
 1. **Define.** Each PRD written passes `references/prd.md` §5 except its approval item and is `in-review`, or is `draft` with its missing items listed; `INDEX.md` lists every document with `title:` and `topics:`.
 2. **Design.** Each TRD passes `references/trd-and-adr.md` §6 except its approval item and is `in-review`, or lists what it lacks, after an independent review with no Critical or High open.
-3. **Build**, over the combined diff from the base branch to the integration HEAD the owner receives (the shipping HEAD), graded through the bindings and `verify.mjs ids` as `references/build.md` says ([R-PROOF-01]):
+3. **Build**, over the combined diff from the base branch to the integration HEAD the owner receives (the shipping HEAD), graded through the bindings as `references/build.md` says ([R-PROOF-01]):
    - **P-AC.** Every `REQ` of the phase built maps to a test or acceptance command green at the shipping HEAD, or to the owner's recorded manual check; a `REQ` with neither leaves the bar unmet.
-   - **P-DESIGN.** When the build touches a user-facing screen, the parity check of `shared/design-parity.md` is green at the shipping HEAD against the design source the PRD, the TRD or the `design` binding names; with none, "no design source" is said on the plan sheet and in the hand-back.
+   - **P-DESIGN.** When the build touches a user-facing screen, the touched screens are compared by value with the design source the PRD, the TRD or the `design` binding names (`shared/design-parity.md`), each difference listed for the owner; with none, "no design source" is said on the plan sheet and in the hand-back.
    - **P-REGRESSION.** Each `REQ`'s test was red before its change; the related tests, lint, types and build green at the shipping HEAD; the e2e of the touched flows green; the touched modules' tests failing only as at the base (working-defaults §8, T-B1); one independent review of the combined diff, not only of each wave, with no Critical or High open.
 
 ## Hard limits
@@ -45,7 +45,7 @@ Each stage ends with its hand-back table and the next stage named, and:
 - The baseline's PRDs had no metrics and its plan was prose with no model or dependency per task: the PRD gate and the plan schema hold both. (plan 053)
 - Analyzing while the narration still arrives clusters a half-heard product wrong: take notes and restate only when the owner is done. (plan 053)
 - A merge conflict between tasks means the plan's `owns` were wrong: replan, because resolving it by hand hides the overlap the next wave repeats. (plan 053)
-- `verify.mjs checks` and `checks.mjs proof` read a run folder, and a product keeps none: grade through each binding and `verify.mjs ids`, each result with its SHA. (plan 078)
+- A product keeps no run folder: grade through each binding, each result with its SHA. (plan 078)
 - A wave past its budget is no stop here, since this playbook runs attended (`docs/standards/working-defaults.md` §1). (plan 085)
 
 ## Stops

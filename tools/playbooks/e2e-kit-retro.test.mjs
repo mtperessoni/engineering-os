@@ -43,7 +43,7 @@ test('review 2026-11-27: the retro fits every playbook that reaches it, and its 
   assert.match(r, /deployed environment applies only docs, catalog lines/);
   assert.match(r, /differs blocks the merge[^\n]*never move or delete it/);
   // Plan 076: R-SCOPE-01's standing yeses are listed in rules/index.md.
-  assert.match(read('rules', 'index.md').split('\n').find((l) => l.startsWith('- **R-SCOPE-01, standing yeses.**')), /Kit retro[^\n]*without a further yes, never to a client repository/);
+  assert.match(read('rules', 'index.md').split('\n').find((l) => l.startsWith('- **R-SCOPE-01, standing yeses.**')), /[Kk]it retro[^\n]*without a further yes, never to a client repository/);
 });
 
 test('the template ships the log the retro and the harvest append to, and keeps installs and output out of the kit git', T, () => {

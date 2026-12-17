@@ -32,8 +32,8 @@ A stop hands back one short numbered question with the recommended option (contr
 - **Pre-flight**: before the first long step, every input only the owner can give (a credential, an account, a tenant, an environment, the base branch) that the project maps and the request do not settle is asked in one batch, by name and never by value. After it, an input is asked again only when a blocker below makes it so.
 - **A blocker** ([R-ASK-01]): a credential missing or rejected, an access only the owner can give, an account guard block ([R-ACCT-01]), a repository of another project ([R-PROJ-01]), a change to a safety net ([R-SAFE-01]).
 - **A decision only the owner can give** ([R-ASK-01]): one whose effect reaches past the work itself. That covers deleting or keeping data, which tenant, environment or account to touch, a product or business rule the ticket does not state, a cost, and a change to scope.
-- **The ticket not followed** (the owner's rule, plan 056): a fidelity gap (an item of the ticket the run cannot perform or meet as written), a fidelity judge line `not performed` or `unclear`, and a fix option that leaves a quoted `AC` unmet.
-- **Proof bars not met** (P-AC and P-DESIGN, [R-PROOF-01]): an acceptance row of `verification/ac-matrix.md` not `confirmed` at the shipping SHA (probable, proved by proxy, a manual check pending, or proven at an older commit), a design row open, or a deviation no owner answer accepts, or a design source linked with no design row; or `checks.mjs proof` failing at the HEAD that ships, or the proof gate passed with `open` items. The push and the PR, draft included, wait at the ship sheet, because only the owner may ship a ticket that is not met as written; `checks.mjs outward` refuses them while this holds, and only the owner's own answer on the ship sheet lifts it.
+- **The ticket not followed** (the owner's rule, plan 056): a fidelity gap (an item of the ticket the run cannot perform or meet as written), and a fix option that leaves a quoted `AC` unmet.
+- **Proof bars not met** ([R-PROOF-01]): an acceptance criterion not confirmed at the shipping SHA, a Critical open, or a design difference no owner answer accepts. The push and the PR, draft included, wait at the ship sheet, because only the owner may ship a ticket that is not met as written.
 - **No progress**: a loop stops by the playbook's own rule.
 - **Review**: a Critical or High still open at the playbook's round limit ([R-REV-01]).
 - **Slice end** (`docs/standards/working-defaults.md` §1): when the delivery is done, and at `stop_at_min` (`X-BUDGET`), a stop here because no owner watches a hyper run. Hyper never starts the next slice or delivery: the next one runs in the mode only when the owner's yes to it asks for the mode again.
@@ -46,22 +46,7 @@ Progress lines ([R-PROG-01], contract §6) keep coming at every gate and phase e
 Every pass takes the recommended option and records it as §2 says; a human gate not named here passes the same way. An evidence or check gate is never passed by the mode: it passes on its own evidence.
 
 - **start-work**: no menu. It takes option 1, pr-feedback included, and hands the flag on.
-- **bug-resolution**:
-  - G-PRE is the pre-flight. A high-risk default (base, environment, role, tenant, repository) with a recommended value from the project's maps is assumed (§2) and shown with its source on the G1 fidelity question; a credential, an access, or an item the maps cannot answer still stops.
-  - G-REPRO stops: a static diagnosis is a deviation from the ticket only the owner takes.
-  - G2 passes unless a hyper stop holds (bug-resolution's `references/go-ahead-to-finish.md` §1), "no design source" for a user-facing fix among them.
-  - G-HANDOFF stops.
-  - G5 runs the push and the PR (§3: ready or draft), but stops while a proof bar is not met (§4), a visual bug's design rows included; the ticket comment is offered in one line (`shared/outward.md` §2).
-- **feature-development**:
-  - G-ASK passes, assumed, unless it is a blocker or only the owner can answer it.
-  - G1.9 passes with its open questions assumed; work larger than one delivery takes the first delivery.
-  - G-VALIDATE passes unless its sheet holds a Critical or High left, a change beyond the plan that adds behaviour, another module, another repository or a contract (a file the change needs inside the plan's modules is listed on the sheet and passes), or a test that would write to a shared environment or change a flag there.
-  - G4.4 runs the push and the PR (§3: ready or draft), but stops while a proof bar is not met (§4): an AC row proved only by proxy or a design difference open (`shared/ac-verify.md`) means the ticket as written is not met yet; the ticket comment is offered as above.
-- **ticket-tester**:
-  - G-ASK passes as in feature-development.
-  - G-REPORT passes, except item 1 (the ticket comment), item 4 (the push to the tested PR's branch, which may be another author's PR and is no draft) and the design rows `0.n`, which wait.
-  - G-FIX passes.
-  - A write to a deployed environment stops.
+- **bug-resolution**, **feature-development** and **ticket-tester**: `shared/delivery-contract.md` §5. The go-ahead (or plan) and ship sheets pass on their recommended options; a missing input only the owner can give, a cause another team owns, a scope question of the loop brake (§3 there) and a proof bar not met still stop. The push and the PR run as §3 says; the ticket comment is offered in one line (`shared/outward.md` §2). ticket-tester never pushes to the tested PR's branch and never writes to a deployed environment in this mode.
 - **pr-feedback**: the fixes and the push (Ship step 2) run. Steps 3 to 5 (replies, resolutions, the description) wait as numbered choices. An `owner question` thread is asked at the end, and resolved after the owner's answer.
 - **doc-audit**: G3.1 passes, its commit choice included. An item that changes a safety net, or that names a part only the owner can name, waits. Nothing is pushed.
 - **run-audit**:

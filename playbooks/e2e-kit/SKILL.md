@@ -41,13 +41,13 @@ metadata:
 - A recursive or forced delete through a `node_modules` junction, or a reinstall under another session's run, empties or breaks the one install every session shares: unlink the link on its own first (`references/retro.md` §4). (EFF-32)
 - A gate run with `--grep @smoke` alone filters the area's specs out and passes on nothing: pass the smoke and regression paths with both tags. (plan 068)
 - A guessed adapter section fails later as a selector timeout instead of at the harness: a section no run proved stays `notAdapted` and is named on the sheet. (plan 068)
-- A spec written before the screen was explored guesses its locators and runs red on a selector: explore live first and take each locator from the browser tool's code (`docs/standards/working-defaults.md` §6). (plan 071)
+- A spec written before the screen was explored may guess its locators and run red on a selector: exploring live and taking each locator from the browser tool's code is one way around it (advice, not a duty). (plan 071)
 
 ## Stops
 
 - **G-KIT (go-ahead).** The decision sheet with the kit's items (`assets/g-kit-sheet.md`), closed options by default, so one reply settles it. It ignores `--hyper` (`shared/hyper.md` §1).
 - **Order.** Nothing is scaffolded, installed or written before the G-KIT yes, because the owner sees the plan first, and nothing is bound or committed before the smoke passes twice, because a kit that does not run must not be bound (the steps: `references/modes.md` §2, read when the run starts).
-- The kit's commit is no ship stop: it never leaves the machine, and its gates are the Done when checks. The Kit retro's commits have the owner's standing yes (`rules/index.md`, R-SCOPE-01).
+- The kit's commit is no ship stop: it never leaves the machine, and its gates are the Done when checks. A kit retro runs only when the owner asks for it or invokes `/e2e-kit` with it, no run owes one; its commits have the owner's standing yes (`rules/index.md`, R-SCOPE-01).
 - Ask at once when a login is rejected (the setup fails by env-var name, never retried) or the map lacks an identity or environment the sheet needs.
 
 ## Know-how
@@ -57,7 +57,7 @@ metadata:
 - Read `references/harvest.md` and `references/catalog.md` before the scan, and `references/architecture.md` and `references/ui-traps.md` before you scaffold or fold specs in.
 - Read `assets/g-kit-sheet.md` when you draft the G-KIT sheet.
 - Read `references/api-kit.md` when a repository has no screens.
-- Read `references/retro.md` when a run's Kit retro, or a harvest, merges what a run learned.
+- Read `references/retro.md` when the owner asks for a kit retro, or a harvest merges what a run learned.
 
 ## Example
 

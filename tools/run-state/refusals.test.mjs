@@ -80,15 +80,12 @@ test('a refused answer (verbatim in no owner turn) is recorded as check answer-v
   assert.doesNotMatch(JSON.stringify(row), /private sentence/);
 });
 
-test('a refused proof gate is recorded as check proof, with its first problem', T, () => {
+test('a gate pass is no longer refused on a proof check (plan 099): the line is written and nothing is recorded as a refusal', T, () => {
   const run = runDir();
   fs.writeFileSync(path.join(run, 'state.yaml'), STATE.replace('previous: ~', 'previous: ~\nlayout: 2'));
-  assert.throws(() => append(run, 'gate', { id: 'G3.4', result: 'pass', evidence: 'E-1' }), /proof bars/);
-  const rows = refusals(run);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].id, 'G3.4');
-  assert.equal(rows[0].check, 'proof');
-  assert.ok(rows[0].problem.length > 0 && rows[0].problem.length <= 300);
+  const o = append(run, 'gate', { id: 'G3.4', result: 'pass', evidence: 'E-1' });
+  assert.equal(o.kind, 'gate');
+  assert.equal(refusals(run).length, 0);
 });
 
 test('refusals.jsonl is a role file of a layout run: validate and the layout check do not flag it', T, () => {

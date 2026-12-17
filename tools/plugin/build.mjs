@@ -90,14 +90,8 @@ export const PLUGIN_EDITS = [
   // Plan 093: a limit's holder is named as a team session has it. The owner's git guard hook, hook installer and skill
   // installer do not ship, and the R-OUT-01 ask and deny rules of a team are the `.claude/settings.json` `init` writes.
   // `rel: '*'` rewrites the sentence wherever it ships; each Core file of `where` must still hold it, or the build stops.
-  { rel: '*', where: ['playbooks/_shared/brief-common.md', 'playbooks/feature-development/SKILL.md', 'playbooks/pr-review/SKILL.md', 'playbooks/ticket-tester/SKILL.md'], from: 'held by `tools/hooks/guard.mjs`', to: 'prose only in a team install, where the owner\'s git guard hook does not ship' },
-  { rel: '*', where: ['playbooks/feature-development/SKILL.md'], from: '`tools/hooks/guard.mjs` blocks a forced `git worktree remove`; prose only otherwise.', to: 'Prose only in a team install, where the owner\'s git guard hook does not ship.' },
+  { rel: '*', where: ['playbooks/_shared/brief-common.md', 'playbooks/pr-review/SKILL.md'], from: 'held by `tools/hooks/guard.mjs`', to: 'prose only in a team install, where the owner\'s git guard hook does not ship' },
   { rel: '*', where: ['playbooks/product/SKILL.md'], from: '`tools/hooks/guard.mjs` holds a forced removal; prose only otherwise.', to: 'Prose only in a team install, where the owner\'s git guard hook does not ship.' },
-  {
-    rel: '*', where: ['playbooks/feature-development/SKILL.md'],
-    from: 'the [R-OUT-01] `ask` rules prompt for a shell `gh pr` merge or review and for tracker writes (`tools/hooks/install-hooks.mjs` and the user-level rules, `rules/index.md`)',
-    to: 'the `.claude/settings.json` the install writes denies a shell `gh pr` merge or approval, and asks before a tracker write only for the servers `init --mcp-ask` named',
-  },
   { rel: '*', where: ['playbooks/start-work/SKILL.md'], from: '(every draft one, `tools/install-skill.mjs`)', to: '(every skill of this install)' },
   { rel: '*', where: ['playbooks/product-html/SKILL.md'], from: 'Held by the install, which gives a draft skill `disable-model-invocation: true` (`tools/install-skill.mjs`).', to: 'Held by the install, which gives every skill `disable-model-invocation: true`.' },
   { rel: '*', where: ['playbooks/_shared/brief-common.md'], from: '(held by the R-OUT-01 ask rules `rules/index.md` lists, which a subagent cannot answer)', to: '(held by the `ask` rules of the install\'s `.claude/settings.json`, a tracker write only for the servers `init --mcp-ask` named; a subagent cannot answer them)' },

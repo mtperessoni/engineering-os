@@ -21,13 +21,13 @@ A playbook's `SKILL.md` body then opens with five pieces, in this order. They ar
 | Piece | Answers | Held by |
 |---|---|---|
 | **Goal and why** | Where the run arrives, and why the owner wants it that way | One or two sentences |
-| **Done when** | The checks the run passes itself, and the evidence each leaves | Tools that refuse a gate whose evidence is missing (`tools/run-state/checks.mjs`, `verify.mjs`); the proof bars of §2 |
+| **Done when** | The checks the run passes itself, and the evidence each leaves | The run's own report, met or not met per item with its evidence; the proof bars of §2 |
 | **Hard limits** | What must not happen, each with its reason | A hook, a permission, a tool that asks, or a check; prose only when no mechanism exists yet, and then the line says so |
 | **Gotchas** | Facts the model cannot know and mistakes already paid for, each with its reason and origin | A short list; detail in a reference read on its condition |
 | **Stops** | Where the owner decides | The plan (go-ahead) and the ship. Anything else that needs the owner is a trigger, "ask at once when …" ([R-ASK-01]), not a standing stop; a third standing stop names the failure that paid for it |
 
 After the contract come two optional pieces:
-- **Know-how**: one line per reference, each with its condition ("read `references/reproduction.md` when the first attempt is not red"), never a bare list of topics, because a reference loads only when the model recognises its trigger.
+- **Know-how**: one line per reference, each with its condition ("read `references/lenses.md` at the first lens pass of a session"), never a bare list of topics, because a reference loads only when the model recognises its trigger.
 - **Example**: one concrete worked example where the hardest judgment of the run is easy to get wrong (a failing assertion that counts as a reproduction beside one that does not), inline or in a reference, because one example steers better than a paragraph that describes it.
 
 The rest of the playbook is reference: recipes, templates, host and tool formats. A run reads them when it needs them. They describe how work can be done well; they do not order the model to do it one way. No step list is required. A short ordered checklist belongs only where the order itself carries a validation (a gate that must pass before an irreversible step).
@@ -44,9 +44,9 @@ Every playbook that changes or tests code holds these three in its Done when. Th
 
 | Bar | What it means | Evidence |
 |---|---|---|
-| **P-AC** | Every acceptance criterion of the ticket, including those changed in its comments, is satisfied by the code at the commit that ships | Each criterion maps to a test (unit, integration, e2e) that the verification tool ran green at the shipping SHA, or to the owner's recorded manual check; a criterion with neither is named on the ship sheet and leaves the bar unmet |
-| **P-DESIGN** | For user-facing changes, the built UI matches the design source the ticket or project binds (a design tool through its connector or export, the design system's tokens, a spec in the ticket, or an image the owner supplies): layout, spacing, size, colour, radius, type, on the touched screens, on the bound frames, at the states and widths those frames show (plan 079, decision 4) | A parity check the project's own e2e runner executes, asserting the values read from the design source against the rendered values (measured through the e2e kit's adapter, whatever the platform), rerun by the verification tool at the shipping SHA; an image comparison covers structure and order only. A state no frame shows has no parity row: one a criterion names is proven by that criterion's end-to-end test, and the touched areas' regression specs guard the rest (plan 079, decision 4). With no design source the run says so at the plan, and the ship sheet and verdict show it; the owner decides whether that is acceptable. Work with no user interface has no design bar; its touched-flow proof is an API or job-level e2e |
-| **P-REGRESSION** | The change introduces no new failure | A regression or acceptance test red at the base for the stated reason, green at the shipping HEAD; the touched modules' tests, the related tests, lint, types and build green at that HEAD, every failure present in the base (no full suite for a change inside one module unless the owner asks: `working-defaults.md` §8, T-B1); e2e of the touched flows green; an independent review of the diff that ships with no open Critical or High |
+| **P-AC** | Every acceptance criterion of the ticket, including those changed in its comments, is satisfied by the code at the commit that ships | Each criterion maps to a test (unit, integration, e2e) run green at the shipping SHA, or to the owner's recorded manual check; a criterion with neither is named on the ship sheet and leaves the bar unmet |
+| **P-DESIGN** | For user-facing changes, the built UI matches the design source the ticket or project binds (a design tool through its connector or export, the design system's tokens, a spec in the ticket, or an image the owner supplies): layout, spacing, size, colour, radius, type, on the touched screens, on the bound frames, at the states and widths those frames show (plan 079, decision 4) | The touched screens compared with the bound design by value, each difference listed for the owner; an image comparison covers structure and order only. With no design source the run says so at the plan, and the ship sheet and verdict show it; the owner decides whether that is acceptable. Work with no user interface has no design bar; its touched-flow proof is an API or job-level e2e |
+| **P-REGRESSION** | The change introduces no new failure | A regression or acceptance test red at the base for the stated reason, green at the shipping HEAD; the tests that import the touched files, lint, types and build green at that HEAD, every failure present in the base (no full suite for a change inside one module unless the owner asks: `working-defaults.md` §8, T-B1); e2e of the touched flows green; an independent review of the diff that ships with no open Critical, and each High fixed or put to the owner |
 
 The proof runs at the commit that ships. A commit that moves after the proof (a merge from the base, a review fix) reruns every proof its change can affect, and the review covers it; a proof that cannot be rerun is named on the ship sheet and leaves its bar unmet.
 
@@ -74,7 +74,7 @@ The proof bars hold for every change, a two-line fix included (plan 073, princip
 
 ## 5. Wording
 
-- State the intent and the reason: "Run the e2e of the touched flows at the shipping HEAD, because a review fix can break a flow the first run proved." The reason lets the model handle the case nobody listed.
+- State the intent and the reason: "Check the touched flows again after a review fix, because a review fix can break a flow the first run proved." The reason lets the model handle the case nobody listed.
 - No capitals, no "CRITICAL", no stacked "never". Current models over-apply emphatic rules; a hard limit is held by its mechanism, and its sentence only names it.
 - One default with its escape hatch, not a menu of options and not a fixed count. A number (a ceiling, a timeout) belongs where a loop must end or a tool needs it, and it is the default, not a law.
 - Each fact once ([R-SSOT-01]): a playbook cites a rule or a shared file and never restates it.

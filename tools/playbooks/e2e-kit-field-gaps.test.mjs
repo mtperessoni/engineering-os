@@ -261,7 +261,7 @@ test('every command the skill and the kit teach goes through the runner', T, () 
   const files = [
     ...['SKILL.md', 'references/modes.md', 'references/harvest.md', 'references/retro.md'].map((p) => path.join(DIR, p)),
     ...fs.readdirSync(path.join(TEMPLATE, 'docs'), { recursive: true }).filter((p) => p.endsWith('.md')).map((p) => path.join(TEMPLATE, 'docs', p)),
-    path.join(ROOT, 'playbooks', '_shared', 'ac-verify.md'),
+    path.join(ROOT, 'playbooks', '_shared', 'browser-testing.md'),
   ];
   for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /npx playwright test/, path.relative(ROOT, f));
 });

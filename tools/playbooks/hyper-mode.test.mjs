@@ -27,8 +27,7 @@ test('hyper.md §1 lists the seven delivery playbooks the owner chose, and each 
 
 test('hyper.md §5 says what the mode does in each covered playbook, once', T, () => {
   const sec = hyper().split('## 5. Per playbook')[1] ?? '';
-  assert.match(sec, /G-VALIDATE passes unless its sheet holds a Critical or High left/);
-  assert.match(sec, /item 4 \(the push to the tested PR's branch[^)]*\)[^\n]*wait/);
+  for (const pb of covered()) assert.equal(sec.split(`**${pb}**`).length - 1, 1, `${pb} is named once in §5`);
 });
 
 test('every other playbook says it ignores --hyper', T, () => {
@@ -51,7 +50,6 @@ test('outward: only push and the PR; every other outward item waits', T, () => {
   assert.ok(hostTexts.length >= 2);
   for (const t of hostTexts) assert.doesNotMatch(t, /always under hyper mode/);
   assert.ok(hostTexts.some((t) => /"draft": true` when `shared\/hyper\.md` §3 says/.test(t)), 'a host file that sets the draft flag says it follows hyper.md §3');
-  for (const pb of ['bug-resolution', 'feature-development']) assert.doesNotMatch(read('playbooks', pb, 'assets', 'ship.md'), /draft PR/, pb);
   assert.doesNotMatch(skill('bug-resolution'), /push and draft PR of hyper mode/);
   assert.doesNotMatch(h, /open question c/);
   // Plan 078: pr-feedback cites hyper.md §5, where its replies wait, instead of restating it.
@@ -59,41 +57,19 @@ test('outward: only push and the PR; every other outward item waits', T, () => {
   assert.match(h, /\*\*pr-feedback\*\*:[^\n]*Steps 3 to 5[^\n]*wait/);
 });
 
-// Plan 056 (owner's O1): when the run cannot follow the ticket, it stops and asks, also under hyper.
-test('hyper never passes G-REPRO, and stops on a fidelity gap, a judge fail or an option that leaves a quoted AC unmet', T, () => {
-  const h = hyper();
-  const bug = h.split('## 5. Per playbook')[1].split('- **feature-development**')[0];
-  assert.match(bug, /G-REPRO stops/);
-  assert.doesNotMatch(bug, /G-REPRO passes/);
-  const stops = h.split('## 4. What still stops')[1].split('\n## ')[0];
-  for (const s of [/a fidelity gap/, /a fidelity judge line `not performed` or `unclear`/, /leaves a quoted `AC` unmet/]) assert.match(stops, s);
-  const p3 = read('playbooks', 'bug-resolution', 'references', 'go-ahead-to-finish.md'); // plan 085 S4: the go-ahead's hyper stops moved from p3-go-ahead.md
-  assert.doesNotMatch(p3, /a cause that is only probable \(the static path or a circular reproduction\)[^.]*take the recommended option/);
-  assert.match(p3, /an option that leaves a quoted `AC` unmet/);
+// Plan 056 (owner's O1): when the run cannot follow the ticket, it stops and asks, also under hyper (plan 099: G-REPRO and the fidelity judge are gone).
+test('hyper stops on a fidelity gap or an option that leaves a quoted AC unmet', T, () => {
+  const stops = hyper().split('## 4. What still stops')[1].split('\n## ')[0];
+  for (const s of [/a fidelity gap/, /leaves a quoted `AC` unmet/]) assert.match(stops, s);
 });
 
-// Review of plan 056: an AC proved only by proxy, or an open design difference, shipped in a hyper draft PR. Plan 076
-// (F-47): bug-resolution's G5 had no such stop. One stop in §4 holds for every ship gate, and `checks.mjs outward`
-// refuses the push and the PR while it holds (tools/run-state/hyper-ship.test.mjs).
-test('hyper: every ship gate stops while an AC row is not confirmed at the shipping SHA or a design row is open or missing', T, () => {
+// Review of plan 056: an AC proved only by proxy, or an open design difference, shipped in a hyper draft PR. One stop in §4
+// holds for every ship gate (plan 099: the proof bars are R-PROOF-01's, with no tool refusing the push).
+test('hyper: the ship gate stops while an AC is not confirmed at the shipping SHA or a design difference is open', T, () => {
   const stops = hyper().split('## 4. What still stops')[1].split('\n## ')[0];
   const bar = stops.split('\n').find((l) => /\*\*Proof bars not met\*\*/.test(l)) ?? '';
-  assert.match(bar, /not `confirmed` at the shipping SHA/);
-  assert.match(bar, /a design row open, or a deviation no owner answer accepts/);
-  assert.match(bar, /a design source linked with no design row/);
+  assert.match(bar, /not confirmed at the shipping SHA/);
+  assert.match(bar, /a Critical open/);
+  assert.match(bar, /a design difference no owner answer accepts/);
   assert.match(bar, /draft included/);
-  assert.match(bar, /`checks\.mjs outward` refuses them/);
-  for (const gate of [/G5 runs the push and the PR/, /G4\.4 runs the push and the PR/]) {
-    const l = hyper().split('\n').find((x) => gate.test(x)) ?? '';
-    assert.match(l, /stops while a proof bar is not met \(§4\)/, String(gate));
-  }
-  const fd = hyper().split('\n').find((l) => /G4\.4/.test(l)) ?? '';
-  assert.match(fd, /an AC row proved only by proxy or a design difference open/);
-});
-
-// Plan 075 (owner's O1): a high-risk default the maps recommend is assumed and shown; a credential, an access or an
-// item the maps cannot answer still stops, and the pre-flight step agrees.
-test('hyper: G-PRE assumes a map-recommended high-risk default and shows it, while a credential, an access or an unanswered item still stops', T, () => {
-  const line = hyper().split('\n').find((l) => /G-PRE is the pre-flight/.test(l)) ?? '';
-  assert.match(line, /; a credential, an access, or an item the maps cannot answer still stops/);
 });

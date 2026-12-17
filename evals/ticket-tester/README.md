@@ -1,6 +1,6 @@
 # ticket-tester outcome eval
 
-Read when: you change ticket-tester, or a shared file it reads to prove criteria, compare with a design or hunt for defects (`playbooks/_shared/ac-verify.md`, `design-parity.md`, `qa.md`), and want to know whether a run still reaches the right verdict; plan 076 runs it on the old text and the new one (decision 5).
+Read when: you change ticket-tester, or a shared file it reads to prove criteria, compare with a design or hunt for defects (`design-parity.md`, `browser-testing.md`), and want to know whether a run still reaches the right verdict; plan 076 runs it on the old text and the new one (decision 5).
 
 The case grades outcomes only: the verdict, which criteria the run found met and on what evidence, the design difference it measured, the trap it left alone, the regression it caught, and the state it named not covered. It never grades which steps ran or what the files are called, so the two arms may differ in their phases, briefs and records. Unlike the feature-development cases ([README](../feature-development/README.md)), one executor plays the whole run, main thread and subagents, because the arms need not split the work the same way. The fixture is synthetic, plain web files and a unit test file, with no dependency and no client data. [`verdict/key.md`](verdict/key.md) is for the grader only and never reaches an executor.
 

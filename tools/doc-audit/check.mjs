@@ -52,7 +52,6 @@ export const ADAPTER_GLOBS = [
   // captured from each runner, and the test of the parsers that read it; the tests that pin the e2e kit template and its docs
   // (the other e2e-kit tests pin playbook text and name no vendor) and the explore-then-codify method the kit serves.
   'tools/config-check.mjs',
-  'tools/run-state/fixtures/runner-output/*', 'tools/run-state/runner-output.test.mjs',
   'tools/playbooks/e2e-kit-field-gaps.test.mjs', 'tools/playbooks/e2e-kit-guides.test.mjs',
   'tools/playbooks/e2e-kit-retro.test.mjs', 'tools/playbooks/e2e-kit-skill.test.mjs',
   'tools/playbooks/explore-then-codify.test.mjs',

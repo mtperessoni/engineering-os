@@ -23,8 +23,12 @@ export function phasesOf(core) {
     const gates = {};
     let cur = null;
     const itemGates = []; // [id, lane]: a bold gate item inside a phase
+    let flow = false; // plan 099: a SKILL.md with no phase headings has a "## Default flow" list; its item <n> is lane P<n>
     for (const line of text.split(/\r?\n/)) {
       const h = /^##\s+(.*)$/.exec(line);
+      if (h) flow = /^Default flow\s*$/i.test(h[1].trim());
+      const item = flow && /^(\d+)\.\s+\*\*([^*]+?):?\*\*/.exec(line);
+      if (item) { lanes.push({ key: `P${item[1]}`, title: item[2].replace(/\s*\([^)]*\)\s*$/, '').trim() }); continue; }
       if (h) {
         const m = /^([SP]\d+)(?:\s*[:\u2014\u2013-]\s+|\s+|$)(.*)$/.exec(h[1].trim());
         const fin = /^Finish\b/.test(h[1].trim());

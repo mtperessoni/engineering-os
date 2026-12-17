@@ -7,10 +7,37 @@ import { execFileSync } from 'node:child_process';
 import { parse } from '../lib/yaml-subset.mjs';
 import { locateVault } from '../lib/locate.mjs';
 import { resolveFor, locateCheckouts } from '../which-lite.mjs';
-import { resolveCmd } from './verify.mjs';
 
 const CHECKS = ['tests', 'test_cmd', 'lint_cmd', 'typecheck_cmd', 'full_suite'];
 const NO_CALL = 'every PR-host write stops at its sheet as X-DEP; reads still run';
+
+// The run contract §2 default for a missing check binding: the project's own `bindings.check_defaults` (a command, or a map by
+// repository), never a guess from the tree (the tool names no tool, script or ecosystem). Nothing there: not run, never
+// counted green. The build runs only when bound.
+function defaultCmd(bindings, name, repo) {
+  if (name === 'build_cmd') return null;
+  let v = bindings?.check_defaults?.[name];
+  if (v && typeof v === 'object' && typeof v.cmd !== 'string') v = v[repo];
+  if (v && typeof v === 'object') v = v.cmd;
+  return typeof v === 'string' && v.trim() ? v.trim() : null;
+}
+
+/** A check binding for one repository: { cmd, source: 'binding' | 'default' } or { notRun: reason } (run contract §2). */
+export function resolveCmd(bindings, name, repo, tree) {
+  let v = bindings?.[name];
+  const kinds = (o) => o && typeof o === 'object' && ['cmd', 'skill', 'recipe', 'kind'].some((k) => k in o);
+  if (v && typeof v === 'object' && !kinds(v)) v = v[repo];
+  if (typeof v === 'string' && v.trim()) return { cmd: v.trim(), source: 'binding' };
+  if (v && typeof v === 'object') {
+    if (typeof v.cmd === 'string') return { cmd: v.cmd, source: 'binding' };
+    if (v.skill) return { notRun: `${name} bound as skill: ${v.skill}; run it and record its result` };
+    if (v.recipe) return { notRun: `${name} bound as recipe: ${v.recipe}; run it and record its result` };
+    if (v.kind === 'none') return { notRun: `${name} bound as kind: none` };
+  }
+  const d = defaultCmd(bindings, name, repo);
+  if (d) return { cmd: d, source: 'default' };
+  return { notRun: `no ${name} bound` };
+}
 
 /** The bindings each playbook uses (its phase file's Bindings table). A playbook with no entry reports every binding of §2d. */
 const USES = {

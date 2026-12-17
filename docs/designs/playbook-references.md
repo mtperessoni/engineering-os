@@ -35,7 +35,6 @@ Owner: slice S3 of plan 002. Used by: all four playbooks unless the row says oth
 | `playbooks/_shared/outward.md` | reference | before rendering the first ship, replies or verdict item, or the first PR-host or tracker write | run-contract §9; each ship step | exists |
 | `playbooks/_shared/exceptions.md` | reference | an exit fires, or a loop hits its limit | run-contract §6, §8, §9; each Exits section | exists |
 | `playbooks/_shared/review-brief.md` | reference with a fillable brief | the review step; bug, feature, pr-feedback (not pr-review) | run-contract §9; each review step | exists |
-| `playbooks/_shared/ac-verify.md` | reference | the first AC verification; bug, feature | run-contract §9; bug and feature AC steps | exists |
 | `playbooks/_shared/dod.md` | reference | Finish, or an exit that ends the run | run-contract §5, §9; each Finish step | exists |
 
 ## 3. Playbook-local references
@@ -44,26 +43,11 @@ Owner: the playbook's S4 slice (S6 for doc-audit). The rows match the files on d
 
 ### bug-resolution
 
-| File | Kind | Read when | Status |
-|---|---|---|---|
-| `playbooks/bug-resolution/references/reproduction.md` | reference | the reproduction step starts, and the rerun against the fix | exists |
-| `playbooks/bug-resolution/references/diagnosis.md` | reference | the diagnosis step starts | exists |
-| `playbooks/bug-resolution/references/evidence-records.md` | reference | a step writes the reproduction record | exists |
-| `playbooks/bug-resolution/references/example-go-ahead.md` | reference | writing the go-ahead sheet | exists |
-| `playbooks/bug-resolution/assets/go-ahead.md` | asset | writing the go-ahead sheet | exists |
-| `playbooks/bug-resolution/assets/ship.md` | asset | writing the ship sheet (`ship/sheet.md`) | exists |
-| `playbooks/bug-resolution/assets/closing.md` | asset | writing `report.md` at Finish | exists |
-| `playbooks/bug-resolution/assets/handoff-sheet.md` | asset | a probable attribution points to another team: choices send the handoff, reproduce first, or stop | exists |
+None since plan 099: the playbook is its `SKILL.md` on `_shared/delivery-contract.md`.
 
 ### feature-development
 
-| File | Kind | Read when | Status |
-|---|---|---|---|
-| `playbooks/feature-development/assets/map-brief.md` | asset | the Map phase starts | exists |
-| `playbooks/feature-development/assets/plan.md` | asset | writing the plan sheet | exists |
-| `playbooks/feature-development/assets/validate.md` | asset | writing the validation sheet | exists |
-| `playbooks/feature-development/references/tests.md` | reference | P5 proof at the shipping HEAD, after the review and the validation answer when a choice was open | exists |
-| `playbooks/feature-development/assets/ship.md` | asset | writing the ship sheet | exists |
+None since plan 099: the playbook is its `SKILL.md` on `_shared/delivery-contract.md`.
 
 ### pr-review
 

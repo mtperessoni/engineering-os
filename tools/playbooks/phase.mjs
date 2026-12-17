@@ -78,7 +78,7 @@ export function knowHowRows(skillText) {
 export const readsTable = (skillText) => phaseTable(skillText) ?? knowHowRows(skillText);
 
 /** The text of one part of a file: `intro` is what precedes its first `## ` heading (the title included); a number is the
- *  `## <n>.` section up to the next `## ` heading, its `###` subsections with it; any other name is the heading with that text
+ *  `## <n>.` section (a number and a letter, `2a`, the `### 2a.` one) up to the next `## ` heading, its `###` subsections with it; any other name is the heading with that text
  *  (`## Before the first sheet`), up to the next heading of its level or above. No section named: the whole text. */
 export function sectionOf(text, section, rel = '') {
   if (!section) return text;
@@ -86,10 +86,11 @@ export function sectionOf(text, section, rel = '') {
   if (section === 'intro') { const first = lines.findIndex((l) => /^##\s/.test(l)); return lines.slice(0, first < 0 ? undefined : first).join('\n'); }
   const num = /^[\w.]+$/.test(section) && /\d/.test(section);
   const esc = section.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = num ? new RegExp(`^##\\s+${esc}\\.?\\s`) : new RegExp(`^(#{2,6})\\s+${esc}\\s*$`);
+  const sub = /^\d+[a-z]$/.test(section); // `2a`: the `### 2a.` subsection of a file that has no `## 2.` heading, or a `## 1a.` section of its own
+  const re = num ? new RegExp(`^${sub ? '###?' : '##'}\\s+${esc}\\.?\\s`) : new RegExp(`^(#{2,6})\\s+${esc}\\s*$`);
   const start = lines.findIndex((l) => re.test(l));
   if (start < 0) throw new Error(`${rel}: no section §${section}`);
-  const level = num ? 2 : lines[start].match(/^#+/)[0].length;
+  const level = num ? (sub ? lines[start].match(/^#+/)[0].length : 2) : lines[start].match(/^#+/)[0].length;
   const end = lines.findIndex((l, i) => i > start && new RegExp(`^#{1,${level}}\\s`).test(l));
   return lines.slice(start, end < 0 ? undefined : end).join('\n');
 }

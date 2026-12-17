@@ -54,4 +54,4 @@ async function main() {
 main().catch((e) => { console.error(String(e instanceof Error ? e.message : e).split('\n')[0]); process.exit(1); });
 ```
 
-The spec later makes its own data through the `user` fixture; it never relies on what exploring made (`playbooks/_shared/browser-testing.md` §3 in Core).
+The spec later makes its own data through the `user` fixture; it never relies on what exploring made (Core's `playbooks/_shared/browser-testing.md`).

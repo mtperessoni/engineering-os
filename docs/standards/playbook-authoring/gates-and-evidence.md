@@ -1,6 +1,6 @@
 # Gates and evidence
 
-> Load this when you place a gate, choose its type, decide what evidence proves it and what enforces it, or word a claim in a report. What a playbook states at all is [outcome-contract.md](outcome-contract.md); what happens after a failed gate is in [branching-and-exceptions.md](branching-and-exceptions.md). At run time the run contract and its tools execute gates: [`playbooks/_shared/run-contract.md`](../../../playbooks/_shared/run-contract.md), `tools/run-state/ledger.mjs` (the record schema, canonical) and `checks.mjs` and `verify.mjs` (the refusals).
+> Load this when you place a gate, choose its type, decide what evidence proves it and what enforces it, or word a claim in a report. What a playbook states at all is [outcome-contract.md](outcome-contract.md); what happens after a failed gate is in [branching-and-exceptions.md](branching-and-exceptions.md). At run time the run contract and its tools execute gates: [`playbooks/_shared/run-contract.md`](../../../playbooks/_shared/run-contract.md), `tools/run-state/ledger.mjs` (the record schema, canonical) and `checks.mjs` (the record checks). The delivery playbooks keep no tool gate (plan 099).
 
 ## Contents
 
@@ -77,7 +77,7 @@ The record schema is `ledger.mjs`'s; the artifact sits under the run folder's `e
 
 | Level | Mechanism | Effect |
 |---|---|---|
-| `tool` | `checks.mjs`, `verify.mjs` or `ledger.mjs` refuse the gate line when its outcome is unmet at the commit | Prevents |
+| `tool` | `checks.mjs` or `ledger.mjs` refuse the line when its record is malformed or an outward action has no answer | Prevents |
 | `hook` | A pre-action hook blocks a hard-limit action (shared-tree git, force push, kill by image name) | Prevents |
 | `audit` | `run-audit` and the evals read the records and transcripts after the fact | Detects |
 | `prose` | The playbook's text | Relies on judgment |

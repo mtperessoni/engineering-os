@@ -12,10 +12,6 @@ const T = { timeout: 5000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 
 const SPLIT = {
-  'ticket-tester': {
-    lanes: ['S0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'F'],
-    gates: { 'G-PLAN': 'P1', 'G-ASK': 'P1', 'G-BUILD': 'P2', 'G-AC': 'P3', 'G-REPORT': 'P5', 'G-FIX': 'P6', 'G-GREEN': 'P6' },
-  },
   'pr-review': {
     lanes: ['S0', 'P1', 'P2', 'P3', 'P4', 'F'],
     gates: { 'G3.1': 'P3', 'G4.1': 'P4' },
@@ -37,9 +33,8 @@ for (const [skill, want] of Object.entries(SPLIT)) {
   });
 }
 
-// The numbered steps of pr-review and ticket-tester became know-how (plan 086 S11a, S11b); their evidence IDs stay as record
-// names (D3) in each skill's references/evidence-ids.md. ticket-tester-skill.test.mjs checks ticket-tester's table; this checks
-// pr-review's: no phase files, each ID written once, and every evidence ID a sheet, brief or reference cites is a row.
+// The numbered steps of pr-review became know-how (plan 086 S11b); its evidence IDs stay as record
+// names (D3) in pr-review's references/evidence-ids.md. This checks pr-review's: no phase files, each ID written once, and every evidence ID a sheet, brief or reference cites is a row.
 test('pr-review: every evidence ID its sheets, briefs and references cite is a row of references/evidence-ids.md', T, () => {
   const dir = path.join(CORE, 'playbooks', 'pr-review');
   assert.ok(!fs.existsSync(path.join(dir, 'references', 'phases')), 'no phase files (plan 086 S11b)');
@@ -61,7 +56,6 @@ test('pr-review: every evidence ID its sheets, briefs and references cite is a r
 
 test('a run resumed in any phase finds the file that holds it', T, () => {
   const holds = {
-    'ticket-tester': { 'P3 Prove the criteria': 'checks-and-proofs.md' },
     'pr-review': { 'P1 Scope the change': 'review-state-and-range.md', 'P2 Find': 'finding-and-refuting.md', 'P3 Refute and sheet': 'verdict-and-sheet.md', 'P4 Outward actions': 'posting-and-finish.md' },
   };
   for (const [skill, rows] of Object.entries(holds)) {

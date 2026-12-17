@@ -46,7 +46,7 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/scripts/learn.mjs`, `assets/kit-template/scripts/areas-lib.mjs`, `assets/kit-template/.gitattributes` | `npm run learn`: appends one fact with its proof line to `areas/<tag>.md` of the run's kit worktree and commits it (it refuses a fact with no proof line and never rewrites a line); the library holds the area file's sections and proof line; the attribute merges area files by union, so concurrent runs keep each other's facts |
 | `assets/kit-template/support/scrub.mjs`, `assets/kit-template/support/scrub-reporter.mjs` | no typed password survives: text output redacted, the trace of a test that signed in removed; the setup records no trace |
 | `assets/kit-template/support/evidence-reporter.mjs` | `evidence.json` beside each invocation's results: one row per test run (AC ids, status, duration, first error line, artifact paths), which the runner prints and a run cites instead of parsing the log (plan 071) |
-| `assets/kit-template/scripts/session.mjs`, `assets/kit-template/setup/session.setup.ts` | `npm run session -- <identity>`: a saved login and an init script (page prep, session keys) the browser tool loads by path, and the code that loads them; no value printed (plan 071, `shared/browser-testing.md` §2) |
+| `assets/kit-template/scripts/session.mjs`, `assets/kit-template/setup/session.setup.ts` | `npm run session -- <identity>`: a saved login and an init script (page prep, session keys) the browser tool loads by path, and the code that loads them; no value printed (plan 071, Core's `playbooks/_shared/browser-testing.md`) |
 | `assets/kit-template/docs/recipes/README.md` | the shape of a recipe: one product action, its helper calls, its sync point, its cleanup, its traps |
 | `assets/kit-template/areas/sample.md`, `assets/kit-template/areas/all.md` | one file per area (routes, code paths, capabilities, identities, page objects, regression specs, recipes, product map, data, traps; each fact with its proof line), and the facts true for every area |
 | `assets/kit-template/catalog.md`, `assets/kit-template/scripts/catalog.mjs` | the catalog, generated from `areas/` (one line per area and the shared facts); `npm run check` fails when it is stale |
@@ -56,7 +56,7 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/docs/capabilities/README.md`, `assets/kit-template/docs/capabilities/sign-in.md`, `assets/kit-template/docs/capabilities/tenant.md`, `assets/kit-template/docs/capabilities/navigate.md`, `assets/kit-template/docs/capabilities/records.md`, `assets/kit-template/docs/capabilities/lookup.md`, `assets/kit-template/docs/capabilities/api.md` | the capability index and one doc per capability: Read when, a pointer to its interface, its adapter fields, its traps |
 | `assets/kit-template/package.json`, `assets/kit-template/tsconfig.json` | the runner and TypeScript, pinned; `npm run check` |
 
-Specs live on three shelves: `specs/regression/<area>/` (kept, tagged `@<area>`), `specs/tickets/<KEY>/` (a run's own, until its Kit retro or a harvest promotes it), `specs/quarantine/` (harvested, not green on the target; never run). Group by feature area, not by ticket, once a spec is kept ([organizing tests](https://dev.to/playwright/organizing-playwright-tests-effectively-2hi0)).
+Specs live on three shelves: `specs/regression/<area>/` (kept, tagged `@<area>`), `specs/tickets/<KEY>/` (a run's own, until a kit retro or a harvest promotes it), `specs/quarantine/` (harvested, not green on the target; never run). Group by feature area, not by ticket, once a spec is kept ([organizing tests](https://dev.to/playwright/organizing-playwright-tests-effectively-2hi0)).
 
 ## 3. Logins
 
@@ -94,7 +94,7 @@ Above them, a **capability layer** (the "app actions" pattern; plan 068's resear
 2. Data through the API instead of the UI (§6).
 3. A narrow slice: `specs/regression --grep @<area>` (`npm run area`; the path keeps committed ticket specs of unmerged changes out), or a failure by `file:line`, each in a new invocation with its own output folder: the runner empties the output folder at start, so pointing `E2E_OUT` at a failed invocation for `--last-failed` deletes the trace the run cites ([CLI](https://playwright.dev/docs/test-cli)).
 4. Parallel workers (`E2E_WORKERS`) once data is isolated, while the machine has room ([parallelism](https://playwright.dev/docs/test-parallel)).
-5. Stability in one invocation, when a result was intermittent at the base: `--repeat-each 3` proves N of N with one login and one browser start, never three separate commands; a deterministic result needs one run (`working-defaults.md` §8, T-B2) ([CLI](https://playwright.dev/docs/test-cli)).
+5. Stability in one invocation, when a result was intermittent at the base: `--repeat-each 3` proves N of N with one login and one browser start, never three separate commands; a deterministic result needs no repeat ([CLI](https://playwright.dev/docs/test-cli)).
 6. `-x` / `--max-failures` to stop at once on a broken environment ([CLI](https://playwright.dev/docs/test-cli)).
 
 ## 8. Stability

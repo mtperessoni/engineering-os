@@ -69,9 +69,6 @@ Each opens with "Read when: ..."; read it when that fires, not before.
 | `shared/redaction.md` (§4a) | the first capture of external text under `<run>`, or a drafted body that quotes it |
 | `shared/exceptions.md` | an exit fires (X-INFO, X-DEP, X-SCOPE, X-REPEAT, X-BUDGET, X-ENV, X-BLOCKED, X-SAFETY), or a loop hits its limit |
 | `shared/review-brief.md` | the review of a playbook that cites it |
-| `shared/qa.md`, `shared/qa-brief.md`, `shared/qa-judge-brief.md` | the tests dispatch the QA layer (feature-development, bug-resolution, ticket-tester); the QA subagent reads `qa.md`, the main thread fills the two briefs |
-| `shared/ac-verify.md` | choosing the proof methods for the go-ahead or a test plan, and the first AC verification (bug-resolution, ticket-tester) |
-| `shared/items.md` (§4c) | writing a sheet's items and proofs |
 | `shared/subagents.md` (§4d) | the run's first subagent dispatch, a wait on one, or a return cut off (`ceiling`, no closing line) or gone |
 | `shared/gates.md` (§5) | evaluating or recording a gate; a playbook with no run folder (alert-resolution, cron, housekeeping, product) reads only this for its gate and outward-action rule |
 | `shared/dod.md` | Finish, or an exit that ends the run |

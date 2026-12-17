@@ -147,5 +147,5 @@ test('the meter agrees with measure/load.md: start + triggered is within 5% of e
 test('the ledger.mjs --help figure of the data file is the real output', T, () => {
   const out = spawnSync(process.execPath, [path.join(CORE, 'tools', 'run-state', 'ledger.mjs'), '--help'], { encoding: 'utf8' }).stdout;
   assert.ok(words(out) > 300);
-  assert.equal(startLoadOf('bug-resolution').triggered.parts.find((p) => p.label === 'ledger.mjs --help').words, words(out));
+  assert.equal(startLoadOf('doc-audit').triggered.parts.find((p) => p.label === 'ledger.mjs --help').words, words(out));
 });

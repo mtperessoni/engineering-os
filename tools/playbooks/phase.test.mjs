@@ -19,9 +19,9 @@ const headers = (out) => [...out.matchAll(/^=== (.+) ===$/gm)].map((m) => m[1]);
 /** The paths a Know-how listing names, in its order. */
 const listed = (out) => [...out.matchAll(/^- (\S+?)(?: §\S+)?: /gm)].map((m) => m[1]);
 
-// bug-resolution declares its reads as Know-how lines (plan 085 S4): each list item that names a references/, assets/
+// bug-resolution declares its reads as Know-how lines (plan 085 S4, plan 099): each list item that names a references/, assets/
 // or shared/ path with a condition, in the order of SKILL.md.
-const KNOW_HOW = ['shared/run-contract.md', 'shared/resume.md', 'shared/run-records.md', 'shared/run-clock.md', 'shared/run-setup.md', 'references/intake.md', 'references/reproduction.md', 'references/diagnosis.md', 'references/evidence-records.md', 'references/evidence-ids.md', 'references/go-ahead-to-finish.md', 'shared/subagents.md', 'references/messages.md', 'shared/items.md', 'references/example-go-ahead.md', 'shared/ac-verify.md', 'shared/design-parity.md', 'shared/outward.md', 'shared/exceptions.md'];
+const KNOW_HOW = ['shared/workspace.md', 'shared/review-brief.md', 'shared/review-standards.md', 'shared/browser-testing.md', 'shared/outward.md', 'shared/watch.md', 'shared/hyper.md'];
 const BUG = path.join(CORE, 'playbooks', 'bug-resolution');
 const fileOf = (rel) => (rel.startsWith('shared/') ? path.join(CORE, 'playbooks', '_shared', rel.slice(7)) : path.join(BUG, rel));
 
@@ -40,7 +40,7 @@ test('a phase is named in any letter case, and the playbook by its folder', T, (
 });
 
 test('each listed file is printed as it is on disk, under its header', T, () => {
-  for (const rel of ['references/evidence-records.md', 'shared/exceptions.md']) {
+  for (const rel of ['shared/review-brief.md', 'shared/outward.md']) {
     const r = run('bug-resolution', rel);
     assert.equal(r.status, 0, r.stderr);
     assert.ok(r.stdout.includes(`=== ${rel} ===\n${fs.readFileSync(fileOf(rel), 'utf8')}`), rel);
@@ -97,20 +97,16 @@ test('a phase with nothing to read prints no file and exits 0', T, () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('feature-development declares its reads as Know-how lines: the dod file is the main thread\'s, the closer brief the closer\'s (plan 085 S3; plan 077 slice 6, plan 081 F2)', T, () => {
+test('feature-development declares its reads as Know-how lines, by section where a file has one (plan 085 S3, plan 099)', T, () => {
   const r = run('feature-development', 'know-how');
   assert.equal(r.status, 0, r.stderr);
-  const listed = [...r.stdout.matchAll(/^- (\S+?)(?: §\S+)?: /gm)].map((m) => m[1]);
+  assert.deepEqual([...new Set(listed(r.stdout))], ['shared/workspace.md', 'shared/design-parity.md', 'shared/review-brief.md', 'shared/browser-testing.md', 'shared/outward.md', 'shared/watch.md', 'shared/hyper.md']);
   assert.deepEqual(headers(r.stdout), [], 'the Know-how form lists its reads and prints no contents (conditional loading)');
-  assert.ok(listed.includes('shared/dod.md'), 'the main thread reads dod.md when the run finishes');
-  const dod = [...r.stdout.matchAll(/^- shared\/dod\.md §(\S+): /gm)].map((m) => m[1]);
-  assert.deepEqual(dod, ['1', '2', '4', '5'], 'dod.md by section; its §3 is the closer\'s');
-  const contract = [...r.stdout.matchAll(/^- shared\/run-contract\.md §(\S+): /gm)].map((m) => m[1]);
-  for (const s of ['intro', '1', '2', '4', '6', '8']) assert.ok(contract.includes(s), `run-contract §${s}`);
-  assert.ok(!listed.includes('shared/closer-brief.md'), 'the closer brief is rendered for the closer');
-  const one = run('feature-development', 'shared/dod.md');
+  assert.ok(!listed(r.stdout).includes('shared/closer-brief.md'), 'the closer brief is rendered for the closer');
+  const one = run('feature-development', 'shared/workspace.md');
   assert.equal(one.status, 0, one.stderr);
-  assert.ok(headers(one.stdout).length > 0 && headers(one.stdout).every((h) => h.startsWith('shared/dod.md §')), 'a listed path prints that file, by its listed sections');
+  assert.deepEqual(headers(one.stdout), ['shared/workspace.md §2a'], 'a listed path prints that file, by its listed section');
+  assert.ok(one.stdout.includes('### 2a. Worktree recipe') && !one.stdout.includes('### 2b.'), 'a lettered subsection ends at the next subsection');
 });
 
 test('an unknown phase or playbook exits 2 with one line, naming the valid phases', T, () => {
@@ -156,7 +152,7 @@ test('the installed layout of bug-resolution prints the same text as the Core ch
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phase-install-'));
   try {
     install(BUG, path.join(dir, 'bug-resolution'));
-    for (const id of ['know-how', 'references/reproduction.md', 'shared/outward.md']) {
+    for (const id of ['know-how', 'shared/review-brief.md', 'shared/outward.md']) {
       const core = run('bug-resolution', id).stdout;
       const skill = run(path.join(dir, 'bug-resolution'), id).stdout;
       assert.equal(skill, core, id);

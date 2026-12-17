@@ -21,24 +21,20 @@ test('no playbook but the cleanup one tells a run to remove a worktree', T, () =
   assert.match(read('alert-resolution', 'references', 'worktrees.md'), /done and merged/);
 });
 
-test('shared resources are started, never stopped, and a held port is waited for', T, () => {
-  const ws = read('_shared', 'workspace.md');
-  assert.match(ws, /start one that is down and leave it up, listed in the report with the H-1 row's additions; never stop, restart, reinstall or delete one/);
-  // Plan 078 slice 7b-2: the QA layer defers its shared-service limit to brief-common's Never block.
-  assert.match(read('_shared', 'qa.md'), /on top of the `shared\/brief-common\.md` Never block, which holds the git, process, browser, raw-output and shared-service limits/);
+test('shared resources are never stopped or restarted by a run', T, () => {
+  // Plan 099: the rule is the delivery contract's boundary 6 and brief-common's Never block (the held-port wait went with workspace.md's old §3).
+  assert.match(read('_shared', 'delivery-contract.md'), /no other session's worktree, container or service touched/);
   assert.match(read('_shared', 'brief-common.md'), /stop, restart, reinstall or delete a machine-wide service/);
+  assert.match(read('feature-development', 'SKILL.md'), /no machine-wide service[^\n]*stopped, restarted or reinstalled/);
 });
 
-test('review 1 fixes: standing PR is session-scoped, trees kept everywhere, validation conditional', T, () => {
+test('review 1 fixes: standing PR is session-scoped, trees kept everywhere', T, () => {
   assert.match(read('_shared', 'sheets.md'), /`sheet: go-ahead` or `plan`, `item: outward`[^\n]*It holds only in the session that recorded it/);
-  assert.match(read('feature-development', 'SKILL.md'), /standing answer \(`shared\/sheets\.md` §5a\)/, 'the standing answer is stated once, in sheets.md, and cited at the plan stop');
-  assert.match(read('feature-development', 'assets', 'ship.md'), /Nothing runs before your answer, except push and PR/);
+  assert.match(read('_shared', 'delivery-contract.md'), /a standing answer at the go-ahead cover the push and the PR of this run's delivery only/);
   assert.match(read('pr-review', 'assets', 'reader-brief.md'), /never remove a worktree/);
   assert.doesNotMatch(read('pr-review', 'assets', 'reader-brief.md'), /worktrees removed/);
 });
 
-test('feature-development: validation stops only on a choice, and the map reads what the plan would otherwise guess', T, () => {
-  const s = read('feature-development', 'SKILL.md');
-  assert.match(section(s, '## Gotchas', '## Stops'), /every design link with the element it points to/);
-  assert.match(section(s, '## S0 Read', '## P1 Map'), /the design links/);
+test('feature-development: a design source is read by values, and one that cannot be read is asked at once', T, () => {
+  assert.match(section(read('feature-development', 'SKILL.md'), '## Gotchas', '## Default flow'), /ask at once when one cannot be read, and read the design by values/);
 });

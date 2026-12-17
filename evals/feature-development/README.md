@@ -2,6 +2,8 @@
 
 Read when: you change how feature-development (or ticket-tester's layout step) reads a design, plans, or routes a request, and want to compare the new text with the previous one. Results: [RESULTS.md](RESULTS.md).
 
+**Plan 099:** the playbook's references and assets these cases name were removed; the cases grade the old text until plan 100 reworks them against the lean `SKILL.md`.
+
 These are phase evals, cheaper than a whole run under `tools/eval/runner.mjs`: each case gives one phase's inputs to a subagent of the same type the playbook uses, and the two arms differ only in the playbook text the subagent reads. Fixtures are synthetic and hold no client data. Every `key.md` is for the grader only and never reaches an executor.
 
 | Case | Phase | What it measures |
@@ -14,7 +16,7 @@ These are phase evals, cheaper than a whole run under `tools/eval/runner.mjs`: e
 
 ## How to run
 
-1. Make two playbook folders, one per arm: `SKILL.md`, `assets/` (map-brief, plan, plan-draft-brief, build-brief), every file of `references/` (the arm's phase steps, tests, verify-first), and `shared/` (sheets, ac-verify, and design-parity where the arm has it), from `git show <ref>:<path>` for the old arm and the working tree for the new one. Give them neutral names.
+1. Make two playbook folders, one per arm: `SKILL.md`, its `assets/` and `references/` when the arm has them (none since plan 099), and `shared/` (delivery-contract where the arm has it, review-brief, design-parity), from `git show <ref>:<path>` for the old arm and the working tree for the new one. Give them neutral names.
 2. Copy the inputs: `design-parity/fixture/{ticket.md,design-context.md,frame.png}` for stage 1; `{ticket.md,frame.png,app/index.html}` for stage 2 (never `frame.html` or `design-context.md`: stage 2 has no connector); `plan-decisions/fixture/`, `plan-scope/fixture/`, `ship-verdict/fixture/` and `flow-routing/scenarios.md` as they are. The plan-scope and ship-verdict prompts also run a no-skill arm with an empty playbook folder.
 3. Dispatch `eos-executor` subagents with the prompts in `prompts.md`, at most 2 with a browser at once, 2 trials per arm.
 4. Grade blind: one grader per case reads the outputs labelled A to D in a rotated order and the case's `key.md`.
@@ -26,5 +28,5 @@ The frame image is rendered from `design-parity/fixture/frame.html` at 1200 × 8
 
 - **Problem it answers**: 23 sessions, 7 owner turns, 73 minutes and 46.7 hours a month on feature work; up to v0.4.3 the playbook read 15.9k tokens at the start and about 30k before its first gate.
 - **Success measure**: the share of each case's graders passed against the previous text (and the no-skill arm where its prompts run one), at no more tokens and minutes; in the field, owner turns and wall minutes per run from `tools/run-state/kpi.mjs`.
-- **Targets** (reported, not failed): about 6k tokens loaded at the start (`tools/playbooks/budget.test.mjs`) and about 8k up to the plan (`tools/playbooks/feature-development-skill.test.mjs`); the flow is graded by `evals/fixtures/shelf-app/cases/feature-title-search/`.
+- **Targets** (reported, not failed): about 6k tokens loaded at the start (`tools/playbooks/budget.test.mjs`) and about 8k up to the plan (`tools/playbooks/delivery-contract.test.mjs`); the flow is graded by `evals/fixtures/shelf-app/cases/feature-title-search/`.
 - **Open**: tokens and minutes per run have no target; set them from the first eval run.

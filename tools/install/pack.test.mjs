@@ -91,7 +91,7 @@ test('every shared file a skill or agent names is named at its one installed cop
   }
   assert.deepEqual(stale.slice(0, 5), [], `${stale.length} skill-relative shared/ path(s) left`);
   assert.deepEqual(dead.slice(0, 5), [], `${dead.length} ../_shared/ path(s) to no file`);
-  assert.match(text('.claude/skills/bug-resolution/SKILL.md'), /\.\.\/_shared\/run-contract\.md/);
+  assert.match(text('.claude/skills/bug-resolution/SKILL.md'), /\.\.\/_shared\/delivery-contract\.md/);
   // Review of plan 093: a path at a sentence's end, a slot other than {skill}, and an agent file, which sits in no skill folder.
   assert.match(text('.claude/skills/_shared/review-brief.md'), /\{skill\}\/\.\.\/_shared\/review-standards\.md\./);
   assert.match(text('.claude/skills/pr-review/assets/reader-brief.md'), /\{installed skill\}\/\.\.\/_shared\/redaction\.md/);
@@ -137,7 +137,7 @@ test('an install runs a skill\'s tools from a subfolder and from a second worktr
   assert.match(brief.stdout, /ACM-12 · bug-resolution-\d{8}-[0-9a-f]{4}/);
   assert.ok(fs.existsSync(path.join(d, '.git', 'eos-artifacts', 'tickets', 'ACM-13', 'runs')), 'the second worktree writes to the same branch checkout');
   // A shared brief template resolves from the one shared copy, named either way (plan 093): it renders or names its open slots.
-  for (const tpl of ['../_shared/qa-brief.md', 'shared/qa-brief.md']) {
+  for (const tpl of ['../_shared/review-brief.md', 'shared/review-brief.md']) {
     const rb = sh(d, path.join(env.EOS_CORE, 'tools/run-state/brief.mjs'), 'render', tpl, '--run', run);
     assert.ok(!/no template/.test(`${rb.stdout}${rb.stderr}`), `${tpl}: ${rb.stdout}${rb.stderr}`);
     assert.ok(rb.status === 0 || /unfilled:/.test(rb.stdout), `${tpl}: ${rb.status} ${rb.stdout}${rb.stderr}`);

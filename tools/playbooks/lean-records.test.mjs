@@ -14,32 +14,12 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e
 
 const read = (...p) => fs.readFileSync(path.join(PLAYBOOKS, ...p), 'utf8');
 
-test('2b: the story is written once, in final-message.md; report.md holds the diagnosis and the proof table', T, () => {
-  const closing = read('bug-resolution', 'assets', 'closing.md');
-  // Plan 075 (owner's O14): Not done and Next are the report's own sections, the ones the cockpit reads.
-  for (const h of ['Not done', 'Next']) assert.match(closing, new RegExp(`^## ${h}$`, 'm'), h);
-});
-
-// Slice 4: the base rule. Every playbook names its items and the proof each needs, in one table.
-test('4: R-ART-02 points to run contract §4c, whose table names every playbook and only those', T, () => {
-  const sec = read('_shared', 'items.md').split('## 4c.')[1] ?? '';
-  const named = sec.split('\n').filter((l) => l.startsWith('| `')).flatMap((l) => l.split('|')[1].split(',').map((s) => s.replace(/[` ]/g, '')));
-  const dirs = fs.readdirSync(PLAYBOOKS, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== '_shared').map((e) => e.name).sort();
-  assert.deepEqual([...new Set(named)].sort(), dirs);
-});
-
-// Plan 076 slice 2 (audit F-67, P-DESIGN): design is proved by values read from the design source against rendered
-// values, in a check the project's e2e runner executes; a screenshot shows structure and order only. Every playbook
-// that changes UI has the design item, bug-resolution included, and no design vendor or tool is named.
-test('4c: a design item is proved by values against the rendered UI, never by a side-by-side screenshot', T, () => {
-  const sec = read('_shared', 'items.md').split('## 4c.')[1] ?? '';
-  const row = (pb) => sec.split('\n').find((l) => l.startsWith(`| \`${pb}\``)) ?? '';
-  for (const pb of ['bug-resolution', 'feature-development']) assert.match(row(pb), /design/, pb);
-  assert.doesNotMatch(sec, /a linked frame: `capture`/);
-  // Plan 078 slice 7b-2: the design item cites P-DESIGN (values, a screenshot shows structure only) and design-parity.md, which measures through the adapter.
-  assert.match(sec, /proved as \[R-PROOF-01\] P-DESIGN and `shared\/design-parity\.md` say/);
-  assert.match(read('_shared', 'design-parity.md'), /rendered values through the adapter/);
-  assert.doesNotMatch(sec, /\bframe\b|getComputedStyle/i, 'no frame-based tool or platform API; doc-audit tool-term holds the vendor names');
+// Plan 076 slice 2 (audit F-67, P-DESIGN): design is proved by values read from the design source against rendered values;
+// a screenshot shows structure and order only (plan 099: the item table of items.md is gone, the goal lives in design-parity.md).
+test('a design item is proved by values against the rendered UI, never by a side-by-side screenshot', T, () => {
+  const dp = read('_shared', 'design-parity.md');
+  assert.match(dp, /compared with the bound design by value \(spacing, size, colour, radius, type, copy\)/);
+  assert.match(dp, /A design given only as an image supports structure and order only/);
 });
 
 // The grader of 2b: a small fix that writes what its readers need validates with at most 15 authored record files.
@@ -97,19 +77,4 @@ test('every playbook with a run ledger teaches the label with its evidence ID', 
   const hits = LEDGER_PLAYBOOKS.flatMap((p) => walk(path.join(PLAYBOOKS, p))).flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => BARE_LABEL.test(l)))
     .map(([f, n, l]) => `${path.relative(ROOT, f)}:${n}: ${l.trim().slice(0, 120)}`);
   assert.deepEqual(hits, []);
-});
-
-// Plan 075 (owner's O14): dod.md said Not done and Next appear only in the final message, while the cockpit reads them
-// from report.md. The report writes them once, as sections; the final message takes them from there.
-test('O14: Not done and Next are report.md sections the cockpit reads, and the final message takes them from the report', T, async () => {
-  const { reportSaid } = await import('../cockpit/sources/runs.mjs');
-  for (const asset of [['bug-resolution', 'assets', 'closing.md'], ['ticket-tester', 'assets', 'report.md']]) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'o14-'));
-    try {
-      fs.writeFileSync(path.join(dir, 'report.md'), read(...asset));
-      const why = reportSaid(dir, 'done', { map: new Map(), parses: 0 });
-      assert.ok(why.not_done.length >= 1, `${asset.join('/')}: the cockpit finds the Not done section`);
-      assert.ok(why.next.length >= 1, `${asset.join('/')}: the cockpit finds the Next list`);
-    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-  }
 });

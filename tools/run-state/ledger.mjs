@@ -8,8 +8,7 @@
 //                                                                  a staging @file inside the run, outside evidence/, is deleted once appended (plan 056)
 //                                                                  `--batch` repeats (a subagent's lines file, then the main thread's, `-` at most once): one batch, in order (plan 081 F5a)
 //   node ledger.mjs --help                                         the complete usage, one example per command; no arguments print it too (exit 2)
-// Plan 081 F5a: a step line with `brief: subagents/investigate-brief.md` (or that file as `--check`) is refused as `checks.mjs brief` would, with `--map <environment.md>` stating the bans
-// it may carry; a line that names `repo` and leaves out `sha` gets the HEAD of state.yaml `repos.<repo>.worktree`.
+// Plan 081 F5a: a line that names `repo` and leaves out `sha` gets the HEAD of state.yaml `repos.<repo>.worktree`.
 //   node ledger.mjs append <run> ... --check <file>                every file passes `checks.mjs render` first, or nothing is appended, exit 1;
 //                                                                  `checks.mjs labels` runs on what the owner reads and prints one `label: ...`
 //                                                                  line per finding after the append, never refusing (plan 076; ids of the
@@ -31,11 +30,7 @@
 //                                                                  every artifact file exists with its recorded sha256
 //                                                                  (a `local: true` binary may be absent on this machine);
 //                                                                  a `layout: 2` run: the layout of layout.mjs (plan 012)
-// `append` refuses a batch whose `gate` line G4 passes on a bug-resolution run while `checks.mjs g4` fails (plan 051), unless the line carries `repro_open`, which still needs every other row of the verify.mjs block clean (plan 073).
-// Plan 076: it refuses a feature-development G3.4 pass while `checks.mjs proof` fails, unless the line carries `open`, and a
-// ticket-tester gate line whose `verdict` differs from `checks.mjs verdict` (PROOF_GATES).
-// It also refuses a bug-resolution G1 pass while `checks.mjs g1` fails (coverage; an optional fidelity judge's open verdicts print
-// as `note:` lines, plan 076), and a G2 pass with no G1 pass and no owner answer on G-REPRO (plan 056).
+// Plan 099: the ledger is a plain recorder. No gate pass is refused on a proof, coverage or verdict check; what refuses is the schema, a credential-shaped value, an outward side_effect without the owner's answer, an answer whose words are not the owner's, a hyper mode line without its trigger phrase and a failed render check.
 // `append` prints one `warning: another session ...` line when a different session wrote to the run less than 30 minutes
 // earlier (plan 052 D3, relaxed: the lines are written, the exit code is unchanged); a line with `takeover: true` silences it.
 // A successful `append` also prints `validate: ...` and `budget: ...` on stdout and still exits 0 (plan 051): a re-append would duplicate written lines.
@@ -51,9 +46,7 @@ import { parse } from '../lib/yaml-subset.mjs';
 import { parseRunName, newRunName, previousRun, runsDir, locateVault } from '../lib/locate.mjs';
 import { resolveFor, locateCheckouts } from '../which-lite.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
-import { briefProblems, refutedCitations, uncitedEvidence, g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
-import { blockProblems, headProblems } from './verify.mjs';
-import { proofCheck, verdictOf } from './proof.mjs';
+import { refutedCitations, uncitedEvidence, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { runDefaults } from './defaults.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
 import { EVIDENCE_KINDS, expandLine, isSnapshotGate } from './expand.mjs';
@@ -497,125 +490,15 @@ export function append(run, kind, entry, opts = {}) {
   return obj;
 }
 
-// Plan 081 F5a: the check of a dispatch line (`checks.mjs brief`). A step line that names the investigation brief (`brief:
-// subagents/investigate-brief.md`), or the same file given as `--check`, is refused when the brief adds a cause, an assertion or
-// a ban the environment map (`--map <environment.md>`, else none) lacks, exactly as the standalone check would.
-// The file name is the template's (`investigate-brief.md`) or a round's (`investigate-r2-brief.md`); a path inside the run, relative
-// or absolute, is resolved against the run folder.
-const INVESTIGATE_BRIEF = 'investigate-brief.md';
-const INVESTIGATE_NAME = /^investigate(?:-[\w.]+)?-brief\.md$/;
-const INVESTIGATE_TEMPLATE = playbookFile(`bug-resolution/assets/${INVESTIGATE_BRIEF}`) ?? path.resolve(import.meta.dirname, '..', '..', 'playbooks', 'bug-resolution', 'assets', INVESTIGATE_BRIEF);
-function briefWarnings(run, objs, check, mapFile) {
-  const isInvestigate = (f) => INVESTIGATE_NAME.test(path.posix.basename(String(f).replace(/\\/g, '/')));
-  const files = new Set(check.filter(isInvestigate));
-  const named = new Set(); // the dispatch lines' own files: a missing one draws a warning in a bug-resolution run
-  for (const o of objs) {
-    if (o.kind !== 'step' || typeof o.brief !== 'string' || !isInvestigate(o.brief)) continue;
-    const f = path.resolve(run, o.brief);
-    const rel = path.relative(run, f);
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue; // outside the run: not this check's file
-    files.add(f); named.add(f);
-  }
-  let bug = false;
-  if (named.size) { try { bug = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook === 'bug-resolution'; } catch { /* no state: no playbook */ } }
-  const gone = [...named].filter((f) => !fs.existsSync(f));
-  const out = [];
-  if (bug && gone.length) out.push(`${gone.map((f) => path.relative(run, f).split(path.sep).join('/')).join(', ')} does not exist; render the investigation brief before the dispatch line (brief.mjs render, subagents.md §4d)`);
-  const problems = [];
-  for (const f of files) {
-    if (!fs.existsSync(f)) continue; // another playbook's line, or a --check file not written yet; checked at append only, never by validate
-    const map = mapFile ? fs.readFileSync(mapFile, 'utf8') : '';
-    problems.push(...briefProblems(fs.readFileSync(f, 'utf8'), fs.readFileSync(INVESTIGATE_TEMPLATE, 'utf8'), map).map((p) => `  ${path.basename(f)} ${p}`));
-  }
-  // Stays a refusal: the reproducer starts from the symptom only, a must-survive behaviour (plan 085); a missing file is a warning.
-  if (problems.length) throw new Error(['brief refused: the investigation brief adds what the reproducer must not be told (checks.mjs brief); take it out of the brief, or state it in the environment map (--map)', ...problems].join('\n'));
-  return out;
-}
-
 // Plan 081 F5a (run contract §4b): a line that names `repo` and leaves `sha` out gets the HEAD of that repository's checkout, the
 // `worktree` of state.yaml `repos.<repo>`, from git. A repository the state lacks, or git cannot read, is left alone. Not a
-// `baseline` line (its required `sha` is the run's base, verify.mjs baselineOf) and not an `evidence` line (one may record a base run).
+// `baseline` line (its required `sha` is the run's base) and not an `evidence` line (one may record a base run).
 const SHA_FILLED = ['step', 'gate', 'review'];
 function repoHead(run, repo) {
   try {
     const wt = parse(fs.readFileSync(path.join(run, STATE), 'utf8'))?.repos?.[repo]?.worktree;
     return typeof wt === 'string' && wt && fs.existsSync(wt) ? gitIn(wt, 'rev-parse', 'HEAD').trim() : null;
   } catch { return null; }
-}
-
-/** The final-verification gate of a bug-resolution run checks its own record before it is written as passed (plan 051). */
-function g4Refusal(run, objs) {
-  const passes = objs.filter((o) => o.kind === 'gate' && o.id === 'G4' && o.result === 'pass');
-  if (!passes.length) return;
-  let playbook;
-  try { playbook = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook; } catch { return; }
-  if (playbook !== 'bug-resolution') return;
-  // A line with `repro_open` (what the owner must decide about the reproduction) is the honest way through for the
-  // reproduction only: every other row of the verify.mjs block, and each block at its tree's HEAD, still holds (plan 073).
-  const open = passes.every((o) => typeof o.repro_open === 'string' && o.repro_open.trim());
-  const fin = fs.existsSync(path.join(run, 'evidence', 'final.md')) ? fs.readFileSync(path.join(run, 'evidence', 'final.md'), 'utf8') : null;
-  const problems = open ? [...blockProblems(fin).filter((p) => !p.startsWith('final.md: Regression test (')), ...headProblems(run, fin)] : g4Problems(run);
-  if (problems.length) throw new Error(['gate G4 pass refused: the record of the final verification fails its check (checks.mjs g4); fix the record, or add repro_open to the gate line and put that item on the ship sheet', ...problems.map((p) => `  ${p}`)].join('\n'));
-}
-
-// Plan 076: the gate of each playbook whose pass the proof bars hold (`checks.mjs proof`). A playbook rewrite that renames
-// its gate changes it here; bug-resolution's G4 also keeps its own refusal on the verify block (g4Refusal).
-export const PROOF_GATES = { 'feature-development': ['G3.4'], 'bug-resolution': ['G4'], 'ticket-tester': ['G-AC'] };
-const named = (v) => typeof v === 'string' && v.trim() !== '';
-/** A proof gate passes only with the proof bars met at the shipping SHA, or with `open` (or, on G4, `repro_open`) naming
- *  what stays unmet for the owner at ship (outcome-contract.md §2: a bar without its evidence is named, never passed
- *  silently). A ticket-tester gate line that states a `verdict` must state the one its records give (`checks.mjs verdict`). */
-function proofRefusal(run, objs) {
-  const gates = objs.filter((o) => o.kind === 'gate');
-  if (!gates.length) return;
-  let playbook;
-  try { playbook = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook; } catch { return; }
-  const ids = PROOF_GATES[playbook] ?? [];
-  const pass = gates.find((o) => ids.includes(o.id) && o.result === 'pass');
-  // `open` (or G4's `repro_open`) covers what the owner decides at ship: an unmet criterion and a design row. The verify
-  // block and the review still hold (final review F1); bug-resolution's block is g4Refusal's. ticket-tester proves
-  // someone else's change, so every failure there is a finding its verdict counts, and `open` names them all.
-  const opened = pass && (named(pass.open) || named(pass.repro_open));
-  if (pass && !(opened && playbook === 'ticket-tester')) {
-    const { problems, parts } = proofCheck(run, { extra: objs });
-    const left = !opened ? problems : [...(playbook === 'bug-resolution' ? [] : parts.block), ...parts.review];
-    if (left.length) {
-      const how = opened ? 'the gate line\'s open covers unmet criteria and design rows only: meet these' : 'meet them, or name on the gate line what stays open (open: "<what the ship sheet carries>") so the owner decides at ship';
-      throw new Error([`gate ${pass.id} pass refused: the proof bars are not met at the shipping SHA (checks.mjs proof); ${how}`, ...left.map((p) => `  ${p}`)].join('\n'));
-    }
-  }
-  if (playbook !== 'ticket-tester') return;
-  for (const o of gates.filter((x) => typeof x.verdict === 'string' && x.verdict.trim())) {
-    const { verdict } = verdictOf(run, { extra: objs });
-    // "provisional" and "(partial: …)" say how the verdict stands, not another verdict (p5-verdict.md step 22).
-    const stated = o.verdict.toUpperCase().replace(/\(PARTIAL:[^)]*\)/g, '').replace(/\(?\bPROVISIONAL\b\)?/g, '').replace(/[\s,;:-]+$/, '').trim();
-    if (stated !== verdict) throw new Error(`gate ${o.id}: verdict ${o.verdict} refused: the records give ${verdict} (checks.mjs verdict); state that verdict, or fix the record it comes from`);
-  }
-}
-
-/** Ticket fidelity of a bug-resolution run (plan 056): a G1 pass needs `checks.mjs g1` clean, and a G2 pass needs a G1 pass
- *  or the owner's own answer on G-REPRO (an answer line on sheet repro without assumed: true). An optional fidelity judge's
- *  open verdicts are returned as notes for the owner, never a refusal (plan 076 slice 6). */
-function fidelityRefusal(run, objs) {
-  const passes = (id) => objs.some((o) => o.kind === 'gate' && o.id === id && o.result === 'pass');
-  if (!passes('G1') && !passes('G2')) return [];
-  let playbook;
-  try { playbook = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook; } catch { return []; }
-  if (playbook !== 'bug-resolution') return [];
-  let notes = [];
-  if (passes('G1')) {
-    const g1 = g1Check(run, objs);
-    const problems = g1.problems;
-    notes = (g1.notes ?? []).map((n) => `note: g1: ${n}`);
-    if (problems.length) throw new Error(['gate G1 pass refused: the reproduction does not cover the ticket as written (checks.mjs g1); fix the record, or ask the owner each fidelity gap, or fail G1 to the reproduction sheet (G-REPRO)', ...problems.map((p) => `  ${p}`)].join('\n'));
-  }
-  if (passes('G2')) {
-    const all = [...readLedger(run).entries, ...objs];
-    const g1 = all.some((o) => o.kind === 'gate' && o.id === 'G1' && o.result === 'pass');
-    const owner = ownerAnswerLines(all).some((o) => o.sheet === 'repro');
-    if (!g1 && !owner) throw new Error('gate G2 pass refused: no G1 pass and no owner answer on G-REPRO (sheet repro, not assumed); a static diagnosis is the owner\'s call');
-  }
-  return notes;
 }
 
 // Plan 060 slice 2: an answer line is the owner's words. Checked at append only, never at validate: transcripts are
@@ -766,10 +649,9 @@ export function appendMany(run, items, opts = {}) {
 // reads which checks stopped the run and why after the transcript is gone. The refusal itself (exit code, message) is unchanged.
 export const REFUSALS = 'refusals.jsonl';
 const REFUSAL_CHECKS = [
-  [/pass refused: the proof bars/, 'proof'], [/gate G4 pass refused: the record of the final verification/, 'g4'], [/gate G1 pass refused/, 'g1'],
-  [/gate G2 pass refused/, 'g2'], [/: verdict .* refused/, 'verdict'], [/^hyper mode line refused/, 'hyper-mode'],
+  [/^hyper mode line refused/, 'hyper-mode'],
   [/^answer .* refused: its session/, 'answer-session'], [/^answer .* refused/, 'answer-verbatim'], [/render check failed/, 'render'],
-  [/ends with a partial line/, 'partial-line'], [/^brief refused/, 'brief'],
+  [/ends with a partial line/, 'partial-line'],
 ];
 /** Plan 085 D13: a finding that used to refuse the append and now reports. One line per finding in refusals.jsonl, `level: 'warning'`,
  *  written by the tool after the line is written; the audit counts refusals without them (tools/eval/collect.mjs refusalCounts). */
@@ -805,7 +687,7 @@ function recordRefusal(run, items, err) {
     const body = msg.replace(/^line \d+: /, '');
     const check = REFUSAL_CHECKS.find(([re]) => re.test(body))?.[1] ?? 'fields';
     const n = /^line (\d+): /.exec(msg)?.[1];
-    const gateLine = check === 'fields' || check === 'verdict' || check === 'hyper-mode' || check.startsWith('answer') ? null : items.find((x) => x.kind === 'gate');
+    const gateLine = check === 'fields' || check === 'hyper-mode' || check.startsWith('answer') ? null : items.find((x) => x.kind === 'gate');
     const item = (n ? items[Number(n) - 1] : null) ?? gateLine ?? items[0] ?? {};
     const e = item.entry ?? {};
     const lines = body.split('\n');
@@ -833,14 +715,10 @@ function appendLines(run, items, opts) {
   const bad = renderFailures(check);
   if (bad.length) throw Object.assign(new Error(`render check failed, nothing appended: ${bad.length} line(s)`), { renderLines: bad });
   const unlabelled = labelFindings(run, view, check);
-  for (const problem of briefWarnings(run, view, check, opts.map)) soft.push({ check: 'brief', problem });
-  g4Refusal(run, view);
-  const judgeNotes = fidelityRefusal(run, view);
-  proofRefusal(run, view);
   answerRefusal(run, objs, opts.transcripts, session, soft); // the source lines: `unverified` must land on what is written
   if (warnings) {
     try { const w = collisionWarning(readLedger(run).entries, objs); if (w) warnings.push(w); } catch { /* a warning never stops the write */ }
-    warnings.push(...unlabelled.map((l) => `label: ${l}`), ...judgeNotes, ...soft.map((s) => `warning: ${s.check}: ${s.problem}`));
+    warnings.push(...unlabelled.map((l) => `label: ${l}`), ...soft.map((s) => `warning: ${s.check}: ${s.problem}`));
   }
   const file = path.join(run, LEDGER);
   if (fs.existsSync(file)) {
@@ -1435,7 +1313,7 @@ function stagingFile(run, arg) {
   return f;
 }
 
-/** The kinds and what an append checks, drawn from the code's own tables (KINDS, PROOF_GATES, REFUSAL_CHECKS) so that no playbook
+/** The kinds and what an append checks, drawn from the code's own tables (KINDS, REFUSAL_CHECKS) so that no playbook
  *  has to describe them. */
 function helpTables() {
   const field = (spec, f) => `${f}${spec.types[f] === STR ? '' : ` (${spec.types[f]})`}${spec.enums?.[f] ? `: ${spec.enums[f].join('|')}` : ''}`;
@@ -1443,9 +1321,8 @@ function helpTables() {
   return [
     'kinds of a line (append <run> <kind> <json>; other fields are kept; ts, session and sha are added by the tool; a field marked (number) or (list) is not a string):',
     ...kinds,
-    `  the proof gates that refuse a pass while checks.mjs proof fails: ${Object.entries(PROOF_GATES).map(([pb, ids]) => `${pb} ${ids.join('/')}`).join('; ')}`,
-    '  an append is refused (exit 2, nothing written) for: a field that is missing or of the wrong type, a value that looks like a credential, a failing proof, G1, G4 or verdict check, G2 without a reproduction or an owner answer, an answer line whose words are not the owner\'s, a path outside the run, a hyper mode line without its trigger phrase (it unlocks outward actions), an investigation brief that tells the reproducer a cause, an assertion or a ban the environment map lacks, a failed render check, a ledger ending in a partial line.',
-    '  a finding of form only is a warning (printed as "warning: <check>: <problem>", recorded in refusals.jsonl with level warning, the line still written): a learning line, a failed gate with no summary, a given snap, a boolean flag that is not one, a dispatch or deviation ID of the wrong form, a dispatch line whose brief file does not exist, a label problem.',
+    '  an append is refused (exit 2, nothing written) for: a field that is missing or of the wrong type, a value that looks like a credential, an answer line whose words are not the owner\'s, a path outside the run, a hyper mode line without its trigger phrase (it unlocks outward actions), a failed render check, a ledger ending in a partial line.',
+    '  a finding of form only is a warning (printed as "warning: <check>: <problem>", recorded in refusals.jsonl with level warning, the line still written): a learning line, a failed gate with no summary, a given snap, a boolean flag that is not one, a dispatch or deviation ID of the wrong form, a label problem.',
   ];
 }
 
@@ -1453,7 +1330,7 @@ const USAGE = [
   'usage: ledger.mjs <command> ... (exit 0 done; 1 a main checkout changed (snapshot), nothing found (has), a ledger that fails validate, a failed render check, an open run (new); 2 a refused append or a usage error)',
   '  new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>]',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" new bug-resolution ABC-123',
-  '  append <run> <kind> <json|@file|->  |  append <run> --batch <@file|-> [--batch <@file|->]... [--check <file>]... [--map <environment.md>]   (one "<kind> <json>" per line; every source validated and written as one batch, in order; at most one "-")',
+  '  append <run> <kind> <json|@file|->  |  append <run> --batch <@file|-> [--batch <@file|->]... [--check <file>]...   (one "<kind> <json>" per line; every source validated and written as one batch, in order; at most one "-")',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" append "$RUN" --batch @"$RUN/work/sub-lines.txt" --batch - --check "$RUN/sheets/plan.md" < lines.txt   (a lines file: one "<kind> <json>" per line)',
   '    a batch may also carry the run files its lines cite, so a record and its line are one call: a block "file <path under the run> <<<END", the file\'s lines, then a line "END"; each is written before the lines are checked, Markdown and every file under ship/ or sheets/ but JSON or code are render-checked as --check files, and a refused call restores every file as it was (one it cannot restore is named); a path outside the run (through a link included), with \\ or :, a ~<digit> short-name segment, ledger.jsonl, state.yaml or refusals.jsonl in any case or by their real name, or a credential-shaped value refuses the call',
   '    next, progress and state ride on any line kind (a step line is optional)',
@@ -1490,10 +1367,9 @@ function main(argv) {
   if (cmd === 'new') {
     try { return mainNew(run, all[0], all.slice(1)); } catch (e) { console.error(`ledger: ${e.message}`); return 2; }
   }
-  const check = []; const rest = []; let map;
+  const check = []; const rest = [];
   for (let i = 0; i < all.length; i++) {
     if (cmd === 'append' && all[i] === '--check' && all[i + 1] !== undefined) check.push(path.resolve(all[++i]));
-    else if (cmd === 'append' && all[i] === '--map' && all[i + 1] !== undefined) map = path.resolve(all[++i]);
     else rest.push(all[i]);
   }
   try {
@@ -1509,7 +1385,7 @@ function main(argv) {
         const warnings = [];
         const items = readBatches(sources);
         // the files of the blocks are written, their prose checked as --check files, and all restored if the lines are refused
-        const objs = withBatchFiles(path.resolve(run), items.files, (prose) => appendMany(path.resolve(run), items, { check: [...check, ...prose], warnings, map }));
+        const objs = withBatchFiles(path.resolve(run), items.files, (prose) => appendMany(path.resolve(run), items, { check: [...check, ...prose], warnings }));
         console.log(`appended ${objs.length} entries (${objs.map((o) => o.kind).join(', ')}) at ${objs[0].ts}`);
         for (const src of sources) {
           const staged = stagingFile(path.resolve(run), src);
@@ -1520,7 +1396,7 @@ function main(argv) {
         return 0;
       }
       const warnings = [];
-      const obj = append(path.resolve(run), kind, readJson(json), { check, warnings, map });
+      const obj = append(path.resolve(run), kind, readJson(json), { check, warnings });
       console.log(`appended ${kind} at ${obj.ts}`);
       for (const w of warnings) console.log(w);
       for (const l of [...snapLines([obj]), ...booksLines(path.resolve(run)), ...statusLines(path.resolve(run))]) console.log(l);

@@ -1084,187 +1084,27 @@ test('validateRun skips the cited-file checks of evidence and gates on a pruned 
   assert.doesNotMatch(validateRun(run).join('\n'), /does not exist/);
 });
 
-// Plan 051 slice 1: a G4 pass on a bug-resolution run is refused while final.md does not show G1's reproduction green at HEAD,
-// unless the gate line carries repro_open (the item the owner must decide).
-// G4 compares the block with the real HEAD of each repository's worktree in state.yaml: one local git repository here.
-const gitIn = (cwd, ...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-C', cwd, ...a], { encoding: 'utf8', windowsHide: true });
-const G4_WT = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-ledger-wt-'));
-after(() => fs.rmSync(G4_WT, { recursive: true, force: true }));
-gitIn(G4_WT, 'init', '-q'); gitIn(G4_WT, 'commit', '-q', '--allow-empty', '-m', 'one');
-const G4_HEAD = gitIn(G4_WT, 'rev-parse', 'HEAD').stdout.trim().slice(0, 12);
-const G4_STATE = STATE.replace('"C:/w/fe-x-1"', `"${G4_WT.replace(/\\/g, '/')}"`);
-const VERIFY_ROWS = (regression = "| Regression test | npx jest src/cart/cart.test.tsx | pass | red at the base bbbbbbbbbbbb (1/1, G1's assertion); 3/3 green at HEAD | n/a |", lint = '| Lint | lint | pass | exit 0 | none |') => [
-  `<!-- verify:begin repo=fe head=${G4_HEAD} -->`, '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|', regression,
-  '| Related tests | npx jest | pass | exit 0 | none |', '| Module tests | none | not run: no test-runner configuration above the changed files |  |  |', '| Type check | tsc | pass | exit 0 | none |', lint, '| Build | none | not run: no build_cmd bound and no default found |  |  |',
-  `| Full suite | npx jest | pass | at ${G4_HEAD}: exit 0 | none |`, '<!-- verify:end -->', ''].join('\n');
-const G4_FILES = {
-  'evidence/G1.md': '# G1 K-1\n- Test: evidence/repro/cart.repro.test.tsx; beside the code at src/cart/cart.repro.test.tsx; command as bound: npx jest\n- Status: red\n',
-  // The block verify.mjs writes (plan 073 slice 3): G4 reads its rows, then the reproduction's line.
-  'evidence/final.md': VERIFY_ROWS(),
-};
-const G4_BATCH = [
-  'evidence {"id":"E-S20","claim":"final verification","status":"confirmed","artifact":"evidence/final.md","kind":"check"}',
-  'gate {"id":"G4","result":"pass","evidence":"E-S20","progress":"G4 passed"}',
-].join('\n');
+// Plan 099: no gate pass is refused on a proof, coverage or verdict check any more; the ledger only records.
 const g4Run = (state, files) => {
   const run = runDir(); write(run, 'state.yaml', state);
   for (const [rel, text] of Object.entries(files)) write(run, rel, text);
   return run;
 };
 const batchCli = (run, text) => spawnSync(process.execPath, [SCRIPT, 'append', run, '--batch', '-'], { input: text, encoding: 'utf8' });
-// A red reproduction: its Regression row fails, every other row of the block is clean.
-const RED_FINAL = { ...G4_FILES, 'evidence/final.md': `${VERIFY_ROWS('| Regression test | npx jest src/cart/cart.test.tsx | fail | red at the base bbbbbbbbbbbb (1/1); 0/3 green at HEAD | n/a |')}The reproduction cart.repro.test.tsx stays red at HEAD.\n` };
 
-test('append refuses a G4 pass on a bug-resolution run whose final.md shows G1 red or not at all, names both ways out and writes nothing', T, () => {
-  const run = g4Run(STATE, RED_FINAL);
-  const r = batchCli(run, G4_BATCH);
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /G4 pass refused/);
-  assert.match(r.stderr, /reads red at HEAD/);
-  assert.match(r.stderr, /fix the record, or add repro_open/);
-  assert.equal(fs.existsSync(path.join(run, 'ledger.jsonl')), false, 'the evidence line of the same batch is not written either');
-  const silent = batchCli(g4Run(STATE, { ...G4_FILES, 'evidence/final.md': 'All green.\n' }), G4_BATCH);
-  assert.equal(silent.status, 2);
-  assert.match(silent.stderr, /does not show the reproduction of G1/);
-});
-
-test('append accepts a G4 pass with a non-empty repro_open, but not an empty one', T, () => {
-  const withOpen = G4_BATCH.replace('"progress"', '"repro_open":"G1 stays red on an oracle the fix does not meet; owner decides","progress"');
-  const run = g4Run(G4_STATE, { ...RED_FINAL, ...G4_PROOF }); // a reviewed run: repro_open never covers the review (plan 076)
-  assert.equal(batchCli(run, G4_REVIEW()).status, 0);
-  const ok = batchCli(run, withOpen);
-  assert.equal(ok.status, 0, ok.stderr);
-  const empty = G4_BATCH.replace('"progress"', '"repro_open":"  ","progress"');
-  assert.equal(batchCli(g4Run(G4_STATE, RED_FINAL), empty).status, 2);
-});
-
-test('repro_open covers the reproduction only: a failing tool row, a missing block or a moved HEAD still refuses the G4 pass', T, () => {
-  const withOpen = G4_BATCH.replace('"progress"', '"repro_open":"G1 stays red; owner decides","progress"');
-  const lint = batchCli(g4Run(G4_STATE, { ...RED_FINAL, 'evidence/final.md': VERIFY_ROWS(undefined, '| Lint | lint | fail | exit 1, 1 failing | new: lint: src/a.ts: no-var |') }), withOpen);
-  assert.equal(lint.status, 2);
-  assert.match(lint.stderr, /Lint \(fe\) failed/);
-  const prose = batchCli(g4Run(G4_STATE, { ...G4_FILES, 'evidence/final.md': 'The reproduction stays red.\n' }), withOpen);
-  assert.equal(prose.status, 2);
-  assert.match(prose.stderr, /no block written by verify\.mjs/);
-  const moved = batchCli(g4Run(STATE, RED_FINAL), withOpen);
-  assert.equal(moved.status, 2);
-  assert.match(moved.stderr, /cannot read HEAD in C:\/w\/fe-x-1/);
-});
-
-// Plan 076: G4 is also a proof gate. The proof records of a clean bug run: its criterion maps to the regression row,
-// no user-facing UI, and an independent review of the HEAD that ships.
-const G4_PROOF = {
-  'intake.md': '# K-1\n\n| ID | Kind | Quote | Source |\n|---|---|---|---|\n| AC-1 | AC | "the cart shows 4" | description |\n',
-  'verification/ac-matrix.md': '| ID | Expected | Method | Evidence | Status |\n|---|---|---|---|---|\n| AC-1 | the cart shows 4 | regression 3/3 (src/cart/cart.test.tsx) | E-AC-1 | confirmed |\n',
-  'verification/design-parity.md': '# Design parity: K-1\nUser-facing UI: no (a pricing rule)\n',
-};
-const G4_REVIEW = () => `review {"round":1,"critical":0,"high":0,"medium":0,"low":0,"result":"clean","head":"${gitIn(G4_WT, 'rev-parse', 'HEAD').stdout.trim()}"}`;
-
-test('a G4 pass on a bug-resolution run is refused while the proof bars fail, unless the line carries open or repro_open', T, () => {
-  const r = batchCli(g4Run(G4_STATE, G4_FILES), G4_BATCH);
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /gate G4 pass refused: the proof bars are not met at the shipping SHA \(checks\.mjs proof\)/);
-  assert.match(r.stderr, /ac: /);
-  // open covers what the owner decides at ship (an unmet criterion, a design row), never a missing review (final review F1).
-  const withOpen = G4_BATCH.replace('"progress"', '"open":"AC-1 has no matrix row; owner decides at ship","progress"');
-  const unreviewed = batchCli(g4Run(G4_STATE, G4_FILES), withOpen);
-  assert.equal(unreviewed.status, 2, 'open does not cover the review');
-  assert.match(unreviewed.stderr, /review: no review line/);
-  const noMatrix = { 'intake.md': G4_PROOF['intake.md'], 'verification/design-parity.md': G4_PROOF['verification/design-parity.md'] };
-  const reviewed = (files) => { const run = g4Run(G4_STATE, files); assert.equal(batchCli(run, G4_REVIEW()).status, 0); return run; };
-  const ok = batchCli(reviewed({ ...G4_FILES, ...noMatrix }), withOpen);
-  assert.equal(ok.status, 0, `open names the unmet criterion: ${ok.stderr}`);
-  const repro = G4_BATCH.replace('"progress"', '"repro_open":"G1 stays red; owner decides","progress"');
-  const red = batchCli(reviewed({ ...RED_FINAL, ...G4_PROOF }), repro);
-  assert.equal(red.status, 0, `repro_open names the open reproduction, which also leaves its criterion unproven: ${red.stderr}`);
-});
-
-test('a ticket-tester G-AC pass is refused while ac or design fails, unless the line names what stays open', T, () => {
-  const TT_STATE = G4_STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester');
-  const line = 'gate {"id":"G-AC","result":"pass","evidence":"E-G-AC"}';
-  const r = batchCli(g4Run(TT_STATE, {}), line);
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /gate G-AC pass refused: the proof bars are not met/);
-  assert.equal(batchCli(g4Run(TT_STATE, {}), line.replace('}', ',"open":"AC-1 not run: no UI runner; on the final sheet"}')).status, 0);
-  assert.equal(batchCli(g4Run(TT_STATE, {}), 'gate {"id":"G-AC","result":"fail","evidence":"E-G-AC","summary":"not met"}').status, 0, 'a fail result');
-});
-
-test('append accepts the G4 pass of a record that shows G1 green, and other gates, results and playbooks are untouched', T, () => {
-  const proved = g4Run(G4_STATE, { ...G4_FILES, ...G4_PROOF });
-  assert.equal(batchCli(proved, G4_REVIEW()).status, 0);
-  const clean = batchCli(proved, G4_BATCH);
-  assert.equal(clean.status, 0, clean.stderr);
-  const bare = g4Run(STATE, {}); // no record at all
-  assert.equal(batchCli(bare, 'gate {"id":"G3","result":"pass","evidence":"E-S1"}').status, 0, 'another gate');
-  assert.equal(batchCli(bare, 'gate {"id":"G4","result":"fail","evidence":"E-S1","summary":"not met"}').status, 0, 'a fail result');
-  assert.equal(batchCli(bare, 'gate {"id":"G4","result":"waiting","evidence":"E-S1"}').status, 0, 'a waiting result');
-  assert.equal(batchCli(g4Run(STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester'), RED_FINAL), G4_BATCH).status, 0, 'another playbook');
-  assert.equal(batchCli(runDir(), 'gate {"id":"G4","result":"pass","evidence":"E-S1"}').status, 0, 'no state.yaml');
-});
-
-// Plan 056 slice 1a: a G1 pass on a bug-resolution run is refused while `checks.mjs g1` fails, and a G2 pass without a G1
-// pass or the owner's own answer on G-REPRO. The fixtures are evals/bug-resolution/fixtures/fidelity/.
-const FIDELITY = path.resolve(import.meta.dirname, '..', '..', 'evals', 'bug-resolution', 'fixtures', 'fidelity');
-const fidelityRun = (name, state = STATE) => {
-  const run = runDir(); fs.cpSync(path.join(FIDELITY, name), run, { recursive: true }); write(run, 'state.yaml', state);
-  // The fidelity judge's verdicts (step 10): every STEP and OBS item of the fixture performed.
-  const ids = fs.readFileSync(path.join(run, 'intake.md'), 'utf8').split('\n').map((l) => l.match(/^\| ((?:STEP|OBS)-\d+) \|/)?.[1]).filter(Boolean);
-  fs.mkdirSync(path.join(run, 'subagents'), { recursive: true });
-  write(run, 'subagents/fidelity-judge.md', ids.map((id) => `- ${id}: performed; ticket "q"; spec "s"\n`).join(''));
-  return run;
-};
-const G1_BATCH = [
-  'evidence {"id":"E-G1","claim":"repro red 3/3","status":"confirmed","artifact":"evidence/G1.md","kind":"reproduction"}',
-  'gate {"id":"G1","result":"pass","evidence":"E-G1","progress":"G1 passed"}',
-].join('\n');
-const G2_PASS = 'gate {"id":"G2","result":"pass","evidence":"E-G1","progress":"G2 passed"}';
-
-test('append refuses a G1 pass on a bug-resolution run whose coverage fails checks.mjs g1, and writes nothing', T, () => {
-  const run = fidelityRun('wrong-screen');
-  const before = fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8');
-  const r = batchCli(run, G1_BATCH);
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /G1 pass refused/);
-  assert.match(r.stderr, /STEP-3 .*no row/);
-  assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8'), before, 'the evidence line of the same batch is not written either');
-  assert.equal(batchCli(fidelityRun('faithful-exact'), G1_BATCH).status, 0);
-  assert.equal(batchCli(fidelityRun('wrong-screen', STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester')), G1_BATCH).status, 0, 'another playbook');
-  assert.equal(batchCli(fidelityRun('wrong-screen'), 'gate {"id":"G1","result":"fail","evidence":"E-S1","summary":"not met"}').status, 0, 'a fail result');
-});
-
-test('append takes a G1 pass with coverage and no fidelity-judge file, and prints a judge\'s open verdict as a note (plan 076)', T, () => {
-  const bare = fidelityRun('faithful-exact');
-  fs.rmSync(path.join(bare, 'subagents', 'fidelity-judge.md'));
-  assert.equal(batchCli(bare, G1_BATCH).status, 0, 'the judge is optional');
-  const flagged = fidelityRun('faithful-exact');
-  write(flagged, 'subagents/fidelity-judge.md', fs.readFileSync(path.join(flagged, 'subagents', 'fidelity-judge.md'), 'utf8').replace('- OBS-1: performed', '- OBS-1: not performed'));
-  const r = batchCli(flagged, G1_BATCH);
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^note: g1: fidelity judge: OBS-1 not performed/m);
-});
-
-test('append refuses a G2 pass without a G1 pass or the owner\'s own answer on G-REPRO; an assumed answer is not one, a standing one is', T, () => {
-  const run = fidelityRun('faithful-exact');
-  const bare = batchCli(run, G2_PASS);
-  assert.equal(bare.status, 2);
-  assert.match(bare.stderr, /G2 pass refused/);
-  assert.equal(batchCli(run, `${G1_BATCH}\n${G2_PASS}`).status, 0, 'the G1 pass of the same batch');
-  const later = fidelityRun('faithful-exact');
-  assert.equal(batchCli(later, G1_BATCH).status, 0);
-  assert.equal(batchCli(later, G2_PASS).status, 0, 'a G1 pass already in the ledger');
-  const standing = fidelityRun('wrong-screen');
-  assert.equal(batchCli(standing, `answer {"sheet":"repro","item":"1","verbatim":"--hyper","standing":true,"assumed":true,"option":"B"}\n${G2_PASS}`).status, 2);
-  const owner = fidelityRun('wrong-screen');
-  assert.equal(batchCli(owner, `answer {"sheet":"repro","item":"1","verbatim":"B, accept the static diagnosis"}\n${G2_PASS}`).status, 0);
-  // An evaluation's standing paragraph answers in a run without hyper (faithful-exact has no hyper line, and no G1 pass yet);
-  // in a hyper run (wrong-screen holds the mode line) every standing line is the mode's (review round 2).
-  assert.equal(batchCli(fidelityRun('faithful-exact'), `answer {"sheet":"repro","item":"1","verbatim":"standing paragraph: B","standing":true}\n${G2_PASS}`).status, 0, 'an evaluation run\'s standing answer');
-  assert.equal(batchCli(fidelityRun('wrong-screen'), `answer {"sheet":"repro","item":"1","verbatim":"standing paragraph: B","standing":true}\n${G2_PASS}`).status, 2, 'a standing line in a hyper run');
-  // Review of plan 056: hyper's own pass of G-REPRO (standing, the mode's words, not assumed) is not the owner's either.
-  const hyper = 'answer {"sheet":"hyper","item":"mode","verbatim":"fix it, modo hyper","standing":true}';
-  assert.equal(batchCli(fidelityRun('wrong-screen'), `${hyper}\nanswer {"sheet":"repro","item":"1","verbatim":"fix it, modo hyper","standing":true}\n${G2_PASS}`).status, 2, 'the mode line\'s words');
-  assert.equal(batchCli(fidelityRun('wrong-screen'), `answer {"sheet":"repro","item":"1","verbatim":"--hyper","standing":true}\n${G2_PASS}`).status, 2, 'the flag');
-  assert.equal(batchCli(fidelityRun('wrong-screen', STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester')), G2_PASS).status, 0, 'another playbook');
+test('plan 099: the passes of G1, G2, G4, G3.4 and G-AC are written with no proof, coverage or verdict record behind them', T, () => {
+  const pass = (id) => `gate {"id":"${id}","result":"pass","evidence":"E-S1","progress":"${id} passed"}`;
+  for (const [playbook, ids] of [['bug-resolution', ['G1', 'G2', 'G4']], ['feature-development', ['G3.4']], ['ticket-tester', ['G-AC']]]) {
+    for (const id of ids) {
+      const run = g4Run(STATE.replace('playbook: bug-resolution', `playbook: ${playbook}`), {});
+      const r = batchCli(run, pass(id));
+      assert.equal(r.status, 0, `${playbook} ${id}: ${r.stderr}`);
+      assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8').trim().split(String.fromCharCode(10)).pop().includes(`"id":"${id}"`), true);
+    }
+  }
+  const verdict = g4Run(STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester'), {});
+  assert.equal(batchCli(verdict, 'gate {"id":"G-AC","result":"pass","evidence":"E-S1","verdict":"PASS","progress":"p"}').status, 0, 'a stated verdict is not compared with any record');
+  assert.equal(batchCli(g4Run(STATE, {}), 'step {"step":"S7","result":"dispatched","brief":"subagents/investigate-brief.md"}').status, 0, 'a dispatch line is not checked for its brief');
 });
 
 // Plan 051 slice 3: append keeps the books it used to leave to calls of their own.

@@ -37,7 +37,7 @@ test('the constants match the Layout bullet of playbooks/_shared/run-contract.md
   assert.equal(work, `${WORK_DIR}/`);
   // refusals.jsonl is written by ledger.mjs, so the contract names it outside the Layout bullet.
   assert.deepEqual([...role.filter((n) => !n.endsWith('/')), 'refusals.jsonl'].sort(), [...ROLE_FILES].sort());
-  assert.match(fs.readFileSync(CONTRACT, 'utf8'), /refusals\.jsonl/);
+  // plan 099: run-records.md no longer names refusals.jsonl (its gate-check sentence went with verify/proof); the layout constant above still holds it.
 });
 
 test('isLayout reads the marker; sheetPath maps a kind and gives none for an exception stop', T, () => {

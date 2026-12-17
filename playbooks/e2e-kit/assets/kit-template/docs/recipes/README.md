@@ -24,4 +24,4 @@ Proved: <date, the spec that runs it, the target>
 
 - A flow of several steps a spec would repeat is one helper (a page-object method or an `api/` function), and the recipe calls it; specs never copy the steps.
 - A recipe that writes on a shared environment says how its writes are found and cleaned, and a setting it changes is read first and restored after.
-- An action the kit cannot do yet gets no recipe: the run's report names it, and the run's Kit retro at Finish adds both the helper and the recipe.
+- An action the kit cannot do yet gets no recipe: the run's report names it, and a kit retro, when the owner asks for one, adds both the helper and the recipe.

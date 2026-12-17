@@ -14,7 +14,7 @@ const skills = fs.readdirSync(PB, { withFileTypes: true }).filter((e) => e.isDir
 
 test('every dispatch brief template opens with its tier line', T, () => {
   const briefs = walk(PB).filter((f) => /[\\/]assets[\\/][^\\/]*brief[^\\/]*\.md$/.test(f));
-  assert.ok(briefs.length >= 11, 'the templates are found');
+  assert.ok(briefs.length >= 3, 'the templates are found');
   for (const f of briefs) assert.match(fs.readFileSync(f, 'utf8').split('\n')[0], /^tier: (deep|balanced|\{[a-z ]+\})$/, path.relative(CORE, f));
 });
 

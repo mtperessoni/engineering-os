@@ -53,7 +53,7 @@ The data traps live in the capability docs of the template:
 
 ## 6. Harness
 
-- **A throwaway spec to learn a screen, at the default 3-minute timeout,** burned whole budgets: a screen is explored live in the browser tool instead (`shared/browser-testing.md`), and the kit config bounds every action and navigation.
+- **A throwaway spec to learn a screen, at the default 3-minute timeout,** burned whole budgets: exploring a screen live in the browser tool is the cheaper way (Core's `playbooks/_shared/browser-testing.md`), and the kit config bounds every action and navigation.
 - **The line reporter** gives no per-test status and the HTML reporter starts a blocking server: the kit reports `list` and `json`.
 - **A password in the output.** After a failed sign-in, `error-context.md` snapshots the form with the typed password, and the trace records the `fill`. The kit's scrub reporter redacts the text files and removes the trace of a test that signed in, and the setup records no trace: never copy an output folder that bypassed it (field kit, 2026-12-02).
 - **A console log in UTF-16.** PowerShell's `>` writes UTF-16 on Windows PowerShell 5.1, so a later `grep` finds nothing: run through `npm run run`, which writes UTF-8.

@@ -1,13 +1,9 @@
 {
   "bug-resolution": [
-    { "command": ["tools/run-state/ledger.mjs", "--help"] },
-    { "read": "shared/estimating.md" },
-    { "read": "shared/redaction.md" }
+    { "read": "shared/delivery-contract.md" }
   ],
   "feature-development": [
-    { "command": ["tools/run-state/ledger.mjs", "--help"] },
-    { "read": "shared/estimating.md" },
-    { "read": "shared/redaction.md" }
+    { "read": "shared/delivery-contract.md" }
   ],
   "pr-review": [
     { "read": "shared/run-contract.md", "section": "2" },
@@ -21,7 +17,9 @@
     { "read": "shared/estimating.md" },
     { "read": "shared/run-contract.md", "section": "6" }
   ],
-  "ticket-tester": [],
+  "ticket-tester": [
+    { "read": "shared/delivery-contract.md" }
+  ],
   "doc-audit": [
     { "command": ["tools/run-state/ledger.mjs", "--help"] },
     { "read": "shared/estimating.md" },

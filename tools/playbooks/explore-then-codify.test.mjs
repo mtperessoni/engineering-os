@@ -29,37 +29,11 @@ test('the agents that test get their own isolated browser tool, started through 
   assert.doesNotMatch(read('agents/eos-reviewer.md'), /mcp__browser|mcpServers/);
 });
 
-test('one home for the method: four moves, a row per moment, headless, a login by file, the fallback a deviation', T, () => {
+test('one home for the limits: headless, credentials by name, no cookie or storage value read', T, () => {
   const m = read(METHOD);
   assert.match(m, /headless/i);
   assert.match(m, /R-OPS-03/);
-  assert.match(m, /a credential is not typed, read or printed/i);
-  assert.match(m, /cookie|storage/i, 'reading cookies, storage or auth headers is forbidden by name');
-});
-
-test('each moment keeps its gates: a reproduction is red on the assertion, a re-test and a PR fix rerun specs only', T, () => {
-  assert.match(read('playbooks/bug-resolution/references/reproduction.md'), /only the test, run with the bound command, passes G1/);
-});
-
-// 2026-12-04: running sessions had the method installed and the tool listed, yet a QA subagent wrote a hunt spec from
-// guessed selectors (two red runs, about 15 minutes) and no report showed it. The rule binds the main thread and
-// every subagent, a new locator comes from what the tool printed, and every report of browser work says if it used it.
-test('a snapshot or screenshot never takes a filename, which writes into the checkout (plan 072)', T, () => {
-  assert.match(read('playbooks/_shared/browser-testing.md'), /Take neither with a `filename`/);
-});
-
-test('the browser rule binds the main thread and every subagent, and each report says whether the tool was used', T, () => {
-  const method = read(METHOD);
-  // 2026-12-07, the owner: always start with the tool; when it cannot run, stop and tell the owner why, and go on as the
-  // owner decides. No check blocks the run ("não quer ficar injetando e travando o processo"); an audit reads it after.
-  assert.match(method, /There is no other: a tool that cannot reach the screen is a blocker \(§6\)/, 'one verdict for §4 and §6');
-  assert.match(method, /that is a blocker, never a fallback to specs alone/);
-  assert.match(method, /The run always starts with the tool/);
-  assert.match(method, /tells the owner at once that the tool is not running and why/);
-  // Plan 076: the owner's words moved with the rest of R-TEST-05 to browser-testing.md ("The rule in full").
-  assert.match(method, /always starts with the tool; when it cannot start or reach the screen, the agent stops and tells the owner at once what fails and why the tool is not running/);
-  // Plan 097: the agents point to the method and keep its one rule every subagent needs (2026-12-04, about 15 minutes).
-  for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) assert.match(read(a), /follows `shared\/browser-testing\.md`[^\n]*a screen check starts with the tool[^\n]*never a spec-only fallback[^\n]*never guessed from the source/, a);
+  assert.match(m, /Never type a credential, print a secret, or read cookies or storage values/);
 });
 
 // 2026-12-04, the owner: no fixed reading order and no new commands. The agent knows what the kit and the maps hold
@@ -79,26 +53,11 @@ test('the agent knows what docs and helpers exist and loads them as it needs the
 // 2026-12-04: a project whose login accepts one origin could run specs but not the browser tool, because
 // run-code was limited to the login code and the launcher took no extra option. The tool now runs set up the way the
 // project's specs are; only reading or printing a secret stays forbidden.
-test('the browser tool runs set up the way the project specs are; only a secret in a result is forbidden', T, () => {
-  const m = read(METHOD);
-  assert.match(m, /returns and prints no cookie, storage value or header/);
-  assert.match(m, /by path \(the kit's session code or `--login-code`\), not by reading its values/);
-  assert.match(m, /The launcher refuses the storage and config tools/);
+test('the browser tool is pinned and isolated, and only a secret in a result is forbidden', T, () => {
+  assert.match(read(METHOD), /a pinned, isolated, headless browser that refuses storage reads/);
   for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) {
-    assert.match(read(a), /never return or print a cookie, storage value or header/, a);
+    assert.match(read(a), /never returns or prints a cookie, storage value or header/, a);
   }
-});
-
-// Plan 085 (D10): R-TEST-05 moved from the always-loaded rules to working-defaults §6; its ID stays valid through its alias.
-test('R-TEST-05 resolves to its working-defaults section, which points to the method, and the method points back', T, () => {
-  const index = read('rules/index.md');
-  assert.match(index, /^R-TEST-05: moved to `docs\/standards\/working-defaults\.md` §6 /m);
-  assert.match(index, /\| R-TEST-05 \| working-defaults §6 \|/);
-  const section = read('docs/standards/working-defaults.md').split(/^## /m).find((s) => s.startsWith('6. ')) ?? '';
-  assert.match(section, /^Read when: /m);
-  assert.match(section, /\(\.\.\/\.\.\/playbooks\/_shared\/browser-testing\.md\)/);
-  assert.match(read('playbooks/_shared/browser-testing.md'), /working-defaults\.md#6-browser-checks/);
-  assert.doesNotMatch(`${read('rules/core.md')}\n${read('rules/delivery.md')}`, /^R-TEST-05:/m);
 });
 
 test('the kit fails fast: bounded actions and navigations, the evidence reporter before the scrub, a session project only on request', T, () => {

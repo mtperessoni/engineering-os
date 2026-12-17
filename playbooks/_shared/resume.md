@@ -39,7 +39,7 @@ It hands over its record, never its authority: read its `handoff` and, when it w
 
 ## 6. Ship and Finish in a fresh session
 
-Read when: the proof gate passes (bug-resolution G4, feature-development G3.4) and the session's context is past about 150k tokens, or a new session resumes a run whose `next` is its Ship or Finish phase.
+Read when: the proof gate passes (the proof at the end of `shared/delivery-contract.md` §2) and the session's context is past about 150k tokens, or a new session resumes a run whose `next` is its Ship or Finish phase.
 
 Ship and Finish read records, never the conversation, so they run as well from a fresh session, and every turn there re-reads a small context instead of the whole run's (plan 083). The pass is the boundary: append it, set `handoff.resume_at` to the Ship phase, and end the turn with one line asking the owner to open a new session on the same playbook and subject, which resumes here through §1 to §3. With nobody to ask (`--hyper`, a scheduled job), or under about 150k tokens, go on in place. The fresh session is the main thread: every push, PR and comment still runs there, on its own answer ([R-OUT-01]); no subagent takes one. A standing answer for the push and the PR holds only in the session that recorded it (`shared/sheets.md` §5a), so the fresh session asks for each outward item again on its ship sheet.
 
@@ -48,7 +48,7 @@ What Ship and Finish read, each by range:
 - `ledger.jsonl`, through `ledger.mjs has` and `ledger.mjs open`: the proof gate's pass and its `open` items; the `answer` lines (the go-ahead's `E-G2` or the plan's; a standing answer among them does not carry over, as above); the `side_effect` lines, so nothing runs twice; the `review` lines for `review: N/M`; the deviation `step` lines (`E-<step>-dev-<n>`); the evidence lines the sheet and the report cite: `E-S3` (the tracker), `E-S5-<n>` (the footing snapshots DOD-9 rests on), `E-S20` (the final verification); the `process` lines still open; the `agent_id` of the agent a Kit retro continues (from another session it cannot: a fresh one takes its brief and report, §2).
 - `intake.md`: the ticket key, its criteria and its last update, so the ticket is read again before the sheet.
 - The approved scope: `sheets/go-ahead.md` or `sheets/plan.md`, and `approved-files.txt`.
-- The proof: `evidence/final.md` (the verify block at the shipping SHA), `evidence/G1.md` and `evidence/repro/` (a reproduction, whose untracked test Finish deletes from its tree once its copy is there), `verification/ac-matrix.md` and `verification/design-parity.md`.
+- The proof: whatever records the run kept of `shared/delivery-contract.md` §2 at the shipping SHA (no file format is required since plan 099).
 - What the bodies say: `work/diagnosis/options.md` (the cause and the fix), and the review's and the QA judge's reports under `subagents/`.
 - What these phases write, read back on a resume: `sheets/ship.md`, the bodies under `ship/` (`ship/pr-<repo>.md`, `ship/ticket-comment.md`), `report.md` and `final-message.md`.
 

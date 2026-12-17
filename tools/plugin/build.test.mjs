@@ -179,7 +179,7 @@ test('every playbook the profile keeps is a skill with its shared folder, disabl
     if (!f.startsWith('skills/') || !/\.(md|ya?ml)$/.test(f)) continue;
     assert.doesNotMatch(read(f), /\$EOS_CORE|\$\{EOS_CORE\}/, `${f} still names $EOS_CORE`);
   }
-  assert.match(read('skills/feature-development/SKILL.md') + read('skills/bug-resolution/SKILL.md'), /\$\{CLAUDE_PLUGIN_ROOT\}\/tools\//);
+  assert.match(read('skills/pr-feedback/SKILL.md') + read('skills/start-work/SKILL.md'), /\$\{CLAUDE_PLUGIN_ROOT\}\/tools\//);
 });
 
 test('a playbook of an invocable maturity still gets disable-model-invocation', T, () => {
@@ -295,7 +295,7 @@ test('every relative link of a shipped Markdown file resolves inside the plugin,
   }
   assert.deepEqual(dead, []);
   assert.ok(fs.existsSync(path.join(P, 'docs', 'standards', 'working-defaults.md')), 'the working defaults ship');
-  assert.match(read('skills/bug-resolution/shared/browser-testing.md'), /\]\(\.\.\/\.\.\/\.\.\/docs\/standards\/working-defaults\.md#6-browser-checks\)/);
+  assert.match(read('skills/bug-resolution/shared/browser-testing.md'), /\(working-defaults §8\)/); // plan 099: the browser file is one page that names the defaults, with no link
   assert.match(read('rules/team.md'), /^R-AGT-02: moved to `\$\{CLAUDE_PLUGIN_ROOT\}\/docs\/standards\/working-defaults\.md` §3 /m);
 });
 

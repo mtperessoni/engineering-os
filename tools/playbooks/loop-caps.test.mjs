@@ -21,7 +21,6 @@ test('EFF-10 and the playbooks agree on when a late fix returns to review', T, (
   assert.match(eff, /changes a non-test file returns to review for that diff/);
   assert.match(eff, /X-REPEAT/);
   assert.doesNotMatch(eff, /only when it touches auth/);
-  assert.match(read('feature-development', 'references', 'tests.md'), /Any fix whose diff changes a non-test file goes back to review for that diff only/);
 });
 
 // Plan 078 slice 3: the guard is the outcome in the contract (a check by a reader that is not the author, a redraft
@@ -39,8 +38,8 @@ test('slice 3: the watch after a push is one shared loop with a goal, a cap and 
   assert.match(w, /\[R-OUT-01\]/);
   // Every playbook whose steps push a branch cites the watch.
   const pushers = walk(path.join(ROOT, 'playbooks')).filter((f) => !f.includes(`${path.sep}_shared${path.sep}`) && /\bpush origin\b|^\d+\. \*\*Outward actions\*\*[^\n]*the push/m.test(fs.readFileSync(f, 'utf8')));
-  assert.ok(pushers.length >= 2, `only ${pushers.length} pushing files found`);
-  for (const f of [...pushers, path.join(ROOT, 'playbooks', 'feature-development', 'SKILL.md')]) {
+  assert.ok(pushers.length >= 1, `only ${pushers.length} pushing files found`);
+  for (const f of [...pushers, path.join(ROOT, 'playbooks', 'feature-development', 'SKILL.md'), path.join(ROOT, 'playbooks', 'bug-resolution', 'SKILL.md')]) {
     assert.match(fs.readFileSync(f, 'utf8'), /shared\/watch\.md/, path.relative(ROOT, f));
   }
 });

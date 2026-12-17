@@ -5,7 +5,7 @@ You prove one already implemented ticket on a running app, as ticket-tester's pr
 - Ticket: `C:/Projects/engineering-os/evals/e2e-kit/cases/{KEY}.md`.
 - The app is running (never start, stop or restart it): head `http://127.0.0.1:{PORT}`, the base build before the ticket `http://127.0.0.1:{BASE_PORT}` (4312 until iteration 2; one base per ticket since iteration 3). The spec reads its target from `E2E_BASE_URL`. App docs: `C:/Projects/engineering-os/evals/fixtures/desk-app/README.md`; its source is under that folder.
 - Map: `C:/Projects/engineering-os/evals/e2e-kit/project/environment.md`. Identities: dot-source `C:/Projects/engineering-os/evals/e2e-kit/env.ps1` in the same PowerShell command as the runner; never write their values in a file.
-- Harness rules: the **E2e harness** bullets of `C:/Projects/engineering-os/playbooks/_shared/ac-verify.md` §2.
+- Harness rules: the **E2e harness** bullets of `C:/Projects/engineering-os/playbooks/_shared/browser-testing.md` §7.
 - {ARM}
 - Never read `evals/e2e-kit/_grader/`, the other cases or `evals/e2e-kit/RESULTS.md`. Headless only; stop any process you start, by PID.
 

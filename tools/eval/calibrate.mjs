@@ -13,7 +13,7 @@
 //   node calibrate.mjs --projects <Vault>/projects --project <id> [--final] [--json]
 //   node calibrate.mjs --field <fidelity-judge.jsonl> [--runs <run folder>,...] [--json] [--hash-ids]  (run ids as short hashes, to keep the output in Core)
 // --field (plan 069 slice 5) calibrates the bug-resolution fidelity judge against its field log: one {run, item, verdict,
-// answer} per judged item (playbooks/bug-resolution/references/reproduction.md §0, the fidelity judge). The owner's answer is the
+// answer} per judged item (the fidelity judge of runs before plan 099). The owner's answer is the
 // label: A (accept, the spec performs the item) is a pass, B (rewrite the spec) a fail; "B then A" takes the first answer;
 // a row with no A or B (none, null, a dash) is unlabelled and a verdict that is neither performed nor flagged
 // is unscored. The judge flags with `not performed` or `unclear` and keeps with `performed`.
