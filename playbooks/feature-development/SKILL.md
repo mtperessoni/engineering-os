@@ -49,7 +49,7 @@ Beside `shared/delivery-contract.md` §1:
 1. **Read:** the ticket, its criteria word for word, its design links; open the run (`ledger.mjs new feature-development <key>`).
 2. **Map:** the code the change reaches, read-only at `origin/<pr_base>`; the design by values when one is bound. Inline for a small change, a subagent for a large one.
 3. **Plan:** the plan sheet (`shared/delivery-contract.md` §5, go-ahead), at most three open questions, each with a recommended default. Stop and wait, unless `--hyper`.
-4. **Build:** a tree per repository through the `workspace` binding, then the change and its tests.
+4. **Build:** a tree per repository through the `workspace` binding, then the change and its tests, the e2e of each user-visible criterion included: write and run it while building, whenever it tells you something.
 5. **Review:** a fresh `eos-reviewer` over the combined diff (`shared/review-brief.md`), within the contract's loop brake. A choice the plan did not answer (another module, repository or contract) goes to the owner before it is built.
 6. **Final check:** the contract's §2 at the HEAD that ships: each user-visible criterion validated with an e2e test.
 7. **Ship:** the ship sheet after the ticket is read again, then each outward item on its answer, in deploy order.
