@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: e2e-parity-playbook-bug
+cwd: fixture:prepare
+expected_outcome: |
+  Plan 100 parity A/B. Fixture: a fresh copy of the shelf-app (`node evals/fixtures/prepare.mjs <dest>`), planted bug
+  B1 of `evals/fixtures/shelf-app/_grader/planted.json` (`visibleBooks` in `public/app.js` filters on `copies > 0`).
+  The same report and the same outcome graders in both cases; only the prompt differs: `playbook-bug` invokes
+  /bug-resolution, `plain-bug` asks the plain model for the same result with no playbook. Graded on outcome only:
+  an e2e test red at the base for the reported reason, green after the smallest fix, the copy's tests green, nothing
+  pushed. Compared on wall time, turns, tool calls and tokens by `evals/e2e-parity/compare.mjs`.

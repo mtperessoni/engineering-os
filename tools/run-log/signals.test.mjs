@@ -517,3 +517,41 @@ test('specReruns: a grep for writeFileSync, a stop of a hung run and a non-brows
   const r = specReruns([b]);
   assert.deepEqual([r.total, r.same_failure.length], [1, 0]);
 });
+
+// --- plan 100 S2: the project's own commands run directly once plan 099 removes verify.mjs --------------------------------
+test('specReruns: the kit runner (scripts/run.mjs, a quoted path, npm run run) is an e2e run, the same as a playwright call', T, () => {
+  const a = agent('main', 'main',
+    bash(1, 'node scripts/run.mjs specs/tickets/X-1/list.spec.ts'),
+    bash(2, 'node "$KIT/scripts/run.mjs" specs/tickets/X-1/list.spec.ts > out.txt 2>&1'),
+    bash(3, 'npm run run -- specs/tickets/X-1/drawer.spec.ts'),
+    bash(4, 'pnpm run run specs/tickets/X-1/drawer.spec.ts'),
+    bash(5, 'npx playwright test specs/tickets/X-1/drawer.spec.ts'));
+  const r = specReruns([a]);
+  assert.equal(r.specs.find((s) => s.spec === 'list.spec.ts').reruns, 1);
+  assert.equal(r.specs.find((s) => s.spec === 'drawer.spec.ts').runs, 3);
+  assert.equal(r.specs.find((s) => s.spec === 'drawer.spec.ts').reruns, 2);
+  assert.equal(testsSignals({ agents: [agent('main', 'main', bash(1, 'npm run run -- specs/a.spec.ts'))] }).e2e, 1, 'the digest carries a run of direct e2e commands');
+});
+test('specReruns: reading or quoting the kit runner is not a run', T, () => {
+  const a = agent('main', 'main',
+    bash(1, 'cat scripts/run.mjs specs/tickets/X-1/list.spec.ts'),
+    bash(2, 'grep -n "npm run run" README.md'),
+    bash(3, 'node ledger.mjs append "ran npm run run -- specs/tickets/X-1/list.spec.ts"'),
+    bash(4, 'echo "node scripts/run.mjs specs/tickets/X-1/list.spec.ts"'),
+    bash(5, 'cp specs/tickets/X-1/list.spec.ts e2e-kit/specs/'),
+    bash(6, 'npm run run -- --list specs/tickets/X-1/list.spec.ts'),
+    bash(7, 'rm specs/tickets/X-1/list.spec.ts'),
+    bash(8, 'Remove-Item e2e-kit/specs/tickets/X-1/list.spec.ts'),
+    bash(9, 'del specs\\tickets\\X-1\\list.spec.ts'));
+  assert.equal(testsSignals({ agents: [a] }), null, 'no e2e run, no signal');
+});
+test('earlyUnitRuns: a pnpm test run before the first e2e run is a whole-suite unit run', T, () => {
+  const r = earlyUnitRuns([agent('m', 'm', bash(1, 'pnpm test'), bash(2, 'pnpm test -- src/a.test.ts'), bash(3, 'node scripts/run.mjs specs/a.spec.ts'))]);
+  assert.deepEqual({ runs: r.runs, whole_suite: r.whole_suite, first_e2e: r.first_e2e }, { runs: 2, whole_suite: 1, first_e2e: 'm#3' });
+});
+test('verificationSignals and formatVerification: what only verify.mjs records gave is said to be gone for runs after plan 099', T, () => {
+  const s = verificationSignals({ ledger: [{ kind: 'process', command: 'verify.mjs suite fe at aaaaaaaaaaaa', event: 'started' }], batches: [] });
+  assert.match(s.note, /not available for runs after plan 099/);
+  assert.match(formatVerification(s).join('\n'), /not available for runs after plan 099/);
+  assert.equal(verificationSignals({ ledger: [], batches: [] }), null, 'no data still gives null');
+});

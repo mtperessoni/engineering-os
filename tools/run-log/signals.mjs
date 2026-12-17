@@ -10,6 +10,10 @@
 // An agent is { id, label, records }: records are parsed transcript entries or their JSON lines. All functions are pure.
 // "State" is what a spec's result depends on: edits to non-spec code and git commands that move the tree change the
 // shared state; an edit to a spec changes that spec only. A transcript has no SHA, so edits stand in for it.
+// Plan 100 S2: plan 099 removes verify.mjs, so a run calls the project's own e2e runner directly. An e2e call is recognised by
+// `testKind` of the eval collector (the same classifier: playwright, cypress, nx e2e, the kit's scripts/run.mjs, npm run run) on top
+// of the patterns below; the verify.mjs batch and proof-batches.jsonl paths stay for runs before 099.
+import { testKind } from '../eval/collect.mjs';
 
 const E2E_RUN = /\bplaywright\s+test\b|\brun(?:-pw)?\.ps1\b|\be2e-one\.ps1\b|\bcypress\s+run\b/;
 // The run's proof batch: `verify.mjs checks` with a spec list (--specs, --e2e) or a batch mode (--only-failed, --final). The script path may be
@@ -23,7 +27,7 @@ const CODE_EXT = /\.(?:tsx?|jsx?|mjs|cjs|css|scss|less|json|graphql|gql|html|vue
 const NOT_CODE_DIR = /[\\/](?:work|evidence|sheets|verification|subagents|node_modules)[\\/]/;
 const TREE_MOVE = /\bgit\s+(?:apply|checkout|pull|rebase|merge|cherry-pick|reset|restore|switch)\b|\bsed\s+-i\b|(?:^|[\s;&|])patch\s/;
 const PROBE_TOKENS = new Set(['probe', 'probes', 'explore', 'scratch', 'throwaway', 'spike', 'hunt', 'discover', 'tmp', 'temp']);
-const UNIT_RUN = /\b(?:jest|vitest)\b|\bnx\s+(?:run\s+[\w:-]+:test|test|affected)\b|\bnpm\s+(?:run\s+)?test\b|\byarn\s+test\b/;
+const UNIT_RUN = /\b(?:jest|vitest)\b|\bnx\s+(?:run\s+[\w:-]+:test|test|affected)\b|\bnpm\s+(?:run\s+)?test\b|\b(?:yarn|pnpm)\s+test\b/;
 const UNIT_SCOPED = /\.(?:test|spec)\.[tj]sx?|--findRelatedTests|--testPathPattern|--onlyChanged|--changedSince|\s-t\s/;
 const STACK_WORK = /\bStart-Process\b|\bnx\s+run\s+[\w:-]+:(?:start|serve)\b|\bnpm\s+(?:run\s+)?(?:start|dev|serve)\b|\bnest\s+start\b|\bnode\s+(?:dist|build)[\\/]\S*main|\bdocker(?:[ -]compose)?\s+(?:up|run|start)\b|\bredis-server\b|\bstack\.mjs\s+(?:up|down|start|stop)\b|\bStop-Process\b|\btaskkill\b/;
 const PORT_PROBE = /\bGet-NetTCPConnection\b|\bnetstat\b|\bTest-NetConnection\b|\bwait-on\b/; // checking a port is not starting a stack
@@ -76,7 +80,11 @@ const doing = (cmd) => splitCmd(unbody(cmd)).filter((s) => s.trim() && !READER.t
 // The launcher itself must stand outside quotes, so it is matched on the segment with its quoted strings blanked.
 const LAUNCHER = /(?:^|[\s{(=\\/])(?:&\s*''|(?:Start-Process|powershell(?:\.exe)?|pwsh(?:\.exe)?|bash|sh|cmd(?:\.exe)?|wsl|Invoke-Expression|iex)\b)/i;
 const unquoted = (seg) => seg.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''");
-const runSegs = (run) => String(run).split(' ; ').filter((g) => (LAUNCHER.test(unquoted(g)) ? E2E_RUN.test(g) : E2E_RUN.test(unquoted(g))) && !/--list\b/.test(g));
+// A quoted path to the kit runner (`node "$KIT/scripts/run.mjs" a.spec.ts`) is the command itself, not a string that names it.
+const bareRunnerPath = (g) => g.replace(/["']([^"'\n]*scripts[\/]+run\.(?:mjs|sh|ps1))["']/g, '$1');
+const FILE_CMD = /^\s*(?:cp|mv|copy|Copy-Item|Move-Item|Set-Content|Out-File|Add-Content|rm|del|Remove-Item)\b/i;
+const isE2eSeg = (t) => E2E_RUN.test(t) || (!FILE_CMD.test(t) && testKind(t) === 'e2e');
+const runSegs = (run) => String(run).split(' ; ').filter((g) => (LAUNCHER.test(unquoted(g)) ? isE2eSeg(g) : isE2eSeg(unquoted(bareRunnerPath(g)))) && !/--list\b/.test(g));
 // What makes two runs of one spec different runs: the env the command sets for the runner (the target, a data tool's mode; an
 // output path is not a target) and the test selection (--grep, --project, file:line). The env: PowerShell `$env:X=` and bash
 // `export X=` in the segments up to the runner, and the `X=v` prefix of the runner's own segment; a plain shell variable is not env.
@@ -519,6 +527,8 @@ export function batchRecordsOf(text) {
   return [...byId.values()];
 }
 
+// What these signals read exists only for runs that called verify.mjs: its `suite` process lines and proof-batches.jsonl.
+export const VERIFICATION_NOTE = 'read from verify.mjs process lines and the proof-batches record: not available for runs after plan 099 (no verify.mjs, no record), where every count here is zero or null, which is not a measure; spec_reruns and the other tests_signals read the transcript and cover those runs';
 /** Repeated work in the final verification, or null when the run has none of its records. */
 export function verificationSignals({ ledger = [], batches = [] }) {
   const procs = ledger.filter((e) => e.kind === 'process' && e.event === 'started');
@@ -545,6 +555,7 @@ export function verificationSignals({ ledger = [], batches = [] }) {
     infra_specs: specs.filter((s) => s.infra).length,
     flaky_specs: batches.reduce((n, b) => n + (b.flaky ?? []).length, 0),
     cold_stack_starts: { total: stacks.length, trees: trees.size },
+    note: VERIFICATION_NOTE,
   };
 }
 
@@ -556,5 +567,6 @@ export function formatVerification(s) {
     `final batches: ${f.total}, repeated at an unchanged state: ${f.same_state_repeats}`,
     `specs failed by the command, not the spec (infra): ${s.infra_specs}; flaky: ${s.flaky_specs}`,
     `dev server starts: ${c.total} (${c.trees} tree(s) named in their lines)`,
+    `note: ${s.note ?? VERIFICATION_NOTE}`,
   ];
 }

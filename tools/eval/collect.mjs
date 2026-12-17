@@ -18,7 +18,7 @@
 // runs on the same subject whose records name a defect, for a person to label); a session shared by runs is apportioned as for
 // the counters. All three come from records and transcripts that exist.
 // Plan 098 adds two more per run: `established_reruns` (test executions that re-establish a result already on record at the
-// same state) and `runner_starts_per_batch` (each `verify.mjs checks` batch call: specs against runner starts). Their
+// same state) and `runner_starts_per_batch` (each `verify.mjs checks` batch call, and for runs after plan 099 each direct e2e invocation: specs against runner starts). Their
 // definitions and blind spots are the comments above `establishedReruns` and `batchCounts`, and the `note` in each field.
 // Exit 0 done · 2 usage error or unreadable projects folder.
 import fs from 'node:fs';
@@ -1207,17 +1207,20 @@ const stripCmd = (cmd) => String(cmd)
   .replace(/(?:ledger|log)\.mjs"?\s+(?:append|note)[^\n]*/g, ' '); // a ledger or note text is a record
 const statements = (cmd) => stripCmd(cmd).split(/\n|;|&&|\|\||(?<![|>])\|(?!\|)/).map((s) => s.trim().replace(/^(?:do|then|else|time|nohup|exec)\s+/, '').replace(/^\$\w+\s*=\s*/, '').trim()).filter(Boolean);
 const isCheck = (s, sig) => !READER.test(s) && !isReaderStatement(s) && (RUNNER.test(s) || WRAPPED_SPEC.test(s) || SPEC_ARG.test(s) || KIT_RUN.test(s) || SUITE.test(s) || [...sig.runner, ...sig.suite].some((re) => re.test(s)));
+// Plan 100 review: kept as at base 9477232d so same_proof_same_head and suite_runs_per_head stay comparable for historical runs;
+// after plan 099 a bare `npm test` or `npx jest` is not a suite here (TESTS_NOTE).
 const isSuite = (s, sig) => !READER.test(s) && (SUITE.test(s) || sig.suite.some((re) => re.test(s)));
 
 // --- Plan 097 slice 4: test calls and minutes by kind ----------------------------------------------------------------------
 // Derived from the calls the counters already read; no new record. A call is one execution of the first test statement it
 // holds (a call with several runners is counted once, as the measurement of plan 097 did). The kinds: e2e; targeted (a test
 // file, a name pattern or the tests related to a change); module (a runner with one config folder); suite (`verify.mjs suite`,
-// the machine's bound full suite, or a runner with no scope); typecheck; lint; batch (`verify.mjs checks`, the change's
+// the machine's bound full suite, or a runner with no scope: `npm test`, `npx jest`); typecheck; lint; batch (`verify.mjs checks`, runs before plan 099 only: the change's
 // checks in one call). A command whose output goes to a file classifies like any other: the redirect is not part of it.
+export const TESTS_NOTE = 'the batch kind is `verify.mjs checks` and is not available for runs after plan 099 (it reads zero there, not a measure): a direct e2e command is e2e, a runner with no scope is suite in tests_by_kind (suite_runs_per_head and same_proof_same_head keep their base 9477232d recognition, so a bare `npm test` after plan 099 is not counted there), and targeted, module, typecheck and lint classify the same before and after';
 export const TEST_KINDS = ['e2e', 'targeted', 'module', 'suite', 'typecheck', 'lint', 'batch'];
 const TEST_READER = /^(?:Test-Path|Get-ChildItem|Write-Error|printf|cat|head|tail|sed|grep|rg|ls|wc|echo|type|find|awk|cut|sort|Get-Content|Select-String|Write-Output|Write-Host|git|gh|cd|Set-Location|export|\$env:|#)\b/i;
-const E2E_RUN = /\bnx\s+(?:e2e\b|run\s+[\w-]*e2e)|\bnx\s+(?:affected|run-many)\b.*(?:-t|--targets?)[= ]?\S*e2e|\bplaywright\s+test\b|\brun(?:-pw)?\.ps1\b|\be2e-one\.ps1\b|\bcypress\s+run\b|\.spec\.ts\b.*\b(?:e2e|kit)\b|\be2e-kit\b.*\.spec\./;
+const E2E_RUN = /\bnx\s+(?:e2e\b|run\s+[\w-]*e2e)|\bnx\s+(?:affected|run-many)\b.*(?:-t|--targets?)[= ]?\S*e2e|\bplaywright\s+test\b|\brun(?:-pw)?\.ps1\b|\be2e-one\.ps1\b|\bcypress\s+run\b|\.spec\.ts\b.*\b(?:e2e|kit)\b|\be2e-kit\b.*\.spec\.|\bnode\s+"?(?:[^\s"]*[\\\/])?scripts[\\\/]+run\.mjs\b|^(?:\w+=\S*\s+)*(?:npm|yarn|pnpm)\s+run\s+run(?=\s|$)/;
 const UNIT_RUN = /\b(?:jest|vitest)\b|\bnx\s+(?:run\s+[\w:-]+:test|test|affected|run-many)\b|\b(?:npm|yarn|pnpm)\s+(?:run\s+)?test\b/;
 const testStatements = (cmd) => stripCmd(cmd).replace(/@'[\s\S]*?'@/g, "''")
   .split(/\n|;|&&|\|\||(?<![|>])\|(?!\|)/).map((s) => s.trim().replace(/^(?:do|then|else|time|nohup|exec|&)\s+/, '').trim()).filter(Boolean);
@@ -1317,7 +1320,7 @@ const changes = (tree) => (e) => (e.head ? !tree || e.tree === tree : e.path ===
 //     although plan 098 T-B2 says it establishes nothing; a test copied into a base tree by a shell edit resets the state;
 //   - a ticket that reports the defect as intermittent (plan 098 D4) is not known here, and `head_repeat` overlaps the passing
 //     reruns `same_proof_same_head` counts: the two are never added.
-export const ESTABLISHED_NOTE = 'test executions at a state whose result is already on record: a base test run again after its red, and repeats at one HEAD of a test red at the base (seen in a base tree or on record in G1) and never green there; lower bound for what runs outside the tree it names (e2e specs against a base stack, verify.mjs base runs), over-count where a red came from the spec itself or the ticket reports the defect as intermittent; overlaps same_proof_same_head, never added to it; not read from the batch records or evidence/final.md rows, where a verify.mjs base run is recorded: a transcript shows none of them';
+export const ESTABLISHED_NOTE = 'test executions at a state whose result is already on record: a base test run again after its red, and repeats at one HEAD of a test red at the base (seen in a base tree or on record in G1) and never green there; lower bound for what runs outside the tree it names (e2e specs against a base stack, verify.mjs base runs), over-count where a red came from the spec itself or the ticket reports the defect as intermittent; overlaps same_proof_same_head, never added to it; not read from the batch records or evidence/final.md rows, where a verify.mjs base run is recorded: a transcript shows none of them, and for runs after plan 099 (no verify.mjs, no such records) that part is not available';
 const TEST_PATH = /[\w.@$:/\\~-]*[\w-]\.(?:spec|test|cy)\.[cm]?[tj]sx?\b/g;
 const BASE_TREE = /(?:^|[\/\\])[^\/\\]*[-_.]base(?:[-_.][0-9a-f]{6,})?(?=[\/\\]|$)|[\/\\]base(?=[\/\\]|$)|\$\{?\w*BASE\w*\}?/i;
 /** Each e2e or targeted execution of a session that ended: when, its call's exit, the tree, its state (the number of changes of
@@ -1377,6 +1380,21 @@ function batchCalls(calls, sig) {
   return out;
 }
 
+/** Plan 100 S2: the e2e invocations of a session, one per statement (`playwright test`, the kit's `scripts/run.mjs`, `npm run run`),
+ *  the direct equivalent of a `verify.mjs checks` batch once plan 099 removes it: the spec files it names, its `--repeat-each`
+ *  count and, by construction, one runner start. */
+function directCalls(calls, sig) {
+  const out = [];
+  for (const c of calls) {
+    if (c.cmd === null || c.denied) continue;
+    for (const s of testStatements(c.cmd)) {
+      if (testKind(s, sig) !== 'e2e') continue;
+      out.push({ ts: c.ts, specs: [...new Set((s.match(TEST_PATH) ?? []).map((p) => path.posix.basename(slash(p))))], spec_runs: Number(/--repeat-each[= ](\d+)/.exec(s)?.[1] ?? 1) });
+    }
+  }
+  return out;
+}
+
 /** Plan 075 slice 1: the counters of one transcript (main thread and subagents), as time-stamped items that a run window
  *  apportions (`weigh`). `sig`: the machine's signatures on top of the generic ones. */
 export function analyseSession(file, sig = NO_SIG) {
@@ -1405,6 +1423,7 @@ export function analyseSession(file, sig = NO_SIG) {
   // 1c. plan 098: established results run again, and the batch calls (their records are joined per run, `batchCounts`)
   out.execs = testExecs(calls, tl, sig);
   out.batches = batchCalls(calls, sig);
+  out.direct = directCalls(calls, sig);
   // 2. refused_calls: a hook denial or a tool refusal, with the seconds to the agent's next call
   out.refused = [];
   const byAgent = new Map();
@@ -1590,7 +1609,7 @@ export function testCounts(parts) {
   const kind = (k) => items.filter((i) => i.x.kind === k);
   const e2e = kind('e2e'); const rep = e2e.filter((i) => i.x.rep > 1);
   return {
-    tests_by_kind: { ...Object.fromEntries(TEST_KINDS.map((k) => [k, { calls: sum(kind(k), () => 1), minutes: sum(kind(k), (x) => x.minutes) }])), total: { calls: sum(items, () => 1), minutes: sum(items, (x) => x.minutes) } },
+    tests_by_kind: { ...Object.fromEntries(TEST_KINDS.map((k) => [k, { calls: sum(kind(k), () => 1), minutes: sum(kind(k), (x) => x.minutes) }])), total: { calls: sum(items, () => 1), minutes: sum(items, (x) => x.minutes) }, note: TESTS_NOTE },
     tests_repeat: {
       e2e_calls: sum(e2e, () => 1), e2e_executions: sum(e2e, (x) => x.rep), repeat_calls: sum(rep, () => 1), repeat_executions: sum(rep, (x) => x.rep), repeat_minutes: sum(rep, (x) => x.minutes),
       repeat_each: [...new Set(rep.map((i) => i.x.rep))].sort((p, q) => p - q),
@@ -1617,7 +1636,12 @@ export function establishedCounts(parts, seeds = []) {
 // per `--spec-runs` repeat makes (the tool before plan 098), an upper bound when a spec row did not run. Blind spots: a call that
 // wrote no record (a malformed call, a refusal) or whose record is gone has no specs; a call joined to the wrong record when two
 // batches of one run overlap in time.
-export const BATCH_NOTE = 'specs that ran (reused ones counted apart) from the run\'s proof-batches record joined to the call by time; runner_starts only where the record holds it (null otherwise, with the reason); per_spec_starts is what one start per spec run would make, an upper bound; a call with no record has no specs';
+export const BATCH_NOTE = 'specs that ran (reused ones counted apart) from the run\'s proof-batches record joined to the call by time; runner_starts only where the record holds it (null otherwise, with the reason); per_spec_starts is what one start per spec run would make, an upper bound; a call with no record has no specs; the record exists only for runs that called verify.mjs: it is not available for runs after plan 099 (calls, specs and runner_starts here read zero or null there, which is not a measure), and `direct` holds the e2e invocations of those runs, read from the transcript';
+// Plan 100 S2: after plan 099 no tool writes a batch record, so the e2e invocations are read from the transcript: each playwright
+// or other e2e runner call, the kit's `scripts/run.mjs` or `npm run run`, with the spec files its command line names (a run that
+// names none, by a pattern or a project, has no specs) and one runner start. Blind spots: a spec list read from a file or a
+// variable is not seen; a call that failed to start is still a start; a runner that starts once per spec in a wrapper is one here.
+export const DIRECT_NOTE = 'e2e invocations read from the transcript (verify.mjs is gone after plan 099): one runner start each, the specs its command line names (none when it names a pattern or a project, a list read from a file is not seen), per_spec_starts what a tool starting once per spec and repeat would make; the same measure before 099 only for the verify.mjs batches above';
 /** The base reds on record in the run's G1 (`evidence/G1.md`): the test file of its `Test:` line, when `Result: k/k` says every
  *  run was red, stamped with the file's last write. [] when there is no G1, no such line or a red that was not k of k. */
 export function g1Seeds(dir) {
@@ -1635,6 +1659,13 @@ export function readBatchRecords(dir) {
   return (text ?? '').split('\n').flatMap((l) => { try { const r = l.trim() ? JSON.parse(l) : null; return r && typeof r === 'object' ? [r] : []; } catch { return []; } });
 }
 export function batchCounts(parts, records) {
+  const dItems = parts.flatMap(({ a, weigh }) => (a.direct ?? []).map((x) => ({ x, w: weigh(x.ts) })).filter((i) => i.w > 0)).sort((p, q) => p.x.ts - q.x.ts);
+  const dSum = (f) => r1(dItems.reduce((n, i) => n + i.w * f(i.x), 0));
+  const direct = {
+    calls: dSum(() => 1), specs: { e2e: dSum((x) => x.specs.length), test: 0 }, per_spec_starts: { e2e: dSum((x) => x.specs.length * x.spec_runs), test: 0 },
+    runner_starts: { e2e: dSum(() => 1), test: 0 },
+    batches: dItems.map(({ x }) => ({ at: new Date(x.ts).toISOString(), specs: { e2e: x.specs.length, test: 0 }, spec_runs: x.spec_runs, runner_starts: { e2e: 1, test: 0 } })), note: DIRECT_NOTE,
+  };
   const items = parts.flatMap(({ a, weigh }) => (a.batches ?? []).map((x) => ({ x, w: weigh(x.ts) })).filter((i) => i.w > 0)).sort((p, q) => p.x.ts - q.x.ts);
   const recs = records.filter((r) => Number.isFinite(Date.parse(r.ts))).sort((p, q) => Date.parse(p.ts) - Date.parse(q.ts));
   const claimed = new Map();
@@ -1669,7 +1700,7 @@ export function batchCounts(parts, records) {
     per_spec_starts: { e2e: sumOf(matched, (b) => b.per_spec_starts.e2e), test: sumOf(matched, (b) => b.per_spec_starts.test) },
     runner_starts: rec.length ? { e2e: sumOf(rec, (b) => b.runner_starts.e2e), test: sumOf(rec, (b) => b.runner_starts.test) } : null,
     runner_starts_why: rec.length ? null : matched.length ? 'no batch record holds runner_starts' : 'no batch call matched a batch record',
-    batches: batches.map(({ w, ...b }) => b), note: BATCH_NOTE,
+    batches: batches.map(({ w, ...b }) => b), direct, note: BATCH_NOTE,
   };
 }
 

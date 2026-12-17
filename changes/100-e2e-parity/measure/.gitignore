@@ -1,0 +1,9 @@
+# raw per-session / per-run intermediates: they hold client command text, ticket keys and project names
+runs.json
+results.json
+other-shell.txt
+sessions.json
+sessions-results.json
+*.out
+*.err
+*.tmp
