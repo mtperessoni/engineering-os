@@ -1,0 +1,6 @@
+{"arm":"base","case":"e2e-parity/playbook-bug","trial":1,"pass":true,"checks":"7/7","time_ms":170350,"tool_calls":{"total":23},"tokens":{"total":87117},"source":"subagent trial, plan 104 S6"}
+{"arm":"new","case":"e2e-parity/playbook-bug","trial":1,"pass":true,"checks":"7/7","time_ms":141290,"tool_calls":{"total":19},"tokens":{"total":83048},"source":"subagent trial, plan 104 S6"}
+{"arm":"new","case":"e2e-parity/plain-bug","trial":1,"pass":true,"checks":"7/7","time_ms":75075,"tool_calls":{"total":11},"tokens":{"total":56128},"source":"subagent trial, plan 104 S6"}
+{"arm":"base","case":"e2e-parity/playbook-bug","trial":2,"pass":true,"checks":"7/7","time_ms":155231,"tool_calls":{"total":20},"tokens":{"total":84910},"source":"subagent trial, plan 104 S6"}
+{"arm":"new","case":"e2e-parity/playbook-bug","trial":2,"pass":true,"checks":"7/7","time_ms":172471,"tool_calls":{"total":19},"tokens":{"total":87894},"source":"subagent trial, plan 104 S6"}
+{"arm":"new","case":"e2e-parity/plain-bug","trial":2,"pass":true,"checks":"7/7","time_ms":75302,"tool_calls":{"total":9},"tokens":{"total":57356},"source":"subagent trial, plan 104 S6"}
