@@ -20,7 +20,7 @@ The round result is the findings by severity, counted from `work/findings.md`; a
 
 **Stopping at the sheet.** Stop this run's processes by PID first; its worktrees stay and are listed on the sheet. In one batch, write `sheets/review.md`, the rendered bodies and a summary to the owner in the owner's language (`sheets/message-G3.1.md`, from `shared/final-message.md`: every count the sheet's own, ending with the sheet's own item numbers to answer), with the waiting G3.1 gate. Print the sheet, then the summary; set `status: waiting-human` and `next: P6`, and stop.
 
-G3.1 is complete when every slot is filled or "none", every standing Critical and High has its refutation line and every Critical and probable High its refuter outcome with `by:`, every met or covered criterion cites a reference that proves it, and every rendered body passed the render check.
+G3.1 is complete when every slot is filled or "none", every standing Critical and High has its refutation line and every Critical and High still `probable` its refuter outcome with `by:` (a `confirmed` one has none), every met or covered criterion cites a reference that proves it, and every rendered body passed the render check.
 
 ## 3. Posting the answered items (G4.1)
 

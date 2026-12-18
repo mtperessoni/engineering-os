@@ -42,3 +42,10 @@ test('Bitbucket: the PR statuses and activity through the pr_api credential, not
 test('a host with no adapter is an error, never a guess', T, async () => {
   await assert.rejects(readPr({ remote: 'https://gitlab.com/team/app.git', number: 1 }), /no adapter/);
 });
+
+test('Bitbucket: a pr_api base off api.bitbucket.org is refused before the credential is sent', T, async () => {
+  let called = 0;
+  const fetchFn = async () => { called++; return { ok: true, json: async () => ({ values: [] }) }; };
+  await assert.rejects(readPr({ remote: 'https://bitbucket.org/team/app.git', number: 9, fetchFn, api: { user_env: 'U', token_env: 'K', base: 'https://evil.example/2.0/repositories' }, env: { U: 'u', K: 'k' } }), /must be on https:\/\/api\.bitbucket\.org/);
+  assert.equal(called, 0);
+});

@@ -4,7 +4,7 @@ Read when the Check phase starts. The gate is `references/ticket-schema.md` (its
 
 ## 1. Mechanical, by tool
 
-When the draft is a file in the repository, run them all in one call: `node "$EOS_CORE/tools/product-ticket/check.mjs" all <repository root> --ticket <the draft's path relative to that root> [<REQ-id> <prd path>]`; it prints PASS or FAIL per check with the reasons (exit 1 when any fails) and, after a failure, the `--only <failed checks>` form that reruns just those once fixed. A draft held only on the sheet gets the same checks by hand.
+When the draft is a file in the repository, run them all in one call: `node "$EOS_CORE/tools/product-ticket/check.mjs" all <repository root> --ticket <the draft's path relative to that root> [<REQ-id> <prd path>]`; it prints PASS or FAIL per check with the reasons (exit 1 when any fails) and, after a failure, the `--only <failed checks>` form, for a recheck of a draft that did not change otherwise (an edit to the draft reruns `all`). A draft held only on the sheet gets the same checks by hand.
 
 1. `stamp`: the stamp line of schema §1 item 2 is within the first three lines, and its `<sha12>` is HEAD now.
 2. `pointers`: every path in the ticket, the sources line included, exists at the stamp, re-verified now and not recalled from Recon; a path written `(new, to create)` is skipped.
@@ -29,4 +29,4 @@ When the draft is a file in the repository, run them all in one call: `node "$EO
 
 ## 3. Independent check
 
-When the draft states a cause, a reader that is not the author then checks the list, because an author misses its own invented facts (a code pointer alone is the `pointers` check's). The default is one `eos-reviewer` in a fresh context, given only the request, the draft and this file; it returns the items it finds failing. Fix what holds and recheck only the items it named (`--only` for the mechanical ones).
+When the draft states a cause, a reader that is not the author then checks the list, because an author misses its own invented facts (a code pointer alone is the `pointers` check's). The default is one `eos-reviewer` in a fresh context, given only the request, the draft and this file; it returns the items it finds failing. Fix what holds; a fix changes the draft, so the mechanical checks run again as `all` (still one call), and of the judgment items only those it named are rechecked.

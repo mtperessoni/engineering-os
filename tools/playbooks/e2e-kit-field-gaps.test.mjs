@@ -283,3 +283,8 @@ test('every command the skill and the kit teach goes through the runner', T, () 
   ];
   for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /npx playwright test/, path.relative(ROOT, f));
 });
+
+test('a reused login is checked before it is returned, so a stale state never reaches a spec', T, () => {
+  const s = tmpl('support/session.ts');
+  assert.match(s, /if \(check\) await check\(page\);\s*return \{ file, reused: true \};/);
+});

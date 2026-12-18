@@ -53,3 +53,11 @@ test('a single check keeps its own exit code and output', T, () => {
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^PASS stamp$/m);
 });
+
+test('--only refuses the checks all never runs, so a recheck cannot skip into a non-mechanical one', T, () => {
+  const d = repoWith(good);
+  for (const c of ['clean', 'mentions', 'sections']) {
+    const r = run(d, '--only', c);
+    assert.equal(r.status, 2, `${c}: ${r.stdout}${r.stderr}`);
+  }
+});

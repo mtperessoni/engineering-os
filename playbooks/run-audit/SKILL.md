@@ -36,7 +36,7 @@ Beside `shared/review-contract.md` §1:
 - No playbook, rule, standard or eval changes inside the audit: a finding picked is a delivery of its own ([R-SCOPE-03]). Checked after the fact against Core's `git status`; nothing stops the write.
 - A fact code settled stays as code settled it, and an advisory judge decides no gate (standard §4, §7): the rubric answers such a gate `unknown`, and only `calibrate.mjs --final` makes a judge blocking.
 - Labels are the owner's, and only one made before seeing a verdict calibrates (standard §7): the sample prints no verdict, checked by `checks.mjs labels`; each label records its `source`.
-- The judges are independent: a fresh `eos-reviewer` per run that took no part in the run or in this audit's reading, and the main thread never judges a run itself, because a judge must be independent of the audit's reading (standard §5). A judge's verdict lines are stored as returned, because the record must be the judge's reading. Prose only.
+- The judges are independent: fresh `eos-reviewer`s, one per playbook version among the judged runs, that took no part in those runs or in this audit's reading, and the main thread never judges a run itself, because a judge must be independent of the audit's reading (standard §5). A judge's verdict lines are stored as returned, because the record must be the judge's reading. Prose only.
 - Another project's runs are read only when the owner named it ([R-PROJ-01]). Prose only.
 
 ## Gotchas

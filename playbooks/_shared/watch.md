@@ -2,7 +2,7 @@
 
 Read when a push the owner asked for has run and the playbook says to watch. The watch only reads; only pr-feedback acts on red.
 
-1. **Poll in the background.** One shell loop, watched with Monitor (never a foreground sleep): every 5 minutes it reads this PR only, through its host, with `node "$EOS_CORE/tools/pr-sync/watch.mjs" --project <id> --repo <repo key> --pr <n> --since <push time>` (GitHub through `gh`, Bitbucket through the project's `pr_api` credential), which prints `ci: <state>` and one `event:` line per comment, review or change request after the push by someone other than you and not a bot. Never a project-wide sync.
+1. **Poll in the background.** One shell loop, watched with Monitor (never a foreground sleep): every 5 minutes it reads this PR only, through its host, with `node "$EOS_CORE/tools/pr-sync/watch.mjs" --project <id> --repo <repo key> --pr <n> --since <push time>` (GitHub through `gh`, which knows your login; Bitbucket through the project's `pr_api` credential, with `--me <your display name>`, which the token cannot read), which prints `ci: <state>` and one `event:` line per comment, review or change request after the push by someone other than you and not a bot. Never a project-wide sync.
 2. **Stop** at the first of:
    - `ci: green` and no new event: done;
    - `ci: red`: step 3;

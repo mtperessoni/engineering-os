@@ -32,8 +32,10 @@ const positional = rest.filter((arg, i) => !arg.startsWith('--') && !(i > 0 && r
 const ticketName = opt('ticket', 'ticket.md');
 const ticketPath = join(repo, ticketName);
 
+let inAll = false;
 function usage(message) {
   console.error(`usage error: ${message}`);
+  if (inAll) { console.log(`FAIL ${current}`); console.log(`  - usage error: ${message}`); throw new Done(2); }
   process.exit(2);
 }
 function git(...args) {
@@ -294,10 +296,11 @@ if (check === 'all') {
   if (existsSync(ticketPath) && /^#{1,6}\s+reproduction/im.test(readFileSync(ticketPath, 'utf8'))) names.push('repro');
   if (positional.length >= 2) names.push('cites');
   if (only.length) {
-    const unknown = only.filter((n) => !checks[n] || n === 'clean');
+    const unknown = only.filter((n) => !checks[n] || ['clean', 'mentions', 'sections'].includes(n));
     if (unknown.length) usage(`unknown check in --only: ${unknown.join(', ')}`);
     names = only;
   }
+  inAll = true;
   const failed = names.filter((n) => runCheck(n) !== 0);
   console.log(failed.length ? `all: ${failed.length} of ${names.length} failed (${failed.join(', ')}); after fixing, rerun with --only ${failed.join(',')}` : `all: ${names.length} of ${names.length} passed`);
   process.exit(failed.length ? 1 : 0);

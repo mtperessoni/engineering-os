@@ -39,6 +39,8 @@ export async function readPr({ remote, number, run = ghRun, fetchFn = fetch, api
     const user = env[api?.user_env]; const token = env[api?.token_env];
     if (!user || !token) throw new Error('bitbucket.org: the pr_api credential is not set');
     const base = String(api.base ?? 'https://api.bitbucket.org/2.0/repositories').replace(/\/+$/, '');
+    // As sync.mjs listBitbucket: the credential goes to Bitbucket's API only, whatever project.yaml names.
+    if (!/^https:\/\/api\.bitbucket\.org\//.test(`${base}/`)) throw new Error('pr_api.base must be on https://api.bitbucket.org/');
     const res = await fetchFn(`${base}/${h.repo}/pullrequests/${number}/statuses?pagelen=50&fields=values.state`, { headers: basicAuth(user, token) });
     if (!res.ok) throw new Error(`Bitbucket answered ${res.status} for ${h.repo} #${number} statuses`);
     const ci = bbCi((await res.json())?.values);
@@ -61,6 +63,8 @@ async function main(argv) {
     const { ci, events } = await readPr({ remote: r.remote, number: Number(opt('--pr')), api, env: withSecrets(process.env) });
     let me = opt('--me');
     if (!me && hostOf(r.remote)?.host === 'github') { try { me = JSON.parse(ghRun(['api', 'user'])).login; } catch { /* unknown: every author kept */ } }
+    // Bitbucket's account API needs a scope the token lacks (sync.mjs ownAccount): without --me your own replies would count.
+    if (!me && hostOf(r.remote)?.host === 'bitbucket.org') console.log('note: no --me given: your own comments after the push are listed as events too');
     console.log(`ci: ${ci}`);
     for (const e of newEvents(events, { since: opt('--since'), me })) console.log(`event: ${e.kind} by ${e.by} at ${e.at}`);
     return 0;

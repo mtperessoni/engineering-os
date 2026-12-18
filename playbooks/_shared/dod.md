@@ -10,7 +10,7 @@ The tail (the report, the label fixes, the final message, the run-note draft) is
 
 **Time and keeps.** Finish writes no snapshot line. The final message states time only when a sheet cited time (an estimate); it then cites the newest gate snapshot, and an absence claim cites that snapshot too (`shared/sheets.md`, Outward count).
 
-Finish keeps the proof bars, the go-ahead and ship stops, every owner answer, the `side_effect` lines, the independent review, the labels, steps 1, 2 and 5, H-1 to H-5 and a `validate` that passes.
+Finish keeps the proof bars, the go-ahead and ship stops, every owner answer, the `side_effect` lines, the independent review, the labels, steps 1, 2 and 5, H-1 to H-5 and a `validate` that passes: `close` prints what validate still finds as warnings and exits 0, and each printed warning (an outward action with no answer, H-2; a fact with no label, H-3; any other) is fixed in the run's records or listed under Not done in the final message.
 
 1. **Stop** every process the run started: each `process` line without a later `stopped` or `kept`, by its PID or task id ([R-OPS-01]); its `stopped` line goes in the batch of step 3. A machine-wide service gets its `kept` line instead (H-1).
 2. **List** in the report the worktrees a `step` line marks `made: this run`, with path and branch or SHA; none is removed (run-contract §2a step 5: the owner's cleanup does that once the ticket is merged).

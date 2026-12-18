@@ -19,7 +19,7 @@ Resolve the project with `node "$EOS_CORE/tools/which-lite.mjs"` and read its `p
 - **G-KIT sheet** (SKILL.md Stops): the owner's go-ahead on the kit's items; nothing is scaffolded, installed or written before the yes.
 - **Scaffold**: copy the template folder to `projects/<id>/e2e-kit/`, replacing `{project}`; `areas/sample.md` is replaced by one `areas/<tag>.md` per area the fold finds (its routes and code paths, each fact with its proof line), then `npm run catalog` generates `catalog.md`. `git init` there with the session's work identity ([R-ACCT-01]).
 - **Install** once, output to a file: `npm install` in the kit, then the browser: the build the runner already installed on this machine when its version matches, else `npx playwright install --only-shell chromium`; `E2E_CHROMIUM_PATH` names it when it is not the default.
-- **Fold** the scan into the kit (`harvest.md` §3), **smoke** once against the target, **promote** (`harvest.md` §4): the promotion run's JSON report, which runs after the smoke, is the proof that logins are reused (every `login:<name>` annotation `reused`), so no second smoke runs.
+- **Fold** the scan into the kit (`harvest.md` §3), **smoke** once against the target, **promote** (`harvest.md` §4): the JSON report of the run after the smoke (the promotion, or a second smoke when nothing is promoted) is the proof that logins are reused (every `login:<name>` annotation `reused`); a promotion makes the second smoke unnecessary.
 - **Bind** `e2e_kit`, write the accepted map lines into `environment.md`, and commit the kit (a Vault kit). For a tracked suite this writes the catalog from `assets/kit-template/catalog.md`, so the binding's `catalog` exists.
 
 ## 3. Harvest

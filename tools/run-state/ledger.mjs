@@ -1290,6 +1290,8 @@ export function newRun({ playbook, subject, cwd = process.cwd(), hint, vault, no
     if (CLOSED.includes(st.status)) continue;
     const stale = staleReason(path.join(runs, n), st, now); // plan 104 S1: a stale open run is closed, never a reason to stop
     if (!stale) return { open: path.join(runs, n).replace(/\\/g, '/'), name: n };
+    // In-repo with no derivable actor, a run someone signed is not ours to close: it stays as data.
+    if (res.mode === 'in-repo' && !me && typeof st.actor === 'string' && st.actor) continue;
     abandonStale(path.join(runs, n), stale, now);
     abandoned.push(`${n}: ${stale}`);
   }
