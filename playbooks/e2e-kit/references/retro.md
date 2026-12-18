@@ -5,7 +5,7 @@ Read when: the owner asks for a kit retro after a run that wrote or ran a browse
 ## 1. Who and how much
 
 - **Who.** The agent that wrote the run's specs when it is still reachable (continued by its ID), else a fresh one, because the first holds what it read and what it missed. It returns ([R-AGT-02]) what it added, what it left for the owner, and its gaps.
-- **Budget.** About 10 minutes by default, because the retro runs after the run's proof: what does not fit is listed for the next harvest rather than squeezed in.
+- **Scope of one retro.** What the run's specs and report give; what needs more than that is listed for the next harvest rather than squeezed in.
 - **Scope.** The kit of the active project only, in that project's session ([R-PROJ-01]). A repository with a **tracked suite** as its kit (`dir: e2e`): the retro writes only the catalog, and lists suite changes as items for the owner, because a tracked file changes only in a delivery.
 - **A run that closed `partial` or parked at its ship sheet**: the retro still does the spec-commit and catalog parts (§3, gated as docs and catalog only), with no stack; a change that needs the code gate waits for a retro with a stack, as a harvest item.
 - **The stack.** The retro starts the stack with `npm run stack -- up`, checks it with `status` and stops it with `down` (stops by PID, hidden, readiness by URL; the project's commands, ports and env files are in the kit's `stack.config.json`). A project whose config is empty fills it the first time it starts the stack, and that is a fact B5 writes (§2a).

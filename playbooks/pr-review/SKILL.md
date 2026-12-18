@@ -23,7 +23,7 @@ Read `shared/review-contract.md` when the run starts: it holds what every review
 
 ## Done when
 
-1. **Refuted:** every Critical and High finding was attacked once by this session and, when Critical or still `probable`, once by a fresh refuter that saw only the claim and the hunk; each quotes the lines at the pinned head it rests on. A refuted one is listed as dropped, with the line that decided it.
+1. **Refuted:** every Critical and High finding was attacked once by this session and, when still `probable`, once by a fresh refuter that saw only the claim and the hunk (a finding a command of this run proved, `confirmed`, needs none: no refuter's verdict could drop it); each quotes the lines at the pinned head it rests on. A refuted one is listed as dropped, with the line that decided it.
 2. **Criteria:** every acceptance criterion has a state that cites the `path:line` proving it, or the sheet says why it was not verified.
 3. **Facts:** every count on the sheet comes from a command at the pinned SHAs, and every rendered body passed the render check (the `--check` of the G3.1 append).
 4. **Posted:** each posted item had its own answer (a B posted with its change), and its read-back from the host matches what was approved (`shared/outward.md`).
@@ -55,7 +55,7 @@ Beside `shared/review-contract.md` §1:
 1. **Start:** resolve the project and the PRs in order, open one run per PR (`node "$EOS_CORE/tools/run-state/ledger.mjs" new pr-review pr-<repo>-<n>`), read the PR and its review state from the host, and take any missing binding as a default listed on the sheet. Stop and ask only when the PR or branch cannot be reached after one retry.
 2. **Pin:** the round, the head and base SHAs, the range, the whole diff into a file, and the ticket's criteria.
 3. **Find:** the change map, the lens passes and one finding per root cause with the lines it rests on and its failure path.
-4. **Refute:** self-refute every Critical and High; the fresh refuter takes each Critical and `probable` High.
+4. **Refute:** self-refute every Critical and High; the fresh refuter takes each one still `probable`.
 5. **Sheet (G3.1):** the verdict proposal, the sheet, the rendered bodies and a summary message; one batch writes them with the waiting gate. Stop and wait. The sheet ignores `--hyper` (`shared/hyper.md` §1).
 6. **Post (G4.1):** each answered item, one at a time, then read back from the host.
 7. **Close:** `node "$EOS_CORE/tools/run-state/ledger.mjs" close <run> done --final <file>`; `report.md` lists the round, verdict, findings and what was only read.

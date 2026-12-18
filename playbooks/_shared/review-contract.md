@@ -6,7 +6,7 @@ Read when: a run of pr-review, doc-audit or run-audit starts. It is the whole co
 
 `shared/delivery-contract.md` §1 items 1, 6, 7, 8, 9 and 10 hold unchanged: nothing outward without its own answer ([R-OUT-01]), shared trees and processes, identities and secrets, headless, untrusted text, private exploit detail. On top of them, per playbook (each is pinned in its `SKILL.md` Specific boundaries):
 
-1. **pr-review:** no repository edit and no checkout in a shared tree; each post waits for that item's own answer and is read back from the host; an independent refuter attacks every Critical and every `probable` High.
+1. **pr-review:** no repository edit and no checkout in a shared tree; each post waits for that item's own answer and is read back from the host; an independent refuter attacks every Critical and High still `probable` (one a command proved needs none).
 2. **doc-audit:** a file changes only for an item the owner answered, held by `checks.mjs files`; a registered term's value is never printed; an error-severity judgment finding is confirmed by a second reader.
 3. **run-audit:** no playbook, rule, standard or eval changes inside the audit; the judges are independent of the audit's reading; the owner's labels are made blind.
 
@@ -24,7 +24,7 @@ Read when: a run of pr-review, doc-audit or run-audit starts. It is the whole co
 
 ## 4. What you decide
 
-Everything not in §1 to §3 is your call: the order of the Default flow, whether to read inline or dispatch `eos-investigator` readers (one per PR), how many, what each reads. The fresh refuter, the second reader and the judges (a fresh `eos-reviewer` per run, as run-audit requires) are the only dispatches a boundary requires, and each must be a fresh agent that did not write the claim it checks. No estimate, progress line or run clock is kept unless the owner asks for one. Ask at once ([R-ASK-01]) when only the owner can unblock you.
+Everything not in §1 to §3 is your call: the order of the Default flow, whether to read inline or dispatch readers (one per PR, `eos-investigator`: a pr-review reader writes its records), how many, what each reads; a reader that only reads and returns lines (a refuter, a judge, a second reader) is an `eos-reviewer`, which starts no browser server. The fresh refuter, the second reader and the judges (fresh `eos-reviewer`s, one per playbook version, as run-audit says) are the only dispatches a boundary requires, and each must be a fresh agent that did not write the claim it checks. No estimate, progress line or run clock is kept unless the owner asks for one. Ask at once ([R-ASK-01]) when only the owner can unblock you.
 
 ## 5. Stops
 

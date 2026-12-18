@@ -41,7 +41,7 @@ Beside `shared/delivery-contract.md` §1:
 - A design source you cannot read on the work account gets built from captures by eye: ask at once when one cannot be read, and read the design by values (size, spacing, colour, radius, type), not by screenshot.
 - An owner's statement about an environment the plan rests on ("the backend is deployed", "the flag is on in staging") is checked with one read-only command before building; a mismatch is asked at once.
 - An e2e kept only for the final check finds real gaps after the review rounds: run it while building whenever it can tell you something.
-- Two repositories: build the producer first, one executor per repository, so the consumer builds against a contract that exists.
+- Two repositories: build the producer first, so the consumer builds against a contract that exists.
 - A branch the host moved before the push is merged from the base, and the checks that merge reaches run again before the push.
 
 ## Default flow

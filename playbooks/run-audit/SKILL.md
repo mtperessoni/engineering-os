@@ -24,7 +24,7 @@ Read `shared/review-contract.md` when the run starts; its boundaries, records an
 ## Done when
 
 - The code pass graded every run of the period (contract verdicts and cost), and the sheet says how many runs the period holds and how many were judged.
-- About 5 runs plus every run with a contract fail were judged by independent judges, each with a verdict per rubric criterion, or are under Not checked with the reason.
+- About 5 runs in total, the runs with a contract fail among them, were judged by independent judges, each with a verdict per rubric criterion, or are under Not checked with the reason.
 - The owner answered or skipped the first read before any category was shown.
 - Every finding cites its runs and proposes a red case and a smallest change; each answered A has its case draft.
 - Nothing was written outside the run folder but the run note, and no project text reached Core.
@@ -53,7 +53,7 @@ Beside `shared/review-contract.md` §1:
 
 1. **Period and project:** the project (named by the owner when the session is in Core; ask at once when it is not named, [R-ASK-01]), the run (`node "$EOS_CORE/tools/run-state/ledger.mjs" new run-audit run-audit`), the period and `intake.md`. The request is the yes for a read-only audit ([R-SCOPE-01]).
 2. **Collect:** `collect.mjs` over the period (every run's contract verdicts, cost and first failure), with the project's outcomes and, for a run that tested a UI, its tests-phase signals. No run in the period: the sheet says so and the run closes `done`.
-3. **Judge:** the runs to judge in `work/judged.txt` (about 5, plus every contract fail), one independent judge per run, their verdict lines stored as returned.
+3. **Judge:** the runs to judge in `work/judged.txt` (about 5 in total, contract fails first), one independent judge per playbook version reading the rubric once for its runs, their verdict lines stored as returned.
 4. **First read and sheet (G3.1):** the first read, answered or skipped; then the analysis (labels against the taxonomy, counts by command, the scorecard, the findings) and `sheets/findings.md`, written in one batch with the waiting gate; stop. Owner checks and the calibration sample are built when the owner asks. Under `--hyper`, `shared/hyper.md` §5.
 5. **Finish:** case drafts for the findings answered A, the owner's labels, the taxonomy updated, `report.md`, the closing message and `node "$EOS_CORE/tools/run-state/ledger.mjs" close <run> done --final <file>`.
 

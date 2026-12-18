@@ -29,4 +29,4 @@ When the draft is a file in the repository, run them all in one call: `node "$EO
 
 ## 3. Independent check
 
-Then a reader that is not the author checks the list, because an author misses its own invented facts. The default is one `eos-reviewer` in a fresh context, given only the request, the draft and this file; it returns the items it finds failing. Fix what holds and recheck only the items it named (`--only` for the mechanical ones).
+When the draft states a cause, a reader that is not the author then checks the list, because an author misses its own invented facts (a code pointer alone is the `pointers` check's). The default is one `eos-reviewer` in a fresh context, given only the request, the draft and this file; it returns the items it finds failing. Fix what holds and recheck only the items it named (`--only` for the mechanical ones).
