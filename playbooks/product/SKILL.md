@@ -52,7 +52,7 @@ Each stage ends with its hand-back table and the next stage named, and:
 
 1. **G1.9, the decomposition sheet**: which documents the narration becomes, before any is written (plan 053).
 2. **G2.1, each TRD and ADR**, approved on its content, after at most 2 review rounds, because the plan and every task derive from it (plan 053).
-3. **G3.1, the plan sheet**: its yes covers each wave of that plan, reviewed at most 2 rounds per wave (`shared/delivery-contract.md` §3).
+3. **G3.1, the plan sheet**: its yes covers each wave of that plan; one review covers the combined diff of the waves, at most 2 rounds (`shared/delivery-contract.md` §3).
 4. **Ship: the build's hand-back**, with each bar met or not and `review: N/M`; a push or PR only on the owner's request.
 
 Ask at once when the narration cannot be understood, a design question would change the design, a build is asked on a TRD that is not `approved`, an escalation of `references/orchestration.md` §4 needs the owner, or the repository is no registered project and the owner does not register it. It ignores `--hyper` (`shared/hyper.md` §1).
@@ -71,7 +71,7 @@ Notes, the decomposition sheet, then vision, index and PRDs, handed back with wh
 
 ## P3 Build (G3.1)
 
-A plan with its coverage check and sheet, the foundation, waves with acceptance and a review each, then the proof over the combined diff.
+A plan with its coverage check and sheet, the foundation, waves with their acceptance checks, then one review and the proof over the combined diff.
 
 ## Finish
 

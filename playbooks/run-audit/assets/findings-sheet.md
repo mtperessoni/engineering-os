@@ -4,12 +4,12 @@ Run: run-audit/runs/{run folder}. Nothing outside this run has changed: each fin
 
 ## Facts
 
-- Period: {from} to {to}; {n} runs of {k} playbooks; {j} judged, {m} not judged ({why}) (confirmed, E-S0).
-- Code pass: {n} contract fails, {u} unknowns handed to the judges (confirmed, E-P1).
-- Judges: {n} verdicts over {j} runs; {f} fail, {u} unknown, {o} gate unknowns left for the owner checks, in {the verdict files' path}; advisory until calibrated (probable, E-P2).
-- First read: {three runs, {m} of the three notes matched by a category | skipped by the owner} (confirmed, E-P3).
-- Previous audit: {run folder, period | none: the first audit} (confirmed, E-S0).
-- Defaults taken: {each default, with its label | none (confirmed, E-S0)}.
+- Period: {from} to {to}; {n} runs of {k} playbooks; {j} judged, {m} not judged ({why}) (confirmed).
+- Code pass: {n} contract fails, {u} unknowns handed to the judges (confirmed).
+- Judges: {n} verdicts over {j} runs; {f} fail, {u} unknown, {o} gate unknowns left for the owner checks, in {the verdict files' path}; advisory until calibrated (probable).
+- First read: {three runs, {m} of the three notes matched by a category | skipped by the owner} (confirmed).
+- Previous audit: {run folder, period | none: the first audit} (confirmed).
+- Defaults taken: {each default, with its label | none}.
 
 ## Scorecard
 
@@ -23,7 +23,7 @@ Run: run-audit/runs/{run folder}. Nothing outside this run has changed: each fin
 |---|---|---|---|---|
 | {name} | {n} | {names} | {+n, -n, new, or first audit} | {yes · no: {environment, binding, ticket}} |
 
-First failures (last gate passed, then first failure): {pair: n, …, or none} (confirmed, E-P1).
+First failures (last gate passed, then first failure): {pair: n, …, or none} (confirmed).
 
 ## Findings
 
@@ -31,14 +31,14 @@ Answer each finding by its number and a letter: A make it a red case and a chang
 
 ### {n}. {category} · {runs} runs · {playbooks}
 
-- Evidence: {what failed, in which runs, by run folder name} ({confirmed | probable}, {evidence IDs}).
+- Evidence: {what failed, in which runs, by run folder name} ({confirmed | probable}).
 - Why it matters: {one line: the cost to the owner, the tokens, the risk}.
 - Red case: {what the case asserts, its grader, the runs it comes from}.
 - Smallest change: {playbook, step, the change}. Estimate: {minutes}.
 
 ## Not checked
 
-{Runs or criteria not reached, each with `not run: <reason>` ({label}, {evidence ID}); or "nothing" ({label}, E-P2)}.
+{Runs or criteria not reached, each with `not run: <reason>` ({label}); or "nothing" ({label})}.
 
 ## Choices
 
@@ -47,4 +47,4 @@ Answer each finding by its number and a letter: A make it a red case and a chang
 2. Make every finding with at least {n} runs a red case (A) and watch the rest (B).
 3. Stop here: the sheet and the report stay in the run folder, nothing is drafted.
 
-{Written under the sheet after the answer:} Answers (G3.1): {finding: answer as read}; {owner checks and sample, when asked: pass n, fail n, unanswered n; {n} labelled} ({label}, E-G3.1).
+{Written under the sheet after the answer:} Answers (G3.1): {finding: answer as read}; {owner checks and sample, when asked: pass n, fail n, unanswered n; {n} labelled} ({label}).

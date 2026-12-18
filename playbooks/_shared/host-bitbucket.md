@@ -33,9 +33,9 @@ A line marked **(verify on the first field run)** follows the host's public API 
 
 ## 4. Writes
 
-Each write follows `shared/outward.md` §5 (its answer, its `side_effect` line with the returned id, the read-back of step 4).
+Each write follows `shared/outward.md` §5 (its answer, its `side_effect` line with the returned id, the read-back of step 3).
 
-- **Create a PR** (reuse first and the read-back of `shared/outward.md` §5 step 3): the open PRs of the source branch are listed with §3. `POST <prs>` with `{"title": <rendered title>, "description": <rendered body>, "source": {"branch": {"name": <branch>}}, "destination": {"branch": {"name": <pr_base of the repository>}}, "close_source_branch": <EP-pr value>}` (plus `"draft": true` when `shared/hyper.md` §3 says a hyper PR opens as a draft) → 201 with `id` and `links.html.href`. Then `GET <pr>` and print destination branch, source branch, source commit and the base SHA; the fields compared are the destination against `pr_base` and the source commit as a prefix of HEAD.
+- **Create a PR** (reuse first and the read-back of `shared/outward.md` §5 steps 2 and 3): the open PRs of the source branch are listed with §3. `POST <prs>` with `{"title": <rendered title>, "description": <rendered body>, "source": {"branch": {"name": <branch>}}, "destination": {"branch": {"name": <pr_base of the repository>}}, "close_source_branch": <EP-pr value>}` (plus `"draft": true` when `shared/hyper.md` §3 says a hyper PR opens as a draft) → 201 with `id` and `links.html.href`. Then `GET <pr>` and print destination branch, source branch, source commit and the base SHA; the fields compared are the destination against `pr_base` and the source commit as a prefix of HEAD.
 - **Summary comment**: `POST <pr>/comments` with `{"content": {"raw": <rendered body>}}`.
 - **Inline comment**: the same with `"inline": {"path": <path at head>, "to": <line in the new file>}`; an anchor on a removed line uses `"from": <line in the old file>` instead (verify on the first field run). An anchor that is not a line of the diff goes into the summary comment instead.
 - **Reply**: `POST <pr>/comments` with `{"content": {"raw": <rendered body>}, "parent": {"id": <cid>}}`.

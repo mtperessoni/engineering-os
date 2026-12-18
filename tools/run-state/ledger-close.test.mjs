@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { validateRun } from './ledger.mjs';
+import { validateRun, dodRows } from './ledger.mjs';
 
 const T = { timeout: 20000 };
 const made = [];
@@ -80,4 +80,27 @@ test('a refused closing line restores the files close wrote', T, () => {
   assert.notEqual(r.status, 0, 'the append is refused');
   assert.ok(!fs.existsSync(path.join(run, 'final-message.md')), 'final-message.md removed');
   assert.ok(!fs.existsSync(path.join(run, 'report.md')), 'report.md removed');
+});
+
+// Plan 103 S2: labels are words. A lean final message ends its fact lines with (confirmed) or (probable), no evidence ID.
+test('a lean final message whose lines end (confirmed) or (probable) closes with no label warning and H-3 yes', T, () => {
+  const { run } = openRun();
+  put(run, 'work/final.md', ['**Fixed:** the cart keeps its rows after a reload (confirmed).', '',
+    '- The spec is red at the base and green at HEAD (confirmed).',
+    '- The cause is the missing key in the cart reducer (confirmed).',
+    '- The mobile layout was not checked (probable).', '',
+    'Choices:', '1. Push the branch (recommended).', ''].join('\n'));
+  const r = close(run, 'done', '--final', path.join(run, 'work/final.md'));
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.doesNotMatch(r.stdout + r.stderr, /label:/, 'no label warning');
+  assert.deepEqual(validateRun(run), []);
+  assert.match(dodRows(run).find((x) => x.startsWith('| H-3 ')), /\| yes \|$/);
+});
+
+test('a fact line with no label still warns and H-3 reads no (plan 103 S2)', T, () => {
+  const { run } = openRun();
+  put(run, 'work/final.md', '**Fixed:** the cart keeps its rows.\n\n- The spec is green at HEAD.\n- The cause is the missing key (confirmed).\n');
+  const r = close(run, 'done', '--final', path.join(run, 'work/final.md'));
+  assert.equal(r.status, 0, 'a label finding is a report, never a refusal');
+  assert.match(dodRows(run).find((x) => x.startsWith('| H-3 ')), /\| no: .*states something with no label/);
 });

@@ -68,13 +68,16 @@ test('2b: a small-fix fixture run validates with at most 15 authored record file
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
-// Plan 069 eval r2: a playbook that keeps a run ledger teaches the label `append --check` holds a sheet to (contract §7):
-// feature-development taught `(confirmed)` alone, and 3 trials had their sheets refused for it.
-const LEDGER_PLAYBOOKS = ['bug-resolution', 'doc-audit', 'feature-development', 'pr-review', 'run-audit', 'ticket-tester', '_shared'];
-const BARE_LABEL = /`\(confirmed\)`|\(probable: what would confirm it\)/;
-
-test('every playbook with a run ledger teaches the label with its evidence ID', T, () => {
-  const hits = LEDGER_PLAYBOOKS.flatMap((p) => walk(path.join(PLAYBOOKS, p))).flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => BARE_LABEL.test(l)))
-    .map(([f, n, l]) => `${path.relative(ROOT, f)}:${n}: ${l.trim().slice(0, 120)}`);
-  assert.deepEqual(hits, []);
+// Plan 103 S2: labels are words. The one rule (sheets.md, Labels) teaches `(confirmed)` / `(probable)` with an optional ID, and an
+// absence claim that names its snapshot or check; the label tool (checks.mjs) accepts it. No other playbook text may teach that a
+// bare label is refused (the plan 069 rule it replaces).
+test('the one label rule teaches the word label, the optional ID and the absence exception', T, () => {
+  const labels = read('_shared', 'sheets.md').split('\n').find((l) => l.startsWith('- **Labels**'));
+  assert.ok(labels, 'sheets.md has its Labels bullet');
+  assert.match(labels, /`\(confirmed\)` or `\(probable\)`/);
+  assert.match(labels, /optional/);
+  assert.match(labels, /absence claim[^.]*snapshot or the check/);
+  const refused = ['bug-resolution', 'doc-audit', 'feature-development', 'pr-review', 'run-audit', 'ticket-tester', '_shared'].flatMap((d) => walk(path.join(PLAYBOOKS, d)))
+    .filter((f) => /a bare `?\(confirmed\)`? is refused|label cites no ID/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(ROOT, f));
+  assert.deepEqual(refused, []);
 });

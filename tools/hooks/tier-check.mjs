@@ -2,15 +2,16 @@
 // tier-check: the main thread's tier at a playbook's start (plan 075 C1, answered 2026-12-10). A playbook declares its main
 // thread's tier (`eos-main-tier` in its SKILL.md, R-AGT-03); the launcher's model wins over the profile's, so a balanced-tier
 // playbook ran on the deep tier in 19 of 22 December runs, and a line asking the model to say so was acted on 1 of 33 times.
-// This hook makes it a question the owner answers, never a block:
+// Since plan 103 S6 (owner's yes, 2026-12-17) the hook prints a one-line note, never a question and never a block:
 //   SessionStart     prunes records older than a week, and records the session's model when it carries one (`model`;
 //                    absent on the probed starts); a resume, clear or compaction on the same model keeps the answer given
 //   PostModelSwitch  records the new model (`to_model`, else unknown) after a /model switch; the same model keeps the answer
 //   UserPromptSubmit when the prompt types a balanced-tier playbook (`/bug-resolution ...`, `/eos:...`) and the session is on
-//                    the deep tier, adds context telling the agent to ask the owner first: switch, a new session, or continue.
+//                    the deep tier, adds a one-line note (the mismatch and the recommended model, `/model sonnet`) to the
+//                    agent's context and, when the model is known, to the owner's screen; the run goes on, nobody is asked.
 //                    When the hook cannot see the model (SessionStart often omits it, and the first prompt has no
-//                    transcript yet), the context asks the agent, who reads its model in its system prompt, to ask
-//                    only if it runs on the deep tier. Once per session and model; silent for a known balanced or
+//                    transcript yet), the note tells the agent, who reads its model in its system prompt, that it applies
+//                    only on the deep tier. Once per session and model; silent for a known balanced or
 //                    light model, a deep-tier playbook and any other prompt.
 //                    A playbook started from plain words or by the model's Skill call is not seen.
 // Fails open: any error, a failed import included, prints nothing and exits 0. Registered per profile by
@@ -62,22 +63,17 @@ export function invoked(prompt) {
   return m[2].toLowerCase();
 }
 
-/** The context line the agent gets, in English (R-LANG-01); the agent asks the owner in the owner's language. */
-export function question(skill, model) {
+/** The one-line note the agent gets, in English (R-LANG-01): the mismatch and the recommended model, never a question. */
+export function note(skill, model) {
   const known = model
-    ? `this session runs on ${model}, the deep tier. Before any step of the skill, ask`
-    : 'this hook cannot tell the session\'s model. If you run on the deep tier (an Opus, Fable or Mythos model, as your system prompt names it), before any step of the skill ask';
-  return `tier-check: /${skill} declares the balanced main tier (eos-main-tier, R-AGT-03) and ${known} `
-    + 'the owner one question and wait for the answer, with these options: '
-    + '(1) switch now with `/model sonnet` and send the command again (recommended: the main thread is most of a run\'s cost, and the deep work already runs in deep-tier subagents); '
-    + '(2) start a new session on the balanced tier (`claude --model sonnet`); '
-    + '(3) continue on this model. An answer to continue holds for the rest of this session. '
-    + 'When nobody can answer (a scheduled or non-interactive run), continue and name the model once in the hand-back.'
+    ? `this session runs on ${model}, the deep tier`
+    : 'this hook cannot tell the session\'s model, so it applies only if you run on the deep tier (an Opus, Fable or Mythos model, as your system prompt names it)';
+  return `tier-check: /${skill} declares the balanced main tier (eos-main-tier, R-AGT-03) and ${known}; \`/model sonnet\` is recommended (the main thread is most of a run's cost). Continue without asking.`
     + (model ? '' : ' On a balanced or light model, ignore this line.');
 }
 
-/** The answer already given stays while the model does not change (a resume, clear, compaction or a /model to the same);
- *  a question asked while the model was unknown (null) covers whatever model the session turns out to run on. */
+/** The note already given stays while the model does not change (a resume, clear, compaction or a /model to the same);
+ *  a note given while the model was unknown (null) covers whatever model the session turns out to run on. */
 const covers = (state, model) => Boolean(state && Array.isArray(state.asked) && (state.model === model || state.model == null));
 const answered = (state, model) => covers(state, model) && state.asked.length > 0;
 const record = (model, state, now) => ({ model, asked: covers(state, model) ? state.asked : [], at: now });
@@ -101,8 +97,9 @@ export function decide(input, { state = null, tierOf, tiers = () => ({}), fromTr
     // The model a later transcript shows is kept, so the next prompt reads the record instead of the transcript.
     return state.model == null && model ? { write: { ...state, model, at: now } } : {};
   }
-  // deep: the question; unknown or unrecognised (`default`, a new name): the conditional question.
-  const output = JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: question(skill, tier === 'deep' ? model : null) } });
+  // deep: the note, shown to the owner too; unknown or unrecognised (`default`, a new name): the conditional note, the agent's only.
+  const text = note(skill, tier === 'deep' ? model : null);
+  const output = JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text }, ...(tier === 'deep' ? { systemMessage: text } : {}) });
   return { write: { model, asked: [skill], at: now }, output };
 }
 

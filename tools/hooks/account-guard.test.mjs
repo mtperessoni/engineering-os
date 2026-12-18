@@ -271,6 +271,65 @@ test('an outward command is judged on the whole command text', T, () => {
   ]) assert.equal(verdict(bash(cmd, cwd), ctx()).block, true, cmd);
 });
 
+test('a message file named through a resolvable variable is judged like the literal path (plan 103 S6); an unresolvable one stays blocked', T, () => {
+  const { dir } = repo('https://github.example/globex/app.git', 'me@users.noreply.example');
+  const account = 'me@secret-corp.example';
+  const run = tmp(); const r = run.split(path.sep).join('/');
+  fs.writeFileSync(path.join(run, 'msg.txt'), 'clean message\n');
+  fs.writeFileSync(path.join(run, 'bad.txt'), `${FORBIDDEN}\n`);
+  const v = (cmd) => verdict(bash(cmd, dir), ctx({ account })).block;
+  assert.equal(v(`git commit -F "${r}/msg.txt"`), false, 'the literal path');
+  const old = process.env.EOS_T_RUN;
+  try {
+    process.env.EOS_T_RUN = r;
+    assert.equal(v('git commit -F "$EOS_T_RUN/msg.txt"'), false, 'resolved from the environment');
+    assert.equal(v('git commit -F ${EOS_T_RUN}/msg.txt'), false, 'the braced form');
+    assert.equal(v('git commit -F "$EOS_T_RUN/bad.txt"'), true, 'its text is judged');
+    delete process.env.EOS_T_RUN;
+    assert.equal(v('git commit -F "$EOS_T_RUN/msg.txt"'), true, 'unset stays blocked');
+    assert.equal(v(`RUN=${r}; git commit -F "$RUN/msg.txt"`), false, 'a same-command assignment');
+    assert.equal(v(`RUN=${r}; git commit -F "$RUN/bad.txt"`), true, 'and its text is judged');
+    assert.equal(v('RUN=$(mktemp -d); git commit -F "$RUN/msg.txt"'), true, 'an assignment it cannot resolve');
+  } finally { if (old === undefined) delete process.env.EOS_T_RUN; else process.env.EOS_T_RUN = old; }
+});
+
+test('S6 review: a message-file variable the shell may change or not set stays unresolved and blocked', T, () => {
+  const { dir } = repo('https://github.example/globex/app.git', 'me@users.noreply.example');
+  const account = 'me@secret-corp.example';
+  fs.writeFileSync(path.join(dir, 'clean.txt'), 'clean message\n');
+  const v = (cmd, tool = 'Bash') => verdict({ tool_name: tool, tool_input: { command: cmd }, cwd: dir }, ctx({ account })).block;
+  assert.equal(v('M=clean.txt; git commit -F "$M"'), false, 'a plain top-level assignment resolves');
+  assert.equal(v('M=clean.txt && git commit -F "$M"'), false, 'also when && follows the assignment');
+  const old = process.env.EOS_T_MSG;
+  try {
+    delete process.env.EOS_T_MSG;
+    for (const [name, cmd] of [
+      ['+= after assignment', 'M=clean.txt; M+=x; git commit -F "$M"'],
+      ['conditional assignment', 'false && M=clean.txt; git commit -F "$M"'],
+      ['piped assignment', 'M=clean.txt | git commit -F "$M"'],
+      ['unset', 'M=clean.txt; unset M; git commit -F "$M"'],
+      ['read', 'M=clean.txt; read M < f; git commit -F "$M"'],
+      ['second assignment', 'M=clean.txt; M=other.txt; git commit -F "$M"'],
+      ['subshell assignment', '(M=clean.txt); git commit -F "$M"'],
+      ['assignment inside a comment (review round 2)', '# x; M=.txt\ngit commit -F clean$M'],
+      ['assignment after an escaped ; (review round 2)', 'echo \\; M=.txt; git commit -F clean$M'],
+    ]) assert.equal(v(cmd), true, name);
+    process.env.EOS_T_MSG = path.join(dir, 'clean.txt').split(path.sep).join('/');
+    assert.equal(v('git commit -F "$EOS_T_MSG"'), false, 'an untouched environment variable resolves');
+    for (const [name, cmd] of [
+      ['unset', 'unset EOS_T_MSG; git commit -F "$EOS_T_MSG"'],
+      ['+=', 'EOS_T_MSG+=x; git commit -F "$EOS_T_MSG"'],
+      ['read', 'read EOS_T_MSG < f; git commit -F "$EOS_T_MSG"'],
+      ['for', 'for EOS_T_MSG in a; do git commit -F "$EOS_T_MSG"; done'],
+    ]) assert.equal(v(cmd), true, `environment value: ${name}`);
+    process.env.EOS_T_BARE = 'clean.txt';
+    assert.equal(v('git commit -F $EOS_T_BARE', 'PowerShell'), true, 'a bare PowerShell variable never resolves from a same-named environment variable');
+    delete process.env.EOS_T_BARE;
+    assert.equal(v('git commit -F $env:EOS_T_MSG', 'PowerShell'), false, '$env:NAME resolves');
+    assert.equal(v('Set-Item Env:EOS_T_MSG x; git commit -F $env:EOS_T_MSG', 'PowerShell'), true, '$env:NAME changed in the command');
+  } finally { if (old === undefined) delete process.env.EOS_T_MSG; else process.env.EOS_T_MSG = old; }
+});
+
 test('a message file that cannot be judged is blocked, unless the command itself writes it', T, () => {
   const { dir } = repo('https://github.example/globex/app.git', 'me@users.noreply.example');
   const account = 'me@secret-corp.example';

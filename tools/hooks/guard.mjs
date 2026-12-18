@@ -28,22 +28,34 @@ export const WRAPPERS = new Set(['rtk', 'proxy', '&', 'sudo', 'command', 'exec',
 export const CD = new Set(['cd', 'set-location', 'sl', 'push-location', 'pushd', 'chdir']);
 const REWRITE = new Set(['stash', 'reset', 'checkout', 'switch', 'restore', 'clean', 'commit', 'rebase', 'pull']);
 
-/** Split into segments outside quotes; each segment is a list of tokens with quotes removed. */
-export function segments(cmd) {
-  const out = []; let tokens = []; let cur = ''; let quote = null; let has = false;
+/** Split into segments outside quotes; each is { tokens, before }: the tokens with quotes removed, and the separator (`;`,
+ *  newline, `&&`, `||`, `|`, or '' for the first) that joins it to the segment before. */
+export function segmentsEx(cmd) {
+  const out = []; let tokens = []; let cur = ''; let quote = null; let has = false; let pending = '';
   const endToken = () => { if (has) tokens.push(cur); cur = ''; has = false; };
-  const endSeg = () => { endToken(); if (tokens.length) out.push(tokens); tokens = []; };
+  const endSeg = (next) => {
+    endToken();
+    if (tokens.length) { out.push({ tokens, before: pending }); pending = next; } else if (!['&&', '||', '|'].includes(pending)) pending = next;
+    tokens = [];
+  };
   for (let i = 0; i < cmd.length; i++) {
     const c = cmd[i];
     if (quote) { if (c === quote) quote = null; else { cur += c; } continue; }
     if (c === '"' || c === "'") { quote = c; has = true; continue; }
-    if (c === ';' || c === '\n' || c === '|' || (c === '&' && cmd[i + 1] === '&')) { if (c === '&' || (c === '|' && cmd[i + 1] === '|')) i++; endSeg(); continue; }
+    if (c === ';' || c === '\n' || c === '|' || (c === '&' && cmd[i + 1] === '&')) {
+      const sep = c === '\n' ? '\n' : c === ';' ? ';' : cmd[i + 1] === c ? c + c : c;
+      if (c === '&' || (c === '|' && cmd[i + 1] === '|')) i++;
+      endSeg(sep); continue;
+    }
     if (/\s/.test(c)) { endToken(); continue; }
     cur += c; has = true;
   }
-  endSeg();
+  endSeg('');
   return out;
 }
+
+/** Segments of a command as token lists. */
+export const segments = (cmd) => segmentsEx(cmd).map((s) => s.tokens);
 
 function git(cwd, ...args) {
   try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000, windowsHide: true }).trim(); } catch { return ''; }
@@ -58,16 +70,105 @@ function isLinkedWorktree(dir) {
 }
 
 const lower = (s) => s.toLowerCase();
+
+/** A token with its `$VAR` and `${VAR}` replaced from `vars` (a Map from scanCommand: a name it holds is the literal value
+ *  of its one sure assignment, or null for a name the command touches) or else, for a name the command never touches, the
+ *  hook's environment (plan 103 S6). In PowerShell (`vars.ps`) only `$env:NAME` and `${env:NAME}` resolve, never a bare `$X`.
+ *  Null when anything stays unresolved: an unset, empty or touched variable, a command substitution, a `${VAR:-x}`
+ *  expansion, a `%VAR%`, a backtick. */
+export function expandVars(token, vars = new Map()) {
+  let ok = !/[`%]|\$\(/.test(token);
+  const out = token.replace(vars.ps ? /\$(?:env:(\w+)|\{env:(\w+)\})/gi : /\$(?:(\w+)|\{(\w+)\})/g, (_, a, b) => {
+    const name = vars.ps ? (a ?? b).toLowerCase() : a ?? b;
+    const v = vars.has(name) ? vars.get(name) : vars.hideEnv ? undefined : process.env[name];
+    if (!v || /[$%`]/.test(v)) { ok = false; return ''; }
+    return v;
+  });
+  return ok && !/\$/.test(out) ? out : null;
+}
+
+const ASSIGN = /^[A-Za-z_]\w*=/;
+const LOOSE_ASSIGN = /(?<![\w$])([A-Za-z_]\w*)\+?=(?!=)/g; // any `NAME=` or `NAME+=` in a token, even after `(`, `{` or `$(`
+const NAME_TAINT_HEADS = new Set(['unset', 'read', 'mapfile', 'readarray', 'getopts', 'declare', 'typeset', 'local', 'readonly', 'export', 'printf', 'for', 'select']);
+const ALL_TAINT_HEADS = new Set(['eval', 'source', '.', 'let', 'iex', 'invoke-expression']);
+const COMPOUND = /^(?:[({]|(?:if|then|else|elif|fi|while|until|for|do|done|case|esac|select|function|coproc)\b)/i;
+const literal = (v) => v !== '' && !/[$`%()]/.test(v);
+
+/** Which variables the command may resolve (plan 103 S6 review). A name resolves only when (a) its one assignment is a plain
+ *  `NAME=value` or `export NAME=value` at the top level (not after `&&`, `||` or `|`, not before a `|` or `||`, not inside a
+ *  subshell, loop, function or block) with a literal value, and nothing else in the command touches it (`unset`, `read`,
+ *  `+=`, `for NAME`, `declare`, `local`, `${NAME:...}`, `export NAME`, a second assignment); or (b) it is touched nowhere and
+ *  comes from the hook's environment. A touched name stays null, so it never falls back to the environment. In PowerShell
+ *  only `$env:NAME` resolves, by (b). Returns { segs, vars, assign }: the segments as token lists, the Map for expandVars,
+ *  and the values recordAssignments applies when it reaches the assignment's segment. */
+export function scanCommand(cmd, powershell = false) {
+  const segs = segmentsEx(cmd);
+  const vars = new Map(); const assign = new Map();
+  vars.ps = powershell;
+  const counts = new Map(); const tainted = new Set();
+  const bump = (n) => counts.set(n, (counts.get(n) ?? 0) + 1);
+  const all = segs.flatMap((s) => s.tokens);
+  if (powershell) {
+    for (const [i, t] of all.entries()) {
+      for (const m of t.matchAll(/(?<!\$\{|[$\w])env:(\w+)/gi)) tainted.add(m[1].toLowerCase()); // Env:NAME as a path: Set-Item, Remove-Item...
+      const m = /^\$\{?env:(\w+)\}?(.*)$/is.exec(t);
+      if (m && (/^[-+*/%]?=/.test(m[2]) || /^[-+*/%]?=(?!=)/.test(all[i + 1] ?? ''))) tainted.add(m[1].toLowerCase());
+      if (/^\[environment\]::/i.test(t) || ALL_TAINT_HEADS.has(t.toLowerCase()) || /^(?:set-item|si|remove-item|ri|new-item|ni|clear-item|set-variable|sv|new-variable|nv)$/i.test(t)) vars.hideEnv = true;
+    }
+    for (const n of tainted) vars.set(n, null);
+    return { segs: segs.map((s) => s.tokens), vars, assign };
+  }
+  if (/\(\(/.test(cmd)) vars.hideEnv = true; // arithmetic can assign
+  // Plan 103 review round 2: a comment, an escape, a heredoc or a command substitution can make text look like a segment the
+  // shell never runs (`# x; W=/wt`, `echo \; W=/wt`, `<<EOF` bodies), so nothing resolves: every $VAR stays blocked.
+  if (/[#\\`]|<<|\$\(/.test(cmd)) { vars.hideEnv = true; return { segs: segs.map((s) => s.tokens), vars, assign }; }
+  for (const { tokens } of segs) {
+    tokens.forEach((t, j) => {
+      for (const m of t.matchAll(LOOSE_ASSIGN)) bump(m[1]);
+      for (const m of t.matchAll(/\$\{!?([A-Za-z_]\w*)(?=[^\w}])/g)) tainted.add(m[1]);
+      const head = t.replace(/^[({]+/, '').toLowerCase();
+      if (ALL_TAINT_HEADS.has(head)) vars.hideEnv = true;
+      if (NAME_TAINT_HEADS.has(head)) {
+        const names = head === 'for' || head === 'select' ? tokens.slice(j + 1, j + 2) : tokens.slice(j + 1).filter((a) => !a.startsWith('-') && !a.includes('='));
+        for (const a of names) { const n = /^[A-Za-z_]\w*/.exec(a)?.[0]; if (n) tainted.add(n); }
+      }
+    });
+  }
+  for (const n of [...counts.keys(), ...tainted]) vars.set(n, null);
+  let compound = false;
+  segs.forEach(({ tokens, before }, i) => {
+    const rest = tokens[0] === 'export' ? tokens.slice(1) : tokens;
+    const sure = !compound && !vars.hideEnv && rest.length && rest.every((t) => ASSIGN.test(t))
+      && ['', ';', '\n'].includes(before) && !['|', '||'].includes(segs[i + 1]?.before ?? '');
+    if (sure) {
+      const pairs = rest.map((t) => [t.slice(0, t.indexOf('=')), t.slice(t.indexOf('=') + 1)]);
+      for (const [n, v] of pairs) if (counts.get(n) === 1 && !tainted.has(n) && literal(v)) assign.set(i, [...(assign.get(i) ?? []), [n, v]]);
+    }
+    if (COMPOUND.test(tokens[0]) || tokens.some((t) => /[`(){}]/.test(t))) compound = true;
+  });
+  return { segs: segs.map((s) => s.tokens), vars, assign };
+}
+
+/** True when the segment only assigns (`TREE=/x`, `export TREE=/x`, `M+=x`), so it is no command; the values scanCommand
+ *  found sure for segment `plan` are recorded in `vars`. */
+export function recordAssignments(tokens, vars, plan = []) {
+  if (vars.ps) return false;
+  const rest = /^(?:export|declare|local|readonly)$/i.test(tokens[0] ?? '') ? tokens.slice(1) : tokens;
+  if (!rest.length || !rest.every((t) => /^[A-Za-z_]\w*\+?=/.test(t))) return false;
+  for (const [n, v] of plan) vars.set(n, v);
+  return true;
+}
+
 const isGit = (t) => /^git(\.exe)?$/i.test(t);
 
 /** Parse `git [global options] <verb> <args>` from tokens; returns { dir, verb, args, config, otherOptions } with -C
  *  applied, each -c value, and otherOptions true when any other global option but --no-pager/-P was given (--git-dir,
  *  --config-env, --exec-path, --bare...: each can change what a command acts on). */
-export function parseGit(tokens, dir) {
+export function parseGit(tokens, dir, vars = new Map()) {
   let i = 1; let d = dir; const config = []; let otherOptions = false;
   while (i < tokens.length && tokens[i].startsWith('-')) {
     const t = tokens[i];
-    if (t === '-C') { const p = tokens[i + 1]; d = p === undefined || /[$%]/.test(p) ? null : path.resolve(d ?? '.', p); i += 2; continue; }
+    if (t === '-C') { const p = tokens[i + 1] === undefined ? null : expandVars(tokens[i + 1], vars); d = p === null || /%/.test(p) ? null : path.resolve(d ?? '.', p); i += 2; continue; }
     if (t === '-c') { config.push(tokens[i + 1] ?? ''); i += 2; continue; }
     if (t !== '--no-pager' && t !== '-P') otherOptions = true;
     if (t === '--git-dir' || t === '--work-tree' || t === '--namespace') { i += 2; continue; }
@@ -211,17 +312,23 @@ export function verdict(input) {
   if (!SHELLS.includes(input?.tool_name)) return { block: false };
   let dir = input.cwd ?? process.cwd();
   let prev = null; let first = true;
-  for (const seg of segments(String(input.tool_input?.command ?? ''))) {
+  const scan = scanCommand(String(input.tool_input?.command ?? ''), input.tool_name === 'PowerShell');
+  const { vars } = scan;
+  for (const [index, seg] of scan.segs.entries()) {
     let tokens = seg; const isFirst = first; first = false;
-    while (tokens.length > 1 && WRAPPERS.has(lower(tokens[0]))) tokens = tokens.slice(1);
+    if (recordAssignments(tokens, vars, scan.assign.get(index))) { prev = tokens; continue; }
+    // A loop or block body (`do git ...`, `then git ...`, `{ git ...`, `(git ...`) is judged like a plain command.
+    tokens = [tokens[0].replace(/^(?:\$\(|\(|\{)+(?=.)/, ''), ...tokens.slice(1)];
+    while (tokens.length > 1 && (WRAPPERS.has(lower(tokens[0])) || /^(?:then|do|else|\{)$/i.test(tokens[0]))) tokens = tokens.slice(1);
     if (CD.has(lower(tokens[0]))) {
       const p = tokens.slice(1).find((t) => !t.startsWith('-'));
-      dir = p === undefined ? dir : /^~|[$%]/.test(p) ? null : path.resolve(dir ?? '.', p); // ~ inside a path is a Windows short name
+      const x = p === undefined ? undefined : /^~/.test(p) ? null : expandVars(p, vars); // ~ inside a path is a Windows short name
+      dir = p === undefined ? dir : x === null || /%/.test(x) ? null : path.resolve(dir ?? '.', x);
       prev = tokens; continue;
     }
     if (killByName(tokens, prev)) return { block: true, reason: MSG.kill };
     if (isGit(tokens[0])) {
-      const g = parseGit(tokens, dir);
+      const g = parseGit(tokens, dir, vars);
       if (g.verb === 'push' && forcePush(g.args) && !allowedForcePush(g, tokens, isFirst)) return { block: true, reason: MSG.force };
       const d = forcedDelete(g.verb, g.args);
       if (d) return { block: true, reason: MSG[d] };

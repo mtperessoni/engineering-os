@@ -112,7 +112,8 @@ test('dod.md closes with ledger.mjs close, keeps every proof and safety item who
   const head = dod.split('\n1. **Stop**')[0];
   assert.match(head, /ledger\.mjs"? close <run> <done\|partial\|abandoned> --final <file>/);
   assert.match(head, /closer\*\* subagent[\s\S]*?is optional/);
-  assert.match(head, /There is no `E-Finish-snap` at any depth unless a sheet cited time/);
+  assert.match(head, /Finish writes no snapshot line/);
+  assert.doesNotMatch(head, /E-Finish-snap|Depth line|proof check/, 'no Finish snapshot, depth or proof check is named (plan 103 S1)');
   for (const keep of ['the proof bars', 'the go-ahead and ship stops', 'every owner answer', 'the `side_effect` lines', 'the independent review', 'the labels', 'steps 1, 2 and 5', 'H-1 to H-5', 'a `validate` that passes']) assert.ok(head.includes(keep), `Finish keeps ${keep}`);
   // the run-hygiene table and the stop of processes stay whole
   for (const h of ['H-1', 'H-2', 'H-3', 'H-4', 'H-5']) assert.ok(dod.includes(`| ${h} |`), `${h} row`);

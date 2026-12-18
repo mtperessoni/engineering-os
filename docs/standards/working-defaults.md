@@ -27,7 +27,7 @@ Read when: sizing or slicing work, writing its scope, or at a gate or a slice en
 
 Read when: before handing back a delivery, and while its review's findings are fixed and rechecked. ID: R-REV-01 (its always-loaded line asks for the review; the rounds are here).
 
-One independent review per delivery over the combined diff ([R-REV-01], and P-REGRESSION of [R-PROOF-01]). Critical findings are fixed and rechecked; a High is fixed or put to the owner; at most 5 rounds, or the playbook's lower cap (2 for bug-resolution, feature-development and ticket-tester's fix); say `review: N/M`, M the cap that applies; stop and ask when a round is worse than the one before. A High that is a new vector, outside the approved scope, opens no round: it is a scope question for the owner (`playbooks/_shared/delivery-contract.md` §3). What counts as worse, each playbook's cap and the Markdown-only case: [review-brief.md](../../playbooks/_shared/review-brief.md).
+One independent review per delivery over the combined diff ([R-REV-01], and P-REGRESSION of [R-PROOF-01]). Critical findings are fixed and rechecked; a High is fixed or put to the owner; the loop limit is the delivery contract's for every playbook: 2 rounds by default, and the same failure twice or about 5 differing attempts stops the loop (`playbooks/_shared/delivery-contract.md` §3); say `review: N/M`, M the cap that applies; stop and ask when a round is worse than the one before. A High that is a new vector, outside the approved scope, opens no round: it is a scope question for the owner (`playbooks/_shared/delivery-contract.md` §3). What counts as worse, each playbook's cap and the Markdown-only case: [review-brief.md](../../playbooks/_shared/review-brief.md).
 
 ## 3. Subagents
 
@@ -36,19 +36,19 @@ Read when: dispatching, briefing or continuing a subagent. IDs: R-AGT-01, R-AGT-
 - **When.** Use a subagent for isolation, when it keeps context the main thread should not carry: the final review, heavy reading, a phase its playbook hands over (each playbook names those phases and why, listed in [rules/index.md](../../rules/index.md#standing-approvals-and-exceptions)), or an independent slice in its own worktree.
 - **How many.** Independent subagents may run in parallel, within the project's `overrides:` width (at most 2 executors when it sets none; an approved orchestration wave, at most 3). Work that depends on another's result waits for it. A project sets the width as `R-AGT-01: { width: <n>, reason: "..." }` under `overrides:`; `node "$EOS_CORE/tools/run-state/width.mjs" --project <project.yaml>` prints it, capped at 3 with a warning when the project asks for more. Heavy test work (a full suite, an e2e run, a local stack or build) still runs one at a time on the machine, whatever the width ([playbooks/_shared/workspace.md](../../playbooks/_shared/workspace.md) §3 item 6).
 - **Brief and return.** A subagent prompt carries goal, acceptance items, done condition and at most 5 paths; it returns at most 15 lines (done, files, tests, gaps), because the main thread reads every line.
-- **Ceiling.** A stuck agent is continued, never replaced; one at 60 calls by its own count is not stuck: it writes its state to a file and returns, and the main thread continues it by its ID while its context allows, its count restarting, else a fresh one continues from that file (and the kit, for a tests agent).
+- **Ceiling.** A stuck agent is continued, never replaced; an agent does not count its calls (`maxTurns` is the net). One that must return with work left writes its state to a file and returns, and the main thread continues it by its ID while its context allows, else a fresh one continues from that file (and the kit, for a tests agent).
 
 ## 4. Context
 
 Read when: a session grows long, or a size L phase ends. ID: R-CTX-01.
 
-Keep the context small, because every turn re-reads it: large files and diffs by range, a UI by its text snapshot before a screenshot. Size L runs one phase per session, its handoff (done, left, next step, open decisions) in the plan's log at each phase end or compaction. Past about 200k tokens, suggest /compact or a fresh session at the next slice end or topic change, with the handoff in the hand-back, never mid-task; context size never blocks the work.
+Keep the context small, because every turn re-reads it: large files and diffs by range, a UI by its text snapshot before a screenshot. Size L runs one phase per session, its handoff (done, left, next step, open decisions) in the plan's log at each phase end or compaction. Past about 200k tokens, suggest /compact or a fresh session at the next slice end or topic change, with the handoff in the hand-back, never mid-task; context size never blocks the work and never forces a new session: a checkpoint is offered, never required.
 
 ## 5. Run notes and kit memory
 
 Read when: a run proves a fact by execution, or a session that committed, opened a PR or posted on a ticket, PR or plan is about to end. ID: R-LEARN-01.
 
-A run writes no lessons. A session that committed, opened a PR or posted on a ticket, PR or plan ends with its run note, so the next session knows what is left: `node "$EOS_CORE/tools/run-log/log.mjs" note`, its flags and when to write it in [knowledge-lifecycle §2](../architecture/knowledge-lifecycle.md#2-the-learning-gate).
+A run writes no lessons. A session that committed, opened a PR or posted on a ticket, PR or plan ends with its run note, so the next session knows what is left: a run with a folder gets it from `ledger.mjs close` (plan 103), and a session with no run writes it with `node "$EOS_CORE/tools/run-log/log.mjs" note`, its flags and when in [knowledge-lifecycle §2](../architecture/knowledge-lifecycle.md#2-the-learning-gate).
 
 ## 6. Browser checks
 

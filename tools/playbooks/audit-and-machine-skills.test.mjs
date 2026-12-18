@@ -11,6 +11,8 @@ import { phasesOf } from '../cockpit/sources/core.mjs';
 const T = { timeout: 5000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const skill = (pb) => fs.readFileSync(path.join(CORE, 'playbooks', pb, 'SKILL.md'), 'utf8');
+// plan 103: doc-audit and run-audit are on the lean model (shared/review-contract.md): Specific boundaries and a Default flow, no Stops section.
+const LEAN = new Set(['doc-audit', 'run-audit']);
 const section = (text, name) => text.split(new RegExp(`^## ${name}\\r?$`, 'm'))[1]?.split(/^## /m)[0] ?? '';
 
 // The mechanism each playbook's hard limits name: a tool that refuses, or the guard that holds the limit.
@@ -33,13 +35,19 @@ for (const [pb, mechanisms] of Object.entries(SKILLS)) {
   test(`${pb}: the contract comes first, in order, with Know-how and an Example after it`, T, () => {
     const heads = skill(pb).split(/\r?\n/).filter((l) => /^## /.test(l)).map((l) => l.slice(3).trim());
     const at = (h) => heads.indexOf(h);
+    if (LEAN.has(pb)) {
+      for (const h of ['Done when', 'Specific boundaries', 'Gotchas', 'Default flow', 'Know-how', 'Example']) assert.ok(at(h) >= 0, `${pb}: ## ${h}`);
+      assert.ok(at('Done when') < at('Specific boundaries') && at('Specific boundaries') < at('Gotchas') && at('Gotchas') < at('Default flow'), `${pb}: contract order`);
+      assert.ok(skill(pb).includes('shared/review-contract.md'), `${pb}: names the review contract`);
+      return;
+    }
     for (const h of ['Done when', 'Hard limits', 'Gotchas', 'Stops', 'Know-how', 'Example']) assert.ok(at(h) >= 0, `${pb}: ## ${h}`);
     assert.ok(at('Done when') < at('Hard limits') && at('Hard limits') < at('Gotchas') && at('Gotchas') < at('Stops'), `${pb}: contract order`);
     assert.match(skill(pb), /\*\*Goal\.\*\*/);
   });
 
   test(`${pb}: each hard limit's mechanism is named, and every Know-how read exists`, T, () => {
-    const limits = section(skill(pb), 'Hard limits');
+    const limits = section(skill(pb), LEAN.has(pb) ? 'Specific boundaries' : 'Hard limits');
     for (const m of mechanisms) assert.ok(limits.includes(m), `${pb}: ${m}`);
     for (const r of knowHowRows(skill(pb))?.[0].reads ?? []) {
       const file = r.rel.startsWith('shared/') ? path.join(CORE, 'playbooks', '_shared', r.rel.slice(7)) : path.join(CORE, 'playbooks', pb, r.rel);
@@ -51,16 +59,16 @@ for (const [pb, mechanisms] of Object.entries(SKILLS)) {
 
 test('the owner-run playbooks keep one standing stop and ignore --hyper; the audits keep their sheets', T, () => {
   for (const pb of ['alert-resolution', 'housekeeping', 'cron']) assert.match(section(skill(pb), 'Stops'), /ignores `--hyper`/, pb);
-  for (const pb of ['doc-audit', 'run-audit']) assert.match(section(skill(pb), 'Stops'), /G3\.1/, pb);
-  assert.match(section(skill('run-audit'), 'Stops'), /first read/i);
+  for (const pb of ['doc-audit', 'run-audit']) assert.match(section(skill(pb), 'Default flow'), /G3\.1/, pb);
+  assert.match(section(skill('run-audit'), 'Default flow'), /first read/i);
 });
 
 test('the cockpit draws the audits\' lanes and finds each gate the ledger records in its lane', T, () => {
   const phases = phasesOf(CORE);
-  assert.deepEqual(phases['doc-audit'].lanes.map((l) => l.key), ['S0', 'P1', 'P2', 'P3', 'P4', 'P5', 'F']);
-  assert.deepEqual(phases['doc-audit'].gates, { 'G1.1': 'P1', 'G2.1': 'P2', 'G3.1': 'P3', 'G5.1': 'P5' });
-  assert.deepEqual(phases['run-audit'].lanes.map((l) => l.key), ['S0', 'P1', 'P2', 'P3', 'F']);
-  assert.deepEqual(phases['run-audit'].gates, { 'G1.1': 'P1', 'G2.1': 'P2', 'G3.1': 'P3' });
+  // plan 103: one lane per item of the Default flow; G3.1 and G5.1 (the gates progress.mjs reads) are named in the flow items
+  assert.deepEqual(phases['doc-audit'].lanes.map((l) => l.key), ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']);
+  assert.match(section(skill('doc-audit'), 'Default flow'), /\(G5\.1\)/);
+  assert.deepEqual(phases['run-audit'].lanes.map((l) => l.key), ['P1', 'P2', 'P3', 'P4', 'P5']);
 });
 
 test('housekeeping keeps its proof order, its protected list and every candidate class', T, () => {

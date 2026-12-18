@@ -8,7 +8,8 @@
 // It blocks (exit 2, reason on stderr; the reason never repeats a forbidden address):
 //   git commit   under an identity that is not the context's (config, -c, --author, GIT_*_EMAIL), with a forbidden
 //                address in the command text, the message file or the added lines, or with a message file it cannot
-//                judge (one the command neither names as readable nor writes itself)
+//                judge (one the command neither names as readable nor writes itself; a `$VAR` path resolves from the hook's
+//                environment or a same-command assignment, plan 103 S6)
 //   git config   setting user.email to an identity that is not the context's
 //   git push     to a remote of another context, or when an unpushed commit carries another context's identity or a
 //                forbidden address
@@ -19,7 +20,7 @@
 // Any of the owner's Claude logins may run any context (owner, 2026-11-15): the login itself is never judged, only what
 // a connected tool sees. Reads and searches stay free, and removing an address is never blocked. No map means no opinion,
 // and unreadable input fails open. Known limits: a command hidden in quotes (bash -c "...") or a directory held in a
-// variable is not judged; the hook runs before the command, so `git add x && git commit` in one call shows no staged
+// variable the hook cannot resolve (not in its environment or a same-command assignment) is not judged; the hook runs before the command, so `git add x && git commit` in one call shows no staged
 // diff and the push check catches it; merge, cherry-pick, rebase and aliases are judged only at push; a git call that
 // times out judges nothing. The git identity comes from the git config, which holds outside Claude too. A safety net
 // (R-SAFE-01).
@@ -27,7 +28,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { segments, parseGit, WRAPPERS, CD } from './guard.mjs';
+import { scanCommand, parseGit, expandVars, recordAssignments, WRAPPERS, CD } from './guard.mjs';
 
 const SHELLS = new Set(['Bash', 'PowerShell']);
 const FILE_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit']);
@@ -111,15 +112,16 @@ function identities(tokens, g, raw) {
 }
 
 /** The text of the message file, and whether it cannot be judged: unreadable, and not written by this same command. */
-function messageFile(args, dir, raw) {
+function messageFile(args, dir, raw, vars) {
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     const p = a === '-F' || a === '--file' ? args[i + 1] : a.startsWith('--file=') ? a.slice('--file='.length) : /^-F./.test(a) ? a.slice(2) : null;
     if (!p) continue;
     if (p === '-') return { text: '', unjudged: !raw.includes('<<') };
     try {
-      if (!dir || /[$%]/.test(p)) throw new Error('unresolved');
-      return { text: fs.readFileSync(path.resolve(dir, p), 'utf8'), unjudged: false };
+      const file = dir ? expandVars(p, vars) : null; // a variable resolves from the environment or an assignment (plan 103 S6)
+      if (!file || /%/.test(file)) throw new Error('unresolved');
+      return { text: fs.readFileSync(path.resolve(dir, nativePath(file)), 'utf8'), unjudged: false };
     } catch {
       return { text: '', unjudged: raw.split(path.basename(p)).length <= 2 };
     }
@@ -127,14 +129,14 @@ function messageFile(args, dir, raw) {
   return { text: '', unjudged: false };
 }
 
-function commitVerdict(tokens, g, raw, name, map) {
+function commitVerdict(tokens, g, raw, name, map, vars) {
   if (name) {
     const want = map.contexts[name].gitEmail;
     if (want && identities(tokens, g, raw).some((e) => lower(e) !== lower(want))) return { block: true, reason: MSG.identity(name, want, map) };
   }
   const all = g.args.some((a) => a === '--all' || /^-[a-z]*a[a-z]*$/i.test(a));
   const diff = g.dir ? (all && git(g.dir, 'diff', 'HEAD', '-U0')) || git(g.dir, 'diff', '--cached', '-U0') : '';
-  const message = messageFile(g.args, g.dir, raw);
+  const message = messageFile(g.args, g.dir, raw, vars);
   if (forbiddenIn(`${raw}\n${message.text}\n${addedLines(diff)}`, map)) return { block: true, reason: MSG.commitText };
   if (message.unjudged) return { block: true, reason: MSG.messageFile };
   return OK;
@@ -190,22 +192,26 @@ function shellVerdict(input, map) {
   const raw = String(input.tool_input?.command ?? '').replace(/(?:\\|`)\r?\n/g, ' ');
   if (OUTWARD.test(raw) && forbiddenIn(raw, map)) return { block: true, reason: MSG.text };
   let dir = input.cwd ?? process.cwd();
-  for (const seg of segments(raw)) {
+  const scan = scanCommand(raw, input.tool_name === 'PowerShell');
+  const { vars } = scan;
+  for (const [index, seg] of scan.segs.entries()) {
     let tokens = seg.map((t) => nativePath(t.replace(/^(?:\$\(|\(|\{)+(?=.)/, '')));
+    if (recordAssignments(tokens, vars, scan.assign.get(index))) continue;
     while (tokens.length > 1 && (WRAPPERS.has(lower(tokens[0])) || SHELL_PREFIX.test(tokens[0]) || /^[A-Za-z_]\w*=/.test(tokens[0]))) tokens = tokens.slice(1);
     if (CD.has(lower(tokens[0]))) {
       const p = tokens.slice(1).find((t) => !t.startsWith('-'));
-      dir = p === undefined ? dir : /[$%]/.test(p) ? null : path.resolve(dir ?? '.', p);
+      const x = p === undefined ? undefined : expandVars(p, vars);
+      dir = p === undefined ? dir : x === null || /%/.test(x) ? null : path.resolve(dir ?? '.', nativePath(x));
       continue;
     }
     // Anywhere in the segment: `if ($?) { git ... }`, `timeout 30 git ...`, `true & git ...`, a full path to git.
     for (let i = 0; i < tokens.length; i++) {
       if (!GIT_BINARY.test(tokens[i])) continue;
       const call = tokens.slice(i);
-      const g = parseGit(call, dir);
+      const g = parseGit(call, dir, vars);
       let v = OK;
       if (g.verb === 'config') v = configVerdict(g, map);
-      if (g.verb === 'commit') v = commitVerdict(call, g, raw, contextOf(g.dir, map), map);
+      if (g.verb === 'commit') v = commitVerdict(call, g, raw, contextOf(g.dir, map), map, vars);
       if (g.verb === 'push') v = pushVerdict(g, contextOf(g.dir, map), map);
       if (v.block) return v;
     }

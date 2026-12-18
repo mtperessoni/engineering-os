@@ -30,7 +30,7 @@ test('the four playbooks that use the shared Finish never close a run by hand', 
     assert.doesNotMatch(text, /G-DOD|G-LEARN/, `${rel}: a Finish gate`);
     assert.doesNotMatch(text, /`next: END`[^\n]*written before the status|set `status:` and `next: END`/, `${rel}: closes by hand`);
   }
-  assert.match(read('pr-review', 'references', 'request-and-scope.md'), /ledger\.mjs close <run> partial --final/);
+  assert.match(read('pr-review', 'references', 'finding-and-refuting.md'), /ledger\.mjs close <run> partial --final/);
   assert.match(read('alert-resolution', 'references', 'stale-runs.md'), /ledger\.mjs close <run> abandoned --final/);
   assert.match(read('doc-audit', 'SKILL.md'), /ledger\.mjs close/);
   assert.match(read('run-audit', 'SKILL.md'), /ledger\.mjs close/);

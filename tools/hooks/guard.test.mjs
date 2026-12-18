@@ -76,6 +76,96 @@ test('judges every command of a chain, follows cd, and sees through git global o
   for (const cmd of [`cd ${w} && git reset --soft HEAD~1`, 'git clean -n', `git -C "${w}" switch -c fix/q`]) assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: main }).block, false, cmd);
 });
 
+// Plan 103 S6 (owner's R-SAFE-01 yes, 2026-12-17): a $VAR directory is resolved from the hook environment or a same-command
+// assignment and judged like a literal path; one that cannot be resolved stays blocked.
+function withEnv(vars, fn) {
+  const old = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
+  for (const [k, v] of Object.entries(vars)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  try { fn(); } finally { for (const [k, v] of Object.entries(old)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
+}
+
+test('a $VAR directory is resolved from the environment and judged like a literal path; unresolved stays blocked', T, () => {
+  const { main, wt } = mainAndWorktree();
+  const m = main.split(path.sep).join('/'); const w = wt.split(path.sep).join('/');
+  const v = (cmd, cwd = main) => verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd }).block;
+  withEnv({ EOS_T_TREE: w }, () => {
+    for (const cmd of ['git -C "$EOS_T_TREE" reset --hard', 'git -C ${EOS_T_TREE} checkout -b z', 'git -C $EOS_T_TREE restore a.ts', 'cd "$EOS_T_TREE" && git stash']) assert.equal(v(cmd), false, cmd);
+    fs.mkdirSync(path.join(wt, 'sub'));
+    assert.equal(v('git -C "$EOS_T_TREE/sub" reset --hard'), false, 'a path below the variable');
+  });
+  withEnv({ EOS_T_TREE: undefined }, () => {
+    for (const cmd of ['git -C "$EOS_T_TREE" reset --hard', 'git -C ${EOS_T_TREE} reset --hard', 'cd "$EOS_T_TREE" && git reset --hard']) assert.equal(v(cmd), true, `${cmd}: unset stays blocked`);
+  });
+  withEnv({ EOS_T_TREE: m }, () => assert.equal(v('git -C "$EOS_T_TREE" reset --hard', wt), true, 'a variable that points at the shared tree'));
+  assert.equal(v(`git -C ${m} reset --hard`, wt), true, 'a literal shared-tree path');
+  withEnv({ EOS_T_TREE: undefined }, () => {
+    assert.equal(v(`TREE=${w}; git -C "$TREE" reset --hard`), false, 'a same-command assignment');
+    assert.equal(v(`export TREE="${w}" && cd $TREE && git reset --hard`), false, 'export and cd');
+    assert.equal(v(`TREE=${m}; git -C "$TREE" reset --hard`, wt), true, 'an assignment to the shared tree');
+    assert.equal(v('TREE=$(pwd); git -C "$TREE" reset --hard', wt), true, 'an assignment from a command substitution');
+    assert.equal(v('git -C "${TREE:-x}" reset --hard', wt), true, 'a parameter expansion with a default');
+  });
+  withEnv({ EOS_T_TREE: w }, () => assert.equal(v('EOS_T_TREE=$(pwd); git -C "$EOS_T_TREE" reset --hard'), true, 'an unresolved assignment hides the environment value'));
+});
+
+// Plan 103 S6 review (High): a variable resolves only when its one assignment surely runs at the top level with a literal value,
+// or it is untouched in the command and comes from the hook environment. Everything else stays blocked as before S6.
+test('S6 review: a variable the shell may not set, or may change, stays unresolved (each bypass is blocked)', T, () => {
+  const { main, wt } = mainAndWorktree();
+  const m = main.split(path.sep).join('/'); const w = wt.split(path.sep).join('/');
+  const v = (cmd, tool = 'Bash', cwd = main) => verdict({ tool_name: tool, tool_input: { command: cmd }, cwd }).block;
+  withEnv({ W: undefined, X: undefined, EOS_T_TREE: undefined }, () => {
+    for (const [name, cmd] of [
+      ['conditional assignment after &&', `false && W=${w}; git -C "$W" reset --hard`],
+      ['assignment piped away', `W=${w} | git -C "$W" reset --hard`],
+      ['unset after assignment', `W=${w}; unset W; git -C "$W" reset --hard`],
+      ['read after assignment', `W=${w}; read W < f; git -C "$W" reset --hard`],
+      ['+= after assignment', `W=${w}; W+=/../engineering-os; git -C "$W" reset --hard`],
+      ['for loop variable', 'for W in a b; do git -C "$W" reset; done'],
+      ['conditional assignment then cd', `false && W=${w}; cd "$W"; git reset --hard`],
+      ['assignment after ||', `false || W=${w}; git -C "$W" reset --hard`],
+      ['second assignment', `W=${w}; W=${m}; git -C "$W" reset --hard`],
+      ['declare', `declare W=${w}; git -C "$W" reset --hard`],
+      ['assignment in a subshell', `(W=${w}; true); git -C "$W" reset --hard`],
+      ['assignment in an if block', `if false; then\n W=${w}\nfi\ngit -C "$W" reset --hard`],
+      ['assignment in a function', `f() { W=${w}; }; git -C "$W" reset --hard`],
+      ['empty value', `W=; git -C "$W" reset --hard`],
+      ['parameter expansion assigning', `git -C "\${W:=${w}}" reset --hard`],
+    ]) assert.equal(v(cmd), true, name);
+    // review round 2: text the shell never runs (a comment, an escaped ;, a heredoc body) is no assignment
+    const r = path.relative(main, wt).split(path.sep).join('/');
+    for (const [name, cmd] of [
+      ['assignment inside a comment', `# note; W=${r}\ncd ./$W && git reset --hard`],
+      ['assignment after an escaped ;', `echo a \\; W=${r}; git -C ./$W reset --hard`],
+      ['assignment in a heredoc body', `cat >/dev/null <<EOF\nW=${r}\nEOF\ncd ./$W; git reset --hard`],
+      ['assignment after a trailing comment', `echo x # ; W=${r}\ngit -C ./$W reset --hard`],
+    ]) assert.equal(v(cmd), true, name);
+  });
+  withEnv({ W: w, X: w }, () => {
+    for (const [name, cmd] of [
+      ['environment value unset in the command', 'unset W; git -C "$W" reset --hard'],
+      ['environment value read over', 'read W < f; git -C "$W" reset --hard'],
+      ['environment value changed by +=', `W+=/../x; git -C "$W" reset --hard`],
+      ['environment value looped over', 'for W in a; do git -C "$W" reset; done'],
+      ['environment value re-assigned later', `git -C "$W" reset --hard; W=${w}`],
+      ['environment value reassigned in a subshell', `(W=${m}; git -C "$W" reset --hard)`],
+      ['environment value hidden behind a conditional assignment', `false && W=${m}; git -C "$W" reset --hard`],
+    ]) assert.equal(v(cmd), true, name);
+    assert.equal(v('git -C "$W" reset --hard'), false, 'an untouched environment variable still resolves');
+  });
+  // PowerShell: only $env:NAME resolves, from the hook environment; a bare $X never does, even with a same-named env var.
+  withEnv({ X: w, EOS_T_TREE: w }, () => {
+    const ps = (cmd) => v(cmd, 'PowerShell');
+    assert.equal(ps(`$X = '${m}'; git -C $X reset --hard`), true, 'a bare variable is not resolved from the environment');
+    assert.equal(ps('git -C $X reset --hard'), true, 'a bare variable stays unresolved');
+    assert.equal(ps('git -C $env:EOS_T_TREE reset --hard'), false, '$env:NAME resolves from the environment');
+    assert.equal(ps('Set-Location ${env:EOS_T_TREE}; git reset --hard'), false, 'braced $env form');
+    assert.equal(ps(`$env:EOS_T_TREE = '${m}'; git -C $env:EOS_T_TREE reset --hard`), true, '$env:NAME assigned in the command');
+    assert.equal(ps(`$env:EOS_T_TREE += '/../x'; git -C $env:EOS_T_TREE reset --hard`), true, '$env:NAME appended in the command');
+    assert.equal(ps(`Remove-Item Env:EOS_T_TREE; git -C $env:EOS_T_TREE reset --hard`), true, '$env:NAME removed in the command');
+  });
+});
+
 test('quoted text and search commands are not judged as commands', T, () => {
   const { main } = mainAndWorktree();
   for (const cmd of ['grep -rn "git checkout" docs/', 'git log -S "git reset"', 'rg "taskkill /IM" rules', 'echo "git push --force"']) assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: main }).block, false, cmd);

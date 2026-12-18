@@ -53,9 +53,9 @@ None since plan 099: the playbook is its `SKILL.md` on `_shared/delivery-contrac
 
 | File | Kind | Read when | Status |
 |---|---|---|---|
+| `playbooks/pr-review/references/finding-and-refuting.md` | reference | the run starts, until the refutation ends | exists |
 | `playbooks/pr-review/references/lenses.md` | reference | the first lens pass of a session | exists |
-| `playbooks/pr-review/references/finding-record.md` | reference | recording the first finding of a session | exists |
-| `playbooks/pr-review/references/example-review-sheet.md` | reference | writing the first review sheet of a session | exists |
+| `playbooks/pr-review/references/verdict-and-posting.md` | reference | drafting the verdict and the sheet, and the owner's answer | exists |
 | `playbooks/pr-review/assets/review-sheet.md` | asset | writing the review sheet | exists |
 | `playbooks/pr-review/assets/refuter-brief.md` | asset | briefing the refuter | exists |
 | `playbooks/pr-review/assets/reader-brief.md` | asset | the owner asks for several PRs reviewed in parallel | exists |
@@ -70,7 +70,6 @@ None since v0.5: it is a one-file skill. Its only read beyond `SKILL.md` is the 
 |---|---|---|---|
 | `playbooks/doc-audit/references/judgment-checklist.md` | reference | judging the first document (P2), and scoring a document or setting an item's priority (P3) | exists |
 | `playbooks/doc-audit/references/fix-patterns.md` | reference | proposing the first fix on a findings sheet (P3) | exists |
-| `playbooks/doc-audit/references/example-findings-sheet.md` | reference | writing the first findings sheet of a session (P3) | exists |
 | `playbooks/doc-audit/assets/findings-sheet.md` | asset | writing the findings sheet (P3) | exists |
 
 ## 4. Where the v0.2 run contract went

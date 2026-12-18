@@ -1,14 +1,14 @@
 # Doc audit: {scope}
 
-Run: {subject}/runs/{run folder}. Nothing has been changed yet: each item below is fixed only on your answer.
+Run: {run folder}. Each fact ends with `(confirmed)` or `(probable)`. Nothing has been changed yet: each item below is fixed only on your answer.
 
 ## Facts
 
-- Scope: {paths} ({n} documents). Out of scope: {paths and why} (confirmed, E-S0).
-- Mechanical pass: {n} files, {errors} error, {warns} warn, {infos} info; term check {ran, tracked files only | not run: {reason, e.g. the audited tree has no term-check hook} | failed closed: item {n}}{; working-tree term check over {n} changed files: {no hit | {n} files}} (confirmed, E-P1).
-- Triage: {true} true, {false positives} false positive, {intended} intended ({confirmed | probable}, E-P1).
-- Judgment pass: {n} documents read ({n} with findings, {n} clean); {f} failures: {i} on items, {j} in No fix (confirmed, E-P2).
-- Defaults taken: {each default and each deviation from the playbook, one per line, each with the fact it rests on and its label ({label}, {evidence ID}) | none ({label}, E-S0)}.
+- Scope: {paths} ({n} documents). Out of scope: {paths and why} (confirmed).
+- Mechanical pass: {n} files, {errors} error, {warns} warn, {infos} info; term check {ran, tracked files only | not run: {reason, e.g. the audited tree has no term-check hook} | failed closed: item {n}}{; working-tree term check over {n} changed files: {no hit | {n} files}} (confirmed).
+- Triage: {true} true, {false positives} false positive, {intended} intended ({confirmed | probable}).
+- Judgment pass: {n} documents read ({n} with findings, {n} clean); {f} failures: {i} on items, {j} in No fix (confirmed).
+- Defaults taken: {each default and each deviation from the playbook, one per line, each with the fact it rests on and its label | none}.
 
 ## Per document
 
@@ -24,7 +24,7 @@ Answer each item by its number and a letter: A fix as proposed · B fix with you
 
 ### {n}. {High | Medium | Low} · {one-line title}
 
-- Findings: {check} at {file}:{line}{, ...} ({confirmed | probable}, {evidence ID}).
+- Findings: {check} at {file}:{line}{, ...} ({confirmed | probable}).
 - Why it matters: {one line: what goes wrong for a reader or a run}.
 - Proposed fix: {the change, worded so it can be applied as written}.
 - Touches: {files}. Estimate: {minutes}.
@@ -34,11 +34,11 @@ Answer each item by its number and a letter: A fix as proposed · B fix with you
 
 ## No fix
 
-Failed judgment checks that get no item, each with why; a missing failure path, owner or channel that no document names is a row here, never an invented fix: {check at file:line: no fix: {reason} ({label}, E-P2) | none ({label}, E-P2)}.
+Failed judgment checks that get no item, each with why; a missing failure path, owner or channel that no document names is a row here, never an invented fix: {check at file:line: no fix: {reason} ({label}) | none ({label})}.
 
 ## Not checked
 
-{What was not reached or could not run, each with `not run: <reason>` ({label}, {evidence ID}); or "nothing" ({label}, E-P2)}.
+{What was not reached or could not run, each with `not run: <reason>` ({label}); or "nothing" ({label})}.
 
 ## Choices
 
@@ -47,4 +47,4 @@ Failed judgment checks that get no item, each with why; a missing failure path, 
 3. Stop here: the sheet and the report stay in the run folder, nothing changes.
 4. Commit, for the fixes of choice 1 or 2: A) one commit per item, message in a file B) leave them uncommitted in the working tree (default when unanswered; the report says so). Recommended: {B, because nothing in your request asked for a commit and uncommitted fixes stay easy to review | A, because your request asked for a commit}.
 
-{Written under the sheet after the answer:} Answers (G3.1): {item: answer as read}; commit {A | B, or unanswered: taken as B} ({label}, E-G3.1).
+{Written under the sheet after the answer:} Answers (G3.1): {item: answer as read}; commit {A | B, or unanswered: taken as B} ({label}).

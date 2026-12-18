@@ -1,12 +1,12 @@
-// Offline tests for tools/hooks/tier-check.mjs (plan 075 C1): a balanced-tier playbook started on the deep tier makes the
-// agent ask the owner first; every other case stays silent. Records go to a temp folder (EOS_TIER_DIR), never the real one.
+// Offline tests for tools/hooks/tier-check.mjs (plan 075 C1): a balanced-tier playbook started on the deep tier prints
+// a one-line note (plan 103 S6: it never asks or blocks); every other case stays silent. Records go to a temp folder (EOS_TIER_DIR), never the real one.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { decide, invoked, question, readState, transcriptModel } from './tier-check.mjs';
+import { decide, invoked, note, readState, transcriptModel } from './tier-check.mjs';
 import { tierOf } from '../eval/tiers.mjs';
 
 const T = { timeout: 30000 };
@@ -19,12 +19,15 @@ const OPUS = 'claude-opus-5-5';
 const ask = (prompt, state, extra = {}) => decide({ hook_event_name: 'UserPromptSubmit', session_id: 's', prompt }, { state, tierOf, tiers: () => TIERS, ...extra });
 const context = (r) => JSON.parse(r.output).hookSpecificOutput.additionalContext;
 
-test('a balanced-tier playbook on the deep tier adds the question, once', T, () => {
+test('a balanced-tier playbook on the deep tier adds a one-line note, once, and never asks', T, () => {
   const r = ask('/bug-resolution ABC-1', { model: OPUS, asked: [] });
   assert.equal(JSON.parse(r.output).hookSpecificOutput.hookEventName, 'UserPromptSubmit');
   assert.match(context(r), /\/bug-resolution .* runs on claude-opus-5-5/);
   assert.match(context(r), /\/model sonnet/);
-  assert.match(context(r), /continue on this model/);
+  assert.match(context(r), /Continue without asking/);
+  assert.doesNotMatch(context(r), /ask the owner|wait for the answer|\(1\)/);
+  assert.equal(context(r).includes('\n'), false, 'one line');
+  assert.match(JSON.parse(r.output).systemMessage, /claude-opus-5-5.*\/model sonnet/, 'the owner sees the note too');
   assert.deepEqual(r.write.asked, ['bug-resolution']);
   assert.deepEqual(ask('/bug-resolution ABC-2', r.write), {}, 'not asked again in the same session and model');
 });
@@ -36,12 +39,12 @@ test('silent on the balanced tier, for a deep-tier playbook, a plain prompt and 
   assert.deepEqual(ask('/unknown-skill', { model: OPUS, asked: [] }), {});
 });
 
-test('a model name with no tier (`default`, a new name) or a switch with no target gets the conditional question (review round 2)', T, () => {
+test('a model name with no tier (`default`, a new name) or a switch with no target gets the conditional note (review round 2)', T, () => {
   const r = ask('/bug-resolution ABC-1', { model: 'default', asked: [] });
-  assert.match(context(r), /If you run on the deep tier/);
+  assert.match(context(r), /only if you run on the deep tier/);
   const blank = decide({ hook_event_name: 'PostModelSwitch', session_id: 's', from_model: 'sonnet' }, { state: { model: 'sonnet', asked: [] }, now: 3 });
   assert.deepEqual(blank.write, { model: null, asked: [], at: 3 }, 'the old sonnet record is not kept');
-  assert.match(context(ask('/bug-resolution ABC-1', blank.write)), /If you run on the deep tier/);
+  assert.match(context(ask('/bug-resolution ABC-1', blank.write)), /only if you run on the deep tier/);
 });
 
 test('an answer given while the model was unknown survives a later model report, and the record learns the model (review round 2)', T, () => {
@@ -55,10 +58,10 @@ test('an answer given while the model was unknown survives a later model report,
   assert.deepEqual(learned.write, { model: OPUS, asked: ['bug-resolution'], at: 6 });
 });
 
-test('model unknown (no record, no transcript yet): a conditional question, once for the session (live probe 2026-12-10)', T, () => {
+test('model unknown (no record, no transcript yet): a conditional note, once for the session (live probe 2026-12-10)', T, () => {
   const r = ask('/bug-resolution ABC-1', null);
   assert.match(context(r), /cannot tell the session's model/);
-  assert.match(context(r), /If you run on the deep tier/);
+  assert.match(context(r), /only if you run on the deep tier/);
   assert.match(context(r), /On a balanced or light model, ignore this line\./);
   assert.deepEqual(r.write.asked, ['bug-resolution']);
   assert.equal(r.write.model, null);
@@ -103,7 +106,7 @@ test('invoked reads the playbook at the start of the prompt, Core\'s plugin pref
   assert.equal(invoked('/other:start-work'), null);
   assert.equal(invoked('please run /bug-resolution'), null);
   assert.equal(invoked('/a/b/path'), null);
-  assert.match(question('x', OPUS), /^tier-check: \/x /);
+  assert.match(note('x', OPUS), /^tier-check: \/x /);
 });
 
 test('transcriptModel takes the last main-thread model, skipping sidechains and synthetic lines', T, () => {
@@ -127,6 +130,7 @@ test('the script, end to end: start on opus, the question on the playbook, silen
   const first = run({ hook_event_name: 'UserPromptSubmit', session_id: 'e2e', prompt: '/bug-resolution ABC-1' });
   assert.equal(first.status, 0);
   assert.match(JSON.parse(first.stdout).hookSpecificOutput.additionalContext, /balanced main tier/);
+  assert.equal(first.stderr, '', 'a note, not an error');
   assert.equal(run({ hook_event_name: 'UserPromptSubmit', session_id: 'e2e', prompt: '/bug-resolution ABC-1' }).stdout, '');
   assert.equal(run({ hook_event_name: 'UserPromptSubmit', session_id: 'e2e', prompt: '/pr-review 3' }).stdout, '');
   const bad = run('not json');

@@ -801,20 +801,21 @@ function newestRun(vault, project, subject, session) {
 }
 
 /** Append the model's closing note for a work unit. */
-export function appendNote(vault, { project, subject, result, title, did, left, wrong, candidate, session, run, now = new Date() }) {
+export function appendNote(vault, { project, subject, result, title, did, left, wrong, candidate, session, run, dir: given, now = new Date() }) {
   if (!RESULTS.includes(result)) throw new Error(`result must be one of ${RESULTS.join(', ')}`);
-  if (!project || !subject) throw new Error('note needs a project and a subject');
+  // `dir` (plan 103 S5, `ledger.mjs close`): the subject's logs folder itself, so a run closed in place needs no Vault lookup.
+  if (!given && (!project || !subject)) throw new Error('note needs a project and a subject');
   const row = { ts: now.toISOString(), result };
   if (session) row.session = String(session);
   // run: the run folder the note is about (plan 069 S4-5), given or the subject's newest, so an audit joins note and run.
   if (run != null && !(/^[a-z][a-z0-9-]*$/.test(String(run)) && parseRunName(String(run)))) throw new Error('run must look like <playbook>-<yyyymmdd>-<4 hex> (or the old <playbook>-r<N>)');
-  const runName = run ?? newestRun(vault, project, subject, session);
+  const runName = run ?? (given ? null : newestRun(vault, project, subject, session));
   if (runName) row.run = runName;
   // title: the work's headline; did: what it achieved, in a sentence or two (plan 013 D6). Both read by the cockpit.
   // candidate: what the run audit should look at, with its evidence ID (plan 056 D2); a run writes no lessons.
   if (title) row.title = short(title, TITLE_MAX);
   for (const [k, v] of Object.entries({ did, left, wrong, candidate })) if (v) row[k] = short(v, TEXT_MAX);
-  const dir = logsDir(vault, project, subject);
+  const dir = given ?? logsDir(vault, project, subject);
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'notes.yaml');
   try { fs.writeFileSync(file, toYaml({}, { header: NOTES_HEADER }), { flag: 'wx' }); } catch { /* exists: another writer made it */ }

@@ -63,8 +63,8 @@ export function budget(state, now = new Date(), { entries = [], session } = {}) 
 // run's ledger holds. Exempt: blank lines, headings, fenced code, quoted text, table separators, choice lines (an item
 // number such as 1., 2.1, 1.* or 0.{n}, with the drafted body indented under it), and lines that only introduce sub-lines
 // (ending in ":", or a bold-only line, carrying no digit, path or state word).
-const LABEL_AT_END = /\((confirmed|probable)\s*[,;]\s*([^()]*)\)[\s.;,:*|]*$/i;
-const LABEL_ANY = /\((?:confirmed|probable)\s*[,;][^()]*\)/i;
+const LABEL_AT_END = /\((confirmed|probable)(?:\s*[,;]\s*([^()]*))?\)[\s.;,:*|]*$/i;
+const LABEL_ANY = /\((?:confirmed|probable)(?:\s*[,;][^()]*)?\)/i;
 const CHOICE = /^(\s*)(?:[-*]\s+)?\**\d+(?:\.(?:\d+|\*|\{n\}))*[.)]?\**(?:\s|$)/;
 const STATE_WORDS = /\b(?:done|fixed|ruled out|pass(?:ed|es)?|fail(?:ed|s)?|green|red|posted|pushed|merged|committed|open|closed|blocked|ready|verified|reproduced|confirmed|refuted|met|unmet|none|nothing|clean|changed|unchanged|removed|running|stopped|approved|declined|not run)\b/i;
 const PATHISH = /[\w.-]+\/[\w.-]+|\b[\w-]+\.(?:md|mjs|js|ts|tsx|jsx|json|ya?ml|txt|cs|py|java|go|sh|html|css)\b/i;
@@ -100,8 +100,9 @@ const ABSENCE = /^[-*+\d.\s]*\**\s*(?:(?:defaults taken and )?deviations?|side[-
 const ABSENCE_KINDS = ['check', 'measurement'];
 
 function idProblems(inner, known) {
+  if (inner === undefined) return { errors: [], statuses: [] }; // plan 103: a word label, "(confirmed)", cites no ID
   const toks = [...inner.matchAll(ID_TOKEN)].flatMap((m) => m[0].split(/\.\.(?=E-)/)); // a range E-X..E-Y needs both ends
-  if (!toks.length) return { errors: ['label cites no ID'], statuses: [] };
+  if (!toks.length) return { errors: [], statuses: [] }; // plan 103 (review): the ID is optional (sheets.md Labels), so `(confirmed, the log)` is a word label too
   const errors = []; const statuses = [];
   for (const tok of toks) {
     if (!tok.startsWith('E-')) continue; // AC-n, F<n>, Q<n>, A<n> are sheet records, checked by their own gates
@@ -164,13 +165,14 @@ export function labelProblems(text, known, kinds = new Map()) {
     const { errors, statuses } = idProblems(m[2], known);
     if (errors.length) { errors.forEach(fail); return; }
     if (ABSENCE.test(t.slice(0, m.index))) {
-      // Reported only when it cites an evidence line of the ledger that is no check or measurement; a label with no ID, an
-      // unknown ID, a snapshot, a gate or a step is left to the other rules.
-      const cited = [...m[2].matchAll(ID_TOKEN)].map((x) => x[0]).filter((x) => x.startsWith('E-'));
+      // Reported only when it cites an evidence line of the ledger that is no check or measurement; a word label with no
+      // ID is reported too (plan 103: it shows no check); an unknown ID, a snapshot, a gate or a step is left to the other rules.
+      const cited = [...(m[2] ?? '').matchAll(ID_TOKEN)].map((x) => x[0]).filter((x) => x.startsWith('E-'));
       const isEvidence = (x) => known.has(x) && !['gate', 'step'].includes(known.get(x));
       const shows = (x) => /-snap$/.test(x) || ABSENCE_KINDS.includes(kinds.get(x)) || (known.has(x) && !isEvidence(x));
       const read = cited.filter(isEvidence);
-      if (read.length && !cited.some(shows)) fail(`an absence ("none") cites a snapshot or a check or measurement record, not ${[...new Set(read.map((x) => (kinds.get(x) ?? 'a record of no kind')))].join(', ')}`);
+      if (m[2] === undefined) fail('an absence ("none") cites a snapshot or a check or measurement record, and the label names none');
+      else if (read.length && !cited.some(shows)) fail(`an absence ("none") cites a snapshot or a check or measurement record, not ${[...new Set(read.map((x) => (kinds.get(x) ?? 'a record of no kind')))].join(', ')}`);
     }
     if (m[1].toLowerCase() === 'confirmed' && statuses.length && statuses.every((x) => x === 'probable' || x === 'unverified')) fail(`confirmed over records that are ${[...new Set(statuses)].join(', ')}`);
     // Plan 083 S4: a refuted record backs only a line that says what was shown false (run contract §4); mixed with probable or

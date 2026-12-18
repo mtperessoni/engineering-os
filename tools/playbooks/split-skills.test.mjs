@@ -1,75 +1,49 @@
-// A skill split into phase files keeps its phases and its gates in SKILL.md, because the cockpit draws a run's lanes from its
-// headings and the gate IDs they name (tools/cockpit/sources/core.mjs; plan 085 D11: numbered steps are optional, so no step
-// number is pinned here). Each map below is what the skill had before its split (plan 034): a split moves text, never a gate
-// to another lane. Offline.
+// pr-review and doc-audit (plan 103, lean model): the cockpit draws one lane per item of the SKILL.md Default flow
+// (tools/cockpit/sources/core.mjs), and the gate IDs progress.mjs keys on (tools/cockpit/progress.mjs, GATE_MILESTONES)
+// stay named in the flow item that waits or passes them. No evidence-ID table: a finding or fact needs no ID of its own. Offline.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { phasesOf } from '../cockpit/sources/core.mjs';
+import { GATE_MILESTONES } from '../cockpit/progress.mjs';
 
 const T = { timeout: 5000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
+const skill = (name) => fs.readFileSync(path.join(CORE, 'playbooks', name, 'SKILL.md'), 'utf8');
+const flow = (name) => skill(name).split(/^## Default flow\r?$/m)[1]?.split(/^## /m)[0] ?? '';
 
 const SPLIT = {
-  'pr-review': {
-    lanes: ['S0', 'P1', 'P2', 'P3', 'P4', 'F'],
-    gates: { 'G3.1': 'P3', 'G4.1': 'P4' },
-  },
-  'doc-audit': {
-    lanes: ['S0', 'P1', 'P2', 'P3', 'P4', 'P5', 'F'],
-    gates: { 'G1.1': 'P1', 'G2.1': 'P2', 'G3.1': 'P3', 'G5.1': 'P5' },
-  },
+  'pr-review': { lanes: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'], gates: ['G3.1', 'G4.1'] },
+  'doc-audit': { lanes: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'], gates: ['G3.1', 'G5.1'] },
 };
 
 const phases = phasesOf(CORE);
 
-for (const [skill, want] of Object.entries(SPLIT)) {
-  test(skill + ': the cockpit keeps its lanes and each gate in the lane it had', T, () => {
-    const got = phases[skill];
+for (const [name, want] of Object.entries(SPLIT)) {
+  test(`${name}: the cockpit draws one lane per Default flow item, and each gate it keys on is named in the flow`, T, () => {
+    const got = phases[name];
     assert.ok(got, 'no lanes at all');
     assert.deepEqual(got.lanes.map((l) => l.key), want.lanes);
-    assert.deepEqual(got.gates, want.gates);
+    for (const g of want.gates) {
+      assert.ok(flow(name).includes(g), `${name}: the flow names ${g}`);
+      assert.ok(g in GATE_MILESTONES[name], `${name}: progress.mjs keys on ${g}`);
+    }
+    assert.ok(!fs.existsSync(path.join(CORE, 'playbooks', name, 'references', 'phases')), 'no phase files');
   });
 }
 
-// The numbered steps of pr-review became know-how (plan 086 S11b); its evidence IDs stay as record
-// names (D3) in pr-review's references/evidence-ids.md. This checks pr-review's: no phase files, each ID written once, and every evidence ID a sheet, brief or reference cites is a row.
-test('pr-review: every evidence ID its sheets, briefs and references cite is a row of references/evidence-ids.md', T, () => {
+test('pr-review: the references its Know-how names exist, and the retired evidence-ID and per-step files are gone', T, () => {
   const dir = path.join(CORE, 'playbooks', 'pr-review');
-  assert.ok(!fs.existsSync(path.join(dir, 'references', 'phases')), 'no phase files (plan 086 S11b)');
-  const table = fs.readFileSync(path.join(dir, 'references', 'evidence-ids.md'), 'utf8');
-  const ids = [...table.matchAll(/^\| `(E-[^`]+)` \|/gm)].map((m) => m[1]);
-  assert.equal(new Set(ids).size, ids.length, 'an ID is written once');
-  // The table keeps the records the sheets, the example and the ledger name (not every old step): a deleted row fails here, and
-  // each row's lane prefix is the lane the step had (tools/cockpit/sources/legacy-steps.json).
-  const stepOf = (id) => id.replace(/^E-/, '').replace(/-.*$/, '');
-  assert.deepEqual(ids.map(stepOf), ['S0.3', 'S0.6', 'P1.7', 'P1.8', 'P1.9', 'P1.9', 'P1.10', 'P1.11', 'P1.12', 'P2.13', 'P3.18'], 'the ID table keeps its rows');
-  const legacy = JSON.parse(fs.readFileSync(path.join(CORE, 'tools', 'cockpit', 'sources', 'legacy-steps.json'), 'utf8'))['pr-review'];
-  for (const id of ids) { const [lane, step] = stepOf(id).split('.'); assert.equal(legacy[step], lane, `${id} is in the lane its step had`); }
-  const texts = ['assets', 'references'].flatMap((d) => fs.readdirSync(path.join(dir, d)).filter((f) => f.endsWith('.md')).map((f) => fs.readFileSync(path.join(dir, d, f), 'utf8'))).join('\n');
-  const cited = [...texts.matchAll(/E-(?:S0|P\d)\.\d+(?:-[a-z]+|-\d+)?/g)].map((m) => m[0]);
-  assert.ok(cited.length > 0);
-  // A numbered suffix (E-P1.11-1) belongs to its family row (E-P1.11-<n>) when the table has no row of its own.
-  for (const id of cited) assert.ok(ids.includes(id) || ids.includes(`${id.replace(/-\d+$/, '')}-<n>`), `${id}, cited as an evidence ID, is a row of references/evidence-ids.md`);
-});
-
-test('a run resumed in any phase finds the file that holds it', T, () => {
-  const holds = {
-    'pr-review': { 'P1 Scope the change': 'review-state-and-range.md', 'P2 Find': 'finding-and-refuting.md', 'P3 Refute and sheet': 'verdict-and-sheet.md', 'P4 Outward actions': 'posting-and-finish.md' },
-  };
-  for (const [skill, rows] of Object.entries(holds)) {
-    const text = fs.readFileSync(path.join(CORE, 'playbooks', skill, 'SKILL.md'), 'utf8');
-    // A skill in the target shape of plan 085 has no phase table: its Know-how lines name the file instead.
-    const knowHow = text.split(/^## Know-how\r?$/m)[1]?.split(/^## /m)[0] ?? '';
-    for (const [phase, file] of Object.entries(rows)) {
-      const row = text.split(/\r?\n/).find((l) => l.startsWith(`| ${phase} |`));
-      assert.ok((row ?? knowHow).includes(`references/${file}`), `${skill}, ${phase}: its row or its Know-how names ${file}`);
-      assert.ok(fs.existsSync(path.join(CORE, 'playbooks', skill, 'references', file)), `${skill}: ${file} exists`);
-    }
+  for (const f of ['finding-and-refuting.md', 'lenses.md', 'verdict-and-posting.md']) assert.ok(fs.existsSync(path.join(dir, 'references', f)), f);
+  for (const f of ['assets/review-sheet.md', 'assets/refuter-brief.md', 'assets/reader-brief.md']) assert.ok(fs.existsSync(path.join(dir, f)), f);
+  for (const gone of ['evidence-ids', 'finding-record', 'request-and-scope', 'review-state-and-range', 'verdict-and-sheet', 'posting-and-finish', 'example-review-sheet']) {
+    assert.ok(!fs.existsSync(path.join(dir, 'references', `${gone}.md`)), `${gone}.md is retired`);
   }
+  const texts = ['assets', 'references'].flatMap((d) => fs.readdirSync(path.join(dir, d)).map((f) => fs.readFileSync(path.join(dir, d, f), 'utf8'))).join('\n') + skill('pr-review');
+  assert.doesNotMatch(texts, /E-(?:S0|P\d)\.\d+/, 'no old step evidence ID');
 });
 
-test('the rule for several PRs is in the index of pr-review, since it spans the phases', T, () => {
+test('the rule for several PRs is in pr-review: the reader brief points at the redaction rule', T, () => {
   assert.match(fs.readFileSync(path.join(CORE, 'playbooks', 'pr-review', 'assets', 'reader-brief.md'), 'utf8'), /shared\/redaction\.md/);
 });

@@ -152,9 +152,19 @@ test('labels: unlabelled fact lines, mid-line labels, fact-bearing parents and b
 
 test('labels: an ID the ledger lacks, a label with no ID and confirmed over a probable record fail', T, () => {
   const p = labelProblems('- a (confirmed, E-S99).\n- b (probable, the log).\n- c (confirmed, E-S13-2).\n- d (probable, E-S13-2).\n', known());
-  assert.deepEqual(p.map((x) => x.line), [1, 2, 3]);
+  assert.deepEqual(p.map((x) => x.line), [1, 3]); // plan 103 review: `(probable, the log)` is a word label, no ID needed
   assert.match(p[0].why, /E-S99/);
-  assert.match(p[2].why, /unverified/);
+  assert.match(p[1].why, /unverified/);
+  assert.doesNotMatch(JSON.stringify(p), /cites no ID/);
+});
+
+test('labels: a word label (confirmed) or (probable) needs no ID; an unlabelled line and a mid-line label still fail (plan 103 S2)', T, () => {
+  const ok = ['- The spec is green at HEAD (confirmed).', '- The mobile layout was not checked (probable).', '- Pushed to origin (confirmed)', '**Fixed:** the cart keeps its rows (confirmed).'].join('\n');
+  assert.deepEqual(labelProblems(ok, known()), []);
+  const bad = labelProblems('- The spec is green at HEAD.\n- The spec is green (confirmed) at HEAD.\n- a (probable, E-S99).\n- b (confirmed, E-S99).\n', known());
+  assert.deepEqual(bad.map((x) => x.line), [1, 2, 3, 4]);
+  assert.match(bad[0].why, /no label/);
+  assert.match(bad[1].why, /not last/);
 });
 
 test('labels: a rule citation states no fact, so a line that only introduces sub-lines stays exempt', T, () => {
@@ -247,7 +257,9 @@ test('labels: the absence rule reads the field form only, and only a read or kin
   assert.deepEqual(absence('**Deviation (since the go-ahead):** none (confirmed, E-S14-2).'), [1], 'a bold field with a parenthesised suffix');
   assert.deepEqual(absence('**Blocked (X-DEP):** none (confirmed, E-S14-2).'), [], 'a binding read is fair evidence that nothing is blocked');
   assert.deepEqual(absence('**Blocked:** none (confirmed, E-S14-2).'), []);
-  assert.deepEqual(absence('**Blocked:** none (confirmed)'), [], 'no ID: the other label rules deal with it');
+  assert.deepEqual(absence('**Blocked:** none (confirmed)'), [], 'Blocked is no absence field');
+  assert.deepEqual(absence('- Deviation: none (probable)'), [1], 'a word label shows no check: an absence still needs one (plan 103 S2)');
+  assert.deepEqual(absence('- Defaults taken and deviations: none (confirmed)'), [1]);
   assert.deepEqual(absence('**Blocked:** none (confirmed, evidence/final.md)'), []);
   assert.deepEqual(absence('- Defaults taken and deviations: none (confirmed, E-S14-2).'), [1], 'the field as the sheet templates name it');
   assert.deepEqual(absence('- Deviation: none (confirmed, E-S14-1).'), [], 'a check record');

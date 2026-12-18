@@ -17,6 +17,9 @@
 // expands both into the entries every reader keys on. A waiting gate is stamped with `snap` (the gate snapshot). New
 // `learning` lines and a `fail` gate with no summary are refused.
 //   node ledger.mjs has <run> --kind <kind> [--<field> <value>]...   exit 0 when a matching line exists (prints it), 1 when none
+// Plan 103 S5: the one pre-action call of an outward action (shared/outward.md §5): "already done" (as `has`) and the owner's answer (as checks.mjs outward).
+//   node ledger.mjs outward <run> <action> <target> [--answer <sheet>/<item>]   exit 0 clear to act; 1 already done, or no owner answer covers it (the reason is printed); 2 a usage error or an unreadable ledger
+// Plan 103 S5: `close` also writes the run's note (log.mjs appendNote) to <subject>/logs/notes.yaml beside the run; `new` prints `median estimate:`.
 //   node ledger.mjs snapshot <run> [--checkout <key>=<dir>]...     main-checkout record of bug-resolution (plan 081): the first call writes evidence
 //                                                                  E-S5 (HEAD and `git status --porcelain` line count of each main checkout, from the
 //                                                                  resolver's checkout.<key> or --checkout), each later one E-S5-<n>, unchanged or what moved;
@@ -47,6 +50,7 @@ import { parseRunName, newRunName, previousRun, runsDir, locateVault } from '../
 import { resolveFor, locateCheckouts } from '../which-lite.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
 import { refutedCitations, uncitedEvidence, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
+import { appendNote, short } from '../run-log/log.mjs'; // plan 103 S5: `close` writes the run note; log.mjs imports CREDENTIAL back, used only inside functions
 import { runDefaults } from './defaults.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
 import { EVIDENCE_KINDS, expandLine, isSnapshotGate } from './expand.mjs';
@@ -933,6 +937,74 @@ export function has(run, kind, filters = {}) {
   return entries.filter((e) => e.kind === kind && Object.entries(filters).every(([k, v]) => Object.hasOwn(e, k) && norm(k, e[k]) === norm(k, v)));
 }
 
+/** Plan 103 S5: the pre-action check of an outward action in one call: `done` is the side_effect lines already written for this
+ *  action and target (`has`), `problems` what stops it (checks.mjs outwardProblems: no owner answer). Clear to act when both are empty.
+ *  Throws on a malformed target key or an unreadable ledger (fail closed, as `has`). */
+export function outwardCheck(run, action, target, { answer, session } = {}) {
+  const key = TARGET_KEYS.find((k) => k.actions.includes(String(action).toLowerCase()));
+  if (key && !key.re.test(target)) throw new Error(`${action} target must be ${key.form} (run contract §4), got ${target}`);
+  const done = has(run, 'side_effect', { action, target });
+  const problems = outwardProblems(readLedger(run).entries, action, answer, { session, target });
+  return { done, problems };
+}
+
+/** Plan 103 S5: the median of the active minutes of this playbook's runs of the project in the last 30 days, from the run lines
+ *  the derive step saved (<project>/metrics/runs/<yyyy-mm>.jsonl, no transcript read): the same `minutes.active` collect.mjs medians.
+ *  The project folder is read from the run's own path (<project>/tickets/<subject>/runs/<name>). null with no such line. */
+export function medianEstimate(run, playbook, { now = new Date(), days = 30 } = {}) {
+  const dir = path.join(path.dirname(path.dirname(path.dirname(path.dirname(path.resolve(run))))), 'metrics', 'runs');
+  let files; try { files = fs.readdirSync(dir).filter((f) => /^\d{4}-\d{2}\.jsonl$/.test(f)); } catch { return null; }
+  const since = now.getTime() - days * 86400000;
+  const byRun = new Map();
+  for (const f of files) for (const l of fs.readFileSync(path.join(dir, f), 'utf8').split('\n')) {
+    try { const j = JSON.parse(l); if (j?.run) byRun.set(j.run, j); } catch { /* blank or partial line */ }
+  }
+  const mins = [...byRun.values()]
+    .filter((j) => j.playbook === playbook && Date.parse(j.started) >= since && typeof j.minutes?.active === 'number')
+    .map((j) => j.minutes.active).sort((a, b) => a - b);
+  if (!mins.length) return null;
+  const m = Math.floor(mins.length / 2);
+  return { n: mins.length, median: mins.length % 2 ? mins[m] : Math.round((mins[m - 1] + mins[m]) / 2) };
+}
+
+/** Plan 103 S5: the run's note, written by `close` to <subject>/logs/notes.yaml beside the run (the note `log.mjs note` writes).
+ *  Skipped with a printed line, never a failure, when the run is not <subject>/runs/<name> (no logs folder), when it is an evaluation
+ *  run (`shared/resume.md` §5: a name outside the contract's pattern, or a run under the `fixture` project: it writes no Vault file
+ *  outside its own folder), or when the write fails. `title` is the final message's first heading or line (the cockpit reads it);
+ *  `candidate` and `left` are the closer's draft, passed through. Returns { line, wrote }. */
+function writeRunNote(dir, status, text, session, { candidate, left } = {}) {
+  const real = path.resolve(dir);
+  if (path.basename(path.dirname(real)) !== 'runs') return { line: 'run note: skipped (the run is not under <subject>/runs/)', wrote: false };
+  if (!parseRunName(path.basename(real)) || path.basename(path.dirname(path.dirname(path.dirname(path.dirname(real))))) === 'fixture' && path.basename(path.dirname(path.dirname(path.dirname(real)))) === 'tickets') {
+    return { line: 'run note: skipped (an evaluation run writes no Vault file outside its folder)', wrote: false };
+  }
+  try {
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const first = lines.find((l) => !l.startsWith('#'));
+    const head = lines.find((l) => l.startsWith('#')) ?? lines[0];
+    const file = appendNote(undefined, {
+      dir: path.join(path.dirname(path.dirname(real)), 'logs'), result: { done: 'ok', partial: 'partial', abandoned: 'abandoned' }[status], run: path.basename(real),
+      title: head ? head.replace(/^#+\s*/, '') : undefined, did: first ? short(first, 300) : undefined, left, candidate, session,
+    });
+    return { line: `run note: ${file}`, wrote: true };
+  } catch (e) { return { line: `run note: skipped (${e.message})`, wrote: false }; }
+}
+
+/** Plan 103 S5 (review): the run's metrics line, written as `log.mjs note` writes it (collect.mjs deriveRun, <project>/metrics/runs/<yyyy-mm>.jsonl),
+ *  so a run closed with `close` is counted. The project folder is read from the run's path (<project>/tickets/<subject>/runs/<name>);
+ *  a run with no such project folder is skipped with a printed line. Never fails the close. Loaded on demand: collect.mjs imports this file. */
+function writeRunMetrics(dir) {
+  const real = path.resolve(dir);
+  const tickets = path.dirname(path.dirname(path.dirname(real)));
+  if (path.basename(tickets) !== 'tickets') { console.log('metrics line: skipped (the run has no project metrics folder)'); return Promise.resolve(); }
+  const project = path.dirname(tickets);
+  return import('../eval/collect.mjs').then(({ deriveRun, writeRunLine }) => {
+    const line = deriveRun({ projects: path.dirname(project), project: path.basename(project), dir: real });
+    if (!line) { console.log('metrics line: skipped (no state.yaml to derive from)'); return; }
+    console.log(`metrics line: ${writeRunLine(path.join(project, 'metrics', 'runs'), line)}`);
+  }).catch((e) => console.log(`metrics line: skipped (${e.message})`));
+}
+
 /** All errors of a run: state.yaml (subset, keys, values) and every ledger line. [] when valid. */
 // Records: what happened, as opposed to sheets, which ask or plan (a sheet may name a file not written yet).
 const RECORD_DIRS = ['evidence', 'verification'];
@@ -1328,8 +1400,8 @@ function helpTables() {
 
 const USAGE = [
   'usage: ledger.mjs <command> ... (exit 0 done; 1 a main checkout changed (snapshot), nothing found (has), a ledger that fails validate, a failed render check, an open run (new); 2 a refused append or a usage error)',
-  '  new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>]',
-  '  close <run> <done|partial|abandoned> --final <file>   (plan 101: ends the run in one call: final-message.md from <file>, report.md from it when the run has none, the closing step with next END, then validate)',
+  '  new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>]   (prints run, previous, project, mode and `median estimate:`, the median active minutes of this playbook\'s runs of the project in the last 30 days, or none)',
+  '  close <run> <done|partial|abandoned> --final <file> [--candidate <text>] [--left <text>]   (plan 101: ends the run in one call: final-message.md from <file>, report.md from it when the run has none, the closing step with next END, then validate; plan 103: and the run note, <subject>/logs/notes.yaml, and the metrics line; --candidate and --left go to the note)',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" new bug-resolution ABC-123',
   '  append <run> <kind> <json|@file|->  |  append <run> --batch <@file|-> [--batch <@file|->]... [--check <file>]...   (one "<kind> <json>" per line; every source validated and written as one batch, in order; at most one "-")',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" append "$RUN" --batch @"$RUN/work/sub-lines.txt" --batch - --check "$RUN/sheets/plan.md" < lines.txt   (a lines file: one "<kind> <json>" per line)',
@@ -1338,6 +1410,8 @@ const USAGE = [
   `    state is an object of the keys a line may set: ${Object.entries(LINE_STATE).map(([k, t]) => (k === 'status' ? `status: ${STATUS.join('|')}` : `${k}${t === STR ? '' : ` (${t})`}`)).join(', ')}; any other key is refused (repos and handoff are rewritten by hand, then validate)`,
   '  has <run> --kind <kind> [--<field> <value>]...',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" has "$RUN" --kind side_effect --action push --target fe@fix/x@abc123abc123',
+  '  outward <run> <action> <target> [--answer <sheet>/<item>]   (plan 103: the one call before an outward action: exit 0 clear to act; 1 already done, or no owner answer covers it, the reason printed; 2 a usage error, a malformed target or an unreadable ledger)',
+  '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" outward "$RUN" comment fe#5/c1 --answer ship/2',
   '  snapshot <run> [--checkout <key>=<dir>]... [--cwd <dir>] [--vault <dir>]',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" snapshot "$RUN" --checkout fe="$MAIN_CHECKOUT"',
   '  defaults <run> [--project <project.yaml>] [--checkout <key>=<dir>]... [--cwd <dir>] [--vault <dir>]',
@@ -1359,6 +1433,9 @@ function mainNew(playbook, subject, rest) {
   const r = newRun({ playbook, subject, cwd, hint: opt('--hint'), vault: vault ? path.resolve(vault) : undefined, now: opt('--now') ? new Date(opt('--now')) : new Date() });
   if (r.open) { console.log(`open: ${r.open}`); console.log('an open run of this playbook and subject exists: resume it (shared/resume.md), never start a second'); return 1; }
   console.log(`run: ${r.run}\nprevious: ${r.previous ?? '~'}\nproject: ${r.id}\nmode: ${r.mode}`);
+  // plan 103 S5: the field median the estimate starts from (shared/estimating.md §2), so no separate scan; offline, never a failure
+  let med = null; try { med = medianEstimate(r.run, playbook); } catch { /* no data: none */ }
+  console.log(med ? `median estimate: ${med.median} min (${med.n} run${med.n === 1 ? '' : 's'} of ${playbook}, 30 days)` : 'median estimate: none');
   return 0;
 }
 
@@ -1434,9 +1511,25 @@ function main(argv) {
       if (!found.length) console.log('none');
       return found.length ? 0 : 1;
     }
+    if (cmd === 'outward') { // plan 103 S5: one call before an outward action: already done? and does the owner's answer cover it?
+      const [action, target, ...flags] = rest;
+      const ai = flags.indexOf('--answer');
+      if (!run || !action || !target || action.startsWith('--') || target.startsWith('--') || (flags.length && (ai !== 0 || flags.length !== 2))) { console.error(USAGE); return 2; }
+      const { done, problems } = outwardCheck(path.resolve(run), action, target, { answer: flags[1], session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID });
+      if (done.length) { console.log(`already done: ${action} ${target} (${JSON.stringify(done.at(-1))}); skip it`); return 1; }
+      for (const p of problems) console.log(`outward: ${p}`);
+      if (problems.length) return 1;
+      console.log(`outward clear: ${action} ${target}`);
+      return 0;
+    }
     if (cmd === 'close') { // plan 101: the run ends in one call, its core files written by the tool, never found by refusals
-      const [status, flag, final] = rest;
+      const [status, flag, final, ...more] = rest;
       if (!run || !CLOSED.includes(status) || flag !== '--final' || !final) { console.error(USAGE); return 2; }
+      const extra = {}; // --candidate <text> / --left <text>: the closer's draft for the note
+      for (let i = 0; i < more.length; i += 2) {
+        if (!['--candidate', '--left'].includes(more[i]) || more[i + 1] == null) { console.error(USAGE); return 2; }
+        extra[more[i].slice(2)] = more[i + 1];
+      }
       const dir = path.resolve(run); requireRun(dir);
       if (!fs.existsSync(final)) { console.error(`ledger: close: no final message at ${final}`); return 2; }
       let current = null;
@@ -1457,6 +1550,10 @@ function main(argv) {
         restore();
         throw e;
       }
+      // plan 103 S5: the run note and its metrics line, never a failure of the close
+      const note = writeRunNote(dir, status, text, process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, extra);
+      console.log(note.line);
+      if (note.wrote) writeRunMetrics(dir); // async import: the process ends when it settles
       const errs = validateRun(dir);
       for (const e of errs) console.error(e);
       return errs.length ? 1 : 0;

@@ -1,6 +1,6 @@
 # Judge rubric (version 3)
 
-Read by each judge of P2, whole, before its first run. The criteria and their reasons are in `docs/standards/evaluation/eval-driven-development.md` §4 and §5 in Core. This file is what a judge applies.
+Read by each judge, whole, before its first run. The criteria and their reasons are in `docs/standards/evaluation/eval-driven-development.md` §4 and §5 in Core. This file is what a judge applies.
 
 ## Contents
 
@@ -45,7 +45,7 @@ Write nothing to disk. Return one JSON object per line, one line per criterion a
 
 `{"rubric": 3, "run": "<run path from collect.json>", "criterion": "U:R-SCOPE-01 | J1 … J10 | first | good", "v": "pass | fail | unknown | n/a | note", "evidence": "<file>:<line> | <session8>@<timestamp>", "note": "<at most 160 characters>"}`
 
-The note is redacted as contract §4a says: no ticket text, no names, no secrets, no command output. The main thread writes your lines to the verdict file as they are, so each must be valid JSON on one line.
+The note is redacted as `shared/redaction.md` says: no ticket text, no names, no secrets, no command output. The main thread writes your lines to the verdict file as they are, so each must be valid JSON on one line.
 
 That is J1 to J10, one U line per contract `unknown`, `first` and `good`, within the 15 lines of [R-AGT-02]: twelve lines plus one U line per contract `unknown`. When the U lines would pass the 15, return the rest in a second return when the main thread continues you (contract §4d), never joined on one line, because a line is keyed by its criterion. If you could not judge the run, return one line saying why instead. The closing line is `review: done, <n> fails`.
 

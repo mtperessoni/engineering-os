@@ -5,33 +5,38 @@ description: >-
 compatibility: "Needs a shell, git and Node; works offline; no tracker and no PR host."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.7.0"
+  eos-version: "1.0.0"
   eos-main-tier: "deep"
   eos-maturity: "draft"
-  eos-origin: "Plans 002 (hand audits of Core), 078 (outcome contract), 085 (target shape)."
+  eos-origin: "Plans 002 (hand audits of Core), 078 (outcome contract), 085 (target shape), 103 (lean model: boundaries, one sheet, no gates but the two the cockpit reads)."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: ""
-  eos-review-by: "2027-05-06"
+  eos-review-by: "2027-06-17"
 ---
 
 # doc-audit
 
 **Goal.** The owner holds one findings sheet over the chosen documents: what is broken, stale, duplicated or unclear, each item with its `file:line` evidence and the smallest fix; then only the items the owner answered are fixed and rechecked. The owner decides every change to a rule or a document, and the mechanical checker runs first so that reading is spent only where a script cannot decide (plan 002: 20 of 22 checks had no tool).
 
+Read `shared/review-contract.md` when the run starts; the boundaries, records and loop brake it sets hold here, and this file adds the documentation audit's own.
+
 ## Done when
 
-1. Every document in scope went through the checker, every error and warn finding triaged (G1.1), and every document chosen for reading was read or is named under Not checked (G2.1).
-2. Every judgment failure is on a sheet item or a No-fix row, and every error-severity judgment finding was confirmed by a reader that is not its author, or stays `probable`. The sheet passed the render and label checks of its waiting G3.1 append (contract §7).
-3. No file changed outside the items answered A, B or D: `node "$EOS_CORE/tools/run-state/checks.mjs" files` exits 0 before each commit and at Finish (DOD-3).
-4. Every fixed item's findings are gone from the recheck and no touched file has a new error finding (G5.1). A fix that touches a script or its tests also meets P-REGRESSION ([R-PROOF-01]): a test that fails without the change, the tests of the touched files green, the touched modules' tests failing nothing the baseline does not (working-defaults §8), and one independent review of that diff with no Critical or High open ([R-REV-01]).
-5. No registered term's value, project id from the term check or machine path is in the sheet, the report or the closing message (DOD-5).
+1. Every document in scope went through the checker with every error and warn finding triaged, and every document chosen for reading was read or is named under Not checked.
+2. Every judgment failure is on a sheet item or a No-fix row, and every error-severity judgment finding was confirmed by a reader that is not its author, or stays `probable`. The sheet passed the render and label checks of its waiting G3.1 append.
+3. No file changed outside the items answered A, B or D: `node "$EOS_CORE/tools/run-state/checks.mjs" files` exits 0 before each commit and at the end.
+4. Every fixed item's findings are gone from the recheck (G5.1) and no touched file has a new error finding. A fix that touches a script or its tests also meets P-REGRESSION ([R-PROOF-01]): a test that fails without the change, the tests of the touched files green, and one independent review of that diff with no Critical or High open ([R-REV-01]).
+5. No registered term's value, project id from the term check or machine path is in the sheet, the report or the closing message.
 
-## Hard limits
+## Specific boundaries
+
+Beside `shared/review-contract.md` §1:
 
 - A file changes only for an item the owner answered A, B or D, because the owner decides each fix. Held by `checks.mjs files` (Done when 3).
 - A part only the owner can name (a failure path, an owner, a channel, a policy) is never written in by a fix: it becomes a No-fix row, because an invented part reads as decided. Prose only.
 - A registered term's value is never printed, copied or quoted, because the term list holds confidential names. Held by `tools/doc-audit/check.mjs` over tracked files, which withholds values; prose only for the working-tree term check (its command prints file names only), the sheet, report and messages.
+- An error-severity judgment finding goes to a second reader in a fresh context before the sheet, because an author grades its own findings kindly. Prose only.
 - Fixes are committed only on the sheet's commit choice or the owner's request, because an uncommitted fix is what the owner reviews by default. Prose only; `checks.mjs files` holds the commit's scope, not the choice.
 - A rule or standard changes only as the accepted today vs proposed ([R-DEL-06]).
 
@@ -42,54 +47,34 @@ metadata:
 - Auditing Core itself, the project resolver exits 1 because Core is no project: expected, not a stop; the run id is `core`. (plan 002)
 - The process element most often missing is the failure path, element 7 of `references/judgment-checklist.md` §3: what happens when a step fails or the owner says no. (plan 002)
 - A standing "take the recommended option" would commit fixes if the sheet recommended committing, so the sheet's commit choice recommends leaving them uncommitted unless the request asked for a commit (`assets/findings-sheet.md`). (plan 002)
-- A finding from a reading subagent, or one its author graded, reads as settled: it stays `probable` until you check its quoted line, and an error-severity one goes to a reader in a fresh context first. (plan 058)
+- A finding from a reading subagent, or one its author graded, reads as settled: it stays `probable` until you check its quoted line. (plan 058)
 - In a shared tree another session's change looks like a fix out of scope: record the paths already changed before the first fix, so `checks.mjs files --dirty-before` leaves them out, and name them in the report. (plan 078)
 
-## Stops
+## Default flow
 
-- **Go-ahead: the request**, for a read-only audit ([R-SCOPE-01]): S0 to P3 edit nothing.
-- **Ship: the findings sheet (G3.1).** Each answer is the yes for that item's fix, and the commit choice is the ship item. Answered items beyond one slice are cut into slices on the sheet, with a stop at each slice end.
-- Ask at once when the term list is stale or missing (a sheet item; no fix is committed until the term check passes). Under `--hyper`, `shared/hyper.md` §5.
+1. **Scope:** the project, the run (`ledger.mjs new doc-audit <slug of the scope>`), `intake.md` with the scope as asked or defaulted. The request is the yes for a read-only audit ([R-SCOPE-01]): steps 1 to 4 edit nothing.
+2. **Mechanical pass:** the checker over the scope, the working-tree term check, every error and warn finding triaged `true`, `false positive` or `intended`.
+3. **Judgment pass:** each chosen document read in full against the judgment checklist, its error-severity failures confirmed by a second reader.
+4. **Sheet (G3.1):** `sheets/findings.md`, one item per fix, every judgment failure on an item or a No-fix row; written in one batch with the waiting gate, printed, then stop. Each answer is the yes for that item's fix, and the commit choice is the ship item. Ask at once when the term list is stale or missing (a sheet item; no fix is committed until the term check passes). Under `--hyper`, `shared/hyper.md` §5.
+5. **Fixes, answered items only:** each item answered A, B or D as the smallest change, inside the approved files.
+6. **Recheck (G5.1):** the same scope, compared with the first pass, each fixed judgment item rechecked on its changed lines.
+7. **Close:** the report, the closing message and `ledger.mjs close <run> done --final <file>`.
 
-**Exits.** A scope outside the active project is not audited and goes on the scope line ([R-PROJ-01]). A checker that cannot run is `X-DEP`: G1.1 records `not run`, P2 reads every document in scope, and the sheet says so. Over about 40 documents to read: the process documents and those with error findings first, the rest under Not checked with a follow-up estimate. `X-BUDGET` as `shared/exceptions.md` and `docs/standards/working-defaults.md` §1 say; when it stops the run, or the context nears its limit, P4 stops even mid-item and the report lists what was fixed and what is left.
-
-## S0 Scope and project
-
-The project, the run state (subject a slug of the scope), `intake.md` with the scope as asked or defaulted, and the scope line with its estimate as the first progress line.
-
-## P1 Mechanical pass (G1.1)
-
-`evidence/p1.jsonl` from the checker over the scope, the working-tree term check, and every error and warn finding triaged `true`, `false positive` or `intended`.
-
-## P2 Judgment pass (G2.1)
-
-`evidence/judgment.jsonl`: each chosen document read in full against the judgment checklist, its error-severity failures confirmed by a second reader.
-
-## P3 Findings sheet (G3.1)
-
-`sheets/findings.md`, one item per fix, every judgment failure on an item or a No-fix row; printed, then the run waits.
-
-## P4 Fixes, answered items only
-
-Each item answered A, B or D as the smallest change, inside `approved-files.txt`; a new problem found while fixing goes to a follow-up sheet.
-
-## P5 Recheck (G5.1)
-
-`evidence/p5.jsonl` from the same scope, compared with `p1.jsonl`, and each fixed judgment item rechecked on its changed lines.
-
-## Finish
-
-`shared/dod.md` with this playbook's DOD-1 to DOD-5, `report.md` and the closing message; the run closes with `ledger.mjs close` (`shared/dod.md` §1).
+A scope outside the active project is not audited and goes on the sheet ([R-PROJ-01]). When the context nears its limit or the owner stops the run, fixing stops even mid-item and the report lists what was fixed and what is left.
 
 ## Know-how
 
-- `node "$EOS_CORE/tools/run-state/ledger.mjs" --help` prints the ledger formats: run it before the first ledger line. Read `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6` and `shared/run-contract.md §8` when the run starts, `shared/estimating.md` when you write the estimate, and `shared/run-contract.md §9` (which shared file to read on which trigger) before you record the first gate (G1.1).
-- Read `references/method.md §1` when you set the scope, `references/method.md §2` when the checker runs or you lay out the run folder, `references/method.md §3` when you choose the documents to read, `references/method.md §4` when you group findings into items, `references/method.md §5` when the owner answers an item A, B or D, and `references/method.md §6` when the run closes.
-- Read `references/judgment-checklist.md` before you judge the first document, and again when you score a document or set an item's priority; `shared/subagents.md` before the reading or the confirmation goes to a subagent.
-- Read `references/fix-patterns.md` before you propose the first fix, `references/example-findings-sheet.md` before the first sheet of a session, and `shared/run-contract.md §Before the first sheet`, `shared/sheets.md` and `assets/findings-sheet.md` when you write the sheet, and `shared/run-clock.md` before its waiting gate (G3.1) or an earlier stop.
-- Read `shared/run-setup.md §1a`, `shared/run-setup.md §1b` and `shared/run-setup.md §2d` when the run starts, for several subjects, named roots and missing-binding defaults.
-- Read `shared/dod.md` and `shared/final-message.md` when the run closes; `shared/exceptions.md` when the checker cannot run, the budget is spent or a failure repeats; `shared/hyper.md` when the request asks for `--hyper`.
+- Read `references/method.md §1` when you set the scope, `references/method.md §2` when the checker runs, `references/method.md §3` when you choose the documents to read, `references/method.md §4` when you write the sheet, `references/method.md §5` when the owner answers an item A, B or D, and `references/method.md §6` when the run closes.
+- Read `references/judgment-checklist.md` before you judge the first document, and again when you score a document or set an item's priority.
+- Read `references/fix-patterns.md` before you propose the first fix, `assets/findings-sheet.md` and `shared/sheets.md` when you write the sheet, and `shared/redaction.md` before the first captured text.
+- Read `shared/final-message.md` and `shared/dod.md` when the run closes; `shared/exceptions.md` when the checker cannot run or a failure repeats.
 
 ## Example
 
 A release procedure says at its line 20 "notify the channel" and names none. No other document of the scope names it, so the finding is a No-fix row: `no fix: only the owner knows which channel`. Had the operations guide named the channel at its line 12, the item would propose that name and cite that `file:line`, because a fix states only what the documents already hold.
+
+[R-PROOF-01]: ../../rules/core.md
+[R-REV-01]: ../../rules/delivery.md
+[R-SCOPE-01]: ../../rules/core.md
+[R-PROJ-01]: ../../rules/core.md
+[R-DEL-06]: ../../rules/core.md

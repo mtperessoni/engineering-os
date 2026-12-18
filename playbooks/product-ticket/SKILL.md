@@ -21,7 +21,7 @@ metadata:
 
 ## Done when
 
-1. The quality gate of `references/quality-gate.md` holds, or each item it misses is on the approval sheet as not met. Its mechanical items (the stamp equal to HEAD, every pointer present at it) ran through `$EOS_CORE/tools/product-ticket/check.mjs` when the draft is a file in the repository; its judgment items were checked by a reader that is not the author.
+1. The quality gate of `references/quality-gate.md` holds, or each item it misses is on the approval sheet as not met. Its mechanical items (the stamp equal to HEAD, every pointer present at it) ran through `$EOS_CORE/tools/product-ticket/check.mjs` when the draft is a file in the repository; its judgment items were checked by a reader that is not the author when the draft names a cause or a code pointer (a draft with neither needs no fresh reader).
 2. Published: the ticket read back from the tracker with every H2 heading, `AC-n` line, Reproduction key and code span intact, and its link given; a loss is reported with what was lost, never patched silently. Without a tracker or a yes, the sheet holds the draft.
 
 ## Hard limits
