@@ -48,3 +48,10 @@ test('no playbook text names a removed proof tool or gate check', () => {
   const hits = walk(PB).filter((f) => removed.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(ROOT, f));
   assert.deepEqual(hits, []);
 });
+
+test('records go in one batch per owner stop and the run closes in one call (plan 101)', () => {
+  const c = read('_shared', 'delivery-contract.md');
+  const decide = c.slice(c.indexOf('## 4. What you decide'), c.indexOf('## 5.'));
+  assert.match(decide, /at each owner stop[^/]*one `ledger\.mjs append <run> --batch` call/);
+  assert.match(decide, /`ledger\.mjs close <run> done --final <file>`/);
+});

@@ -1329,6 +1329,7 @@ function helpTables() {
 const USAGE = [
   'usage: ledger.mjs <command> ... (exit 0 done; 1 a main checkout changed (snapshot), nothing found (has), a ledger that fails validate, a failed render check, an open run (new); 2 a refused append or a usage error)',
   '  new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>]',
+  '  close <run> <done|partial|abandoned> --final <file>   (plan 101: ends the run in one call: final-message.md from <file>, report.md from it when the run has none, the closing step with next END, then validate)',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" new bug-resolution ABC-123',
   '  append <run> <kind> <json|@file|->  |  append <run> --batch <@file|-> [--batch <@file|->]... [--check <file>]...   (one "<kind> <json>" per line; every source validated and written as one batch, in order; at most one "-")',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" append "$RUN" --batch @"$RUN/work/sub-lines.txt" --batch - --check "$RUN/sheets/plan.md" < lines.txt   (a lines file: one "<kind> <json>" per line)',
@@ -1432,6 +1433,33 @@ function main(argv) {
       for (const e of found) console.log(JSON.stringify(e));
       if (!found.length) console.log('none');
       return found.length ? 0 : 1;
+    }
+    if (cmd === 'close') { // plan 101: the run ends in one call, its core files written by the tool, never found by refusals
+      const [status, flag, final] = rest;
+      if (!run || !CLOSED.includes(status) || flag !== '--final' || !final) { console.error(USAGE); return 2; }
+      const dir = path.resolve(run); requireRun(dir);
+      if (!fs.existsSync(final)) { console.error(`ledger: close: no final message at ${final}`); return 2; }
+      let current = null;
+      try { current = parse(fs.readFileSync(path.join(dir, STATE), 'utf8')).status; } catch { /* validate names it */ }
+      if (CLOSED.includes(current)) { console.error(`ledger: close: the run is already closed (${current})`); return 2; }
+      if (!fs.existsSync(path.join(dir, 'intake.md'))) { console.error('ledger: close: intake.md is missing: write the request as received there (a file block of any batch), then close'); return 2; }
+      const text = fs.readFileSync(final, 'utf8');
+      const written = [];
+      const restore = () => { for (const [p, old] of written) { if (old === null) fs.rmSync(p, { force: true }); else fs.writeFileSync(p, old); } };
+      const write = (rel, body) => { const p = path.join(dir, rel); written.push([p, fs.existsSync(p) ? fs.readFileSync(p) : null]); fs.writeFileSync(p, body); };
+      try {
+        write('final-message.md', text);
+        if (!fs.existsSync(path.join(dir, 'report.md'))) write('report.md', text);
+        // the render and label check the final message gets before the status is set (shared/run-records.md)
+        const obj = append(dir, 'step', { step: 'F', result: `closed ${status}`, next: 'END', state: { status } }, { check: written.map(([p]) => p), warnings: [] });
+        console.log(`closed ${status} at ${obj.ts}: ${written.map(([p]) => path.basename(p)).join(', ')} written`);
+      } catch (e) {
+        restore();
+        throw e;
+      }
+      const errs = validateRun(dir);
+      for (const e of errs) console.error(e);
+      return errs.length ? 1 : 0;
     }
     if (cmd === 'open') {
       if (!run) { console.error(USAGE); return 2; }
