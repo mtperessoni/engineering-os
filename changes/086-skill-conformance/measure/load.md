@@ -33,7 +33,7 @@ Read-only measurement for plan 086 S2 and S7, taken in the worktree `C:/Projects
 | product | 1,644 | 1,377 | **3,021** | 4,684 | 3,021 | none. **Superseded** by S7: 1,951 (1,637 + 314), −1,052 from S6 (3,003): `product-docs.md` §5 and §6 when the stage is taken, the whole file before a document is written |
 | housekeeping | 2,091 | 0 | **2,091** | 3,312 | 2,091 | none. **Superseded** by S6: 2,019, −72: the Protected and Candidates cells trimmed |
 | cron | 1,597 | 0 | **1,597** | 2,450 | 1,597 | none. **Superseded** by S6: 1,368, −229: the job field spec moved to `references/job-fields.md` (read when adding a job) |
-| alert-resolution | 1,487 | 0 | **1,487** | 2,252 | 1,487 | none |
+| alert-resolution | 1,487 | 0 | **1,487** | 2,252 | 1,487 | none. **Superseded** by plan 104 S4: 1,093 (1,093 + 0, `start-load.mjs`), −442 from `e47acec0` (1,535): `shared/gates.md` is no longer read at the start; its outward-action line is in SKILL.md |
 | product-ticket | 1,002 | 260 | **1,262** | 1,975 | 1,262 | none (Jira 1,259). **Superseded** by S6: 1,240 (1,199 + 41), −22: Order to its validating sentence, the type definitions to `references/ticket-schema.md` §5 (41, a triggered read at intake) |
 | start-work | 1,037 | 0 | **1,037** | 1,542 | 1,037 | none |
 | product-html | 599 | 0 | **599** | 946 | 599 | none |

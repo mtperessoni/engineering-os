@@ -75,15 +75,15 @@ A plan with its coverage check and sheet, the foundation, waves with their accep
 
 ## Finish
 
-The run note with the product's slug as subject, `partial` while a later stage is left: `node "$EOS_CORE/tools/run-log/log.mjs" note --result <ok|partial> --subject <product slug> --title "<stage>" --did "<one line>"`. Progress line: `shared/run-contract.md` §6, subject `product`, the stage as its phase. A product keeps no run folder; one a run opens is batched per owner stop and closed with `node "$EOS_CORE/tools/run-state/ledger.mjs" close` (`shared/delivery-contract.md` §4, Records).
+The run note with the product's slug as subject, `partial` while a later stage is left: `node "$EOS_CORE/tools/run-log/log.mjs" note --result <ok|partial> --subject <product slug> --title "<stage>" --did "<one line>"`. Progress line, at each owner stop and stage end: `product · <stage> · done <n>/<m> · left <what remains, one line> · ETA <min> (estimate <min>) · spend <tokens | min>`. A product keeps no run folder; one a run opens is batched per owner stop and closed with `node "$EOS_CORE/tools/run-state/ledger.mjs" close` (`shared/delivery-contract.md` §4, Records).
 
 ## Know-how
 
-- Read `references/start.md` when the run starts, `references/product-docs.md §5` and `references/product-docs.md §6` when you take the stage, and the whole of `references/product-docs.md` before you write or change any document.
+- Read `references/start.md` when the run starts, `references/product-docs.md §5` and `references/product-docs.md §6` when you take the stage, `references/product-docs.md §4` before you change a document, and `references/product-docs.md §1`, `references/product-docs.md §2` and `references/product-docs.md §3` before you write a new one.
 - Read `references/define.md` and `references/prd.md` when the owner narrates or changes a requirement, and `assets/decomposition-sheet.md` when you draft G1.9.
 - Read `references/design.md` and `references/trd-and-adr.md` when a PRD goes to design.
 - Read `references/build.md` and `references/orchestration.md` when the owner asks to build, and `assets/plan-sheet.md` when you draft G3.1.
-- Read `shared/review-brief.md` when review findings come back, `shared/design-parity.md` when the build touches a user-facing screen, `shared/browser-testing.md` (goal and limits) when a touched flow is validated with e2e, and `shared/workspace.md` before you create the first worktree.
+- Read `shared/review-brief.md` when review findings come back, `shared/design-parity.md` when the build touches a user-facing screen, `shared/browser-testing.md` (goal and limits) when a touched flow is validated with e2e, and `shared/workspace.md §2a` before you create the first worktree (its §3 only when a check fails at HEAD).
 
 ## Example
 

@@ -61,7 +61,7 @@ The order carries the proof, so it holds:
 
 ## Know-how
 
-- Read `shared/gates.md` when the run starts.
+- A class is deleted only after the owner answers its sheet item in this session ([R-OUT-01](../../rules/core.md) for anything outward); no gate file is read.
 - The tools' headers hold their classes, thresholds and undo: read `tools/housekeeping/prune.mjs` or `tools/housekeeping/compress.mjs` when a class's condition is in question.
 
 ## Protected: never a candidate

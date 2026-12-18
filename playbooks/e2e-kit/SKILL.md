@@ -54,7 +54,7 @@ metadata:
 
 - Read `references/modes.md` when the run starts, to pick `build`, `harvest` or `doctor`, and when a mode's step needs its detail.
 - Read `references/architecture.md §Where the kit lives` when you detect where the kit lives or write in it.
-- Read `references/harvest.md` and `references/catalog.md` before the scan, and `references/architecture.md` and `references/ui-traps.md` before you scaffold or fold specs in.
+- Read `references/harvest.md` and `references/catalog.md` before the scan; `references/architecture.md §1` and `references/ui-traps.md` before you scaffold or fold specs in; `references/architecture.md §2` (the layout) when you place a file; and `references/architecture.md §3` to `references/architecture.md §9` when you write the part each names (logins, fixtures, locators, data, speed, stability, anti-patterns).
 - Read `assets/g-kit-sheet.md` when you draft the G-KIT sheet.
 - Read `references/api-kit.md` when a repository has no screens.
 - Read `references/retro.md` when the owner asks for a kit retro, or a harvest merges what a run learned (an optional input, never a duty of the run).

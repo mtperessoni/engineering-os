@@ -1,6 +1,6 @@
 # Gates
 
-Read when: a step evaluates or records a gate, or a playbook that keeps no run folder needs the contract's gate and outward-action rule (alert-resolution, cron, housekeeping, product read only this file).
+Read when: a step evaluates or records a gate, or a playbook that keeps no run folder needs the contract's gate and outward-action rule (product reads only this file; alert-resolution, cron and housekeeping state that rule in their own `SKILL.md`).
 Part of the run contract: §5. The rest of the contract is `shared/run-contract.md`.
 
 ## 5. Gates

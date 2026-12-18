@@ -68,7 +68,7 @@ The closing scan, then the report and the run note (Done when).
 
 ## Know-how
 
-- Read `shared/gates.md` when the run starts.
+- Each alert or cleanup item is acted on only after the owner answers it in this session, and nothing outward runs without that answer ([R-OUT-01](../../rules/core.md)); no gate file is read.
 - Read `references/processes.md` when the scan prints the processes route (`ALR-PROCESS`, old dev tools no session owns), and before listing an unowned process.
 - Read `references/worktrees.md` when it prints the worktrees route (`ALR-WORKTREE`, every linked worktree on disk), and before calling a tree merged or unused.
 - Read `references/stale-runs.md` when it prints the stale-runs route (`ALR-STALE`, `ALR-STUCK`, `ALR-LEDGER`).

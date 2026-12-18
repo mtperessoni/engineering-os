@@ -67,7 +67,7 @@ The sheet comes before anything is installed, because the owner approves what ru
 
 ## Know-how
 
-- Read `shared/gates.md` when the run starts.
+- A job is registered, changed or removed only on the owner's answer in this session, and a job's outward step only on the answer its own rules require ([R-OUT-01](../../rules/core.md)); no gate file is read.
 - Read `references/job-fields.md` when you add a job or change one of its fields.
 - Read `references/hosts.md` when a job's `check` names a PR host, when you set its credential variables, or before allowing a host's comment or review command.
 - Read the header of `tools/cron/runner.mjs` when the owner asks why a PR was or was not reviewed: it holds how a start works (window re-check, lock, triage T1 to T7, draft guard, records).

@@ -14,10 +14,6 @@
       "read": "shared/review-contract.md"
     },
     {
-      "read": "shared/delivery-contract.md",
-      "section": "1"
-    },
-    {
       "read": "shared/host-github.md",
       "section": "intro"
     },
@@ -51,10 +47,6 @@
       "read": "shared/review-contract.md"
     },
     {
-      "read": "shared/delivery-contract.md",
-      "section": "1"
-    },
-    {
       "command": [
         "tools/run-state/ledger.mjs",
         "--help"
@@ -68,10 +60,6 @@
   "run-audit": [
     {
       "read": "shared/review-contract.md"
-    },
-    {
-      "read": "shared/delivery-contract.md",
-      "section": "1"
     },
     {
       "command": [

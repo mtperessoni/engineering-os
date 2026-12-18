@@ -62,7 +62,7 @@ Beside `shared/review-contract.md` §1:
 
 ## Know-how
 
-- Read `references/finding-and-refuting.md` when the run starts, and keep it until the refutation ends: the request and scope, the review state, the pin and range, the diff, the criteria, the lens passes and the fresh refuter.
+- Read `references/finding-and-refuting.md §1`, `references/finding-and-refuting.md §2` and `references/finding-and-refuting.md §3` when the run starts (the request and scope, the review state, the pin, range and criteria); `references/finding-and-refuting.md §4` and `references/finding-and-refuting.md §5` when you take the diff and run the passes; `references/finding-and-refuting.md §6` when you refute.
 - Read `references/lenses.md` before the first lens pass.
 - Read `references/verdict-and-posting.md` and `assets/review-sheet.md` when you draft the verdict and the sheet, and again when the owner answers.
 - Read `shared/host-<pr_host>.md` (its intro, §1 to §3 and §5; its §4 before the first write) and `shared/redaction.md` when the run starts, and `shared/outward.md` before the first post.
