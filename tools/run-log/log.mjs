@@ -34,6 +34,7 @@ import { loadProjects, resolveProject, inRepoResult } from '../which-lite.mjs';
 import { locateVault, ticketsDir as locateTicketsDir, parseRunName } from '../lib/locate.mjs';
 import { checkKindOf, isReaderStatement } from '../lib/check-shapes.mjs';
 import { readMachineList, absentNote } from '../lib/machine-lists.mjs';
+import { liveSessions } from '../housekeeping/prune.mjs';
 import { testsSignals, digestSignals, formatSignals, agentsFromStream, batchesOf, batchRecordsOf, verificationSignals, formatVerification } from './signals.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -874,15 +875,19 @@ function renameInto(file, tmp, text) {
 function markCursor(vault, transcript) { mergeCursor(vault, { [cursorKey(transcript)]: fs.statSync(transcript).mtimeMs }); }
 
 /** Digest the transcripts changed since their last digest. */
-export function catchup({ vault, projectsDir = path.join(os.homedir(), '.claude', 'projects'), skip, days = 7, limit = 25, now = Date.now() } = {}) {
+/** Plan 104 S5: a transcript whose session is still live is skipped (its SessionEnd digests it), so the catch-up never races a
+ *  session that is writing it. `live`: the live session ids (default: the session registry's, none when it cannot be read). */
+export function catchup({ vault, projectsDir = path.join(os.homedir(), '.claude', 'projects'), skip, days = 7, limit = 25, now = Date.now(), live } = {}) {
   const cursor = readCursor(vault);
+  let liveIds = live;
+  if (!liveIds) { try { liveIds = liveSessions(os.homedir()) ?? new Set(); } catch { liveIds = new Set(); } }
   const since = now - days * 86400000;
   const todo = [];
   for (const p of isDir(projectsDir) ? fs.readdirSync(projectsDir) : []) {
     const dir = path.join(projectsDir, p);
     if (!isDir(dir)) continue;
     for (const f of fs.readdirSync(dir)) {
-      if (!f.endsWith('.jsonl') || (skip && f === `${skip}.jsonl`)) continue;
+      if (!f.endsWith('.jsonl') || (skip && f === `${skip}.jsonl`) || liveIds.has(f.slice(0, -'.jsonl'.length))) continue;
       const file = path.join(dir, f);
       let mtime; try { mtime = fs.statSync(file).mtimeMs; } catch { continue; }
       if (mtime >= since && !(cursor[cursorKey(file)] >= mtime)) todo.push({ file, mtime });

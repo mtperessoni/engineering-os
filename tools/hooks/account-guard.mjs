@@ -219,7 +219,8 @@ function shellVerdict(input, map) {
   return OK;
 }
 
-/** { block, reason } or { block: false } for one hook input. account: the Claude login, for the claude.ai connectors. */
+/** { block, reason } or { block: false } for one hook input. account: the Claude login, for the claude.ai connectors, or a
+ *  function that reads it; it is called only for a claude.ai connector, so no other call parses `.claude.json`. */
 export function verdict(input, { map, account, mapFile }) {
   const tool = String(input?.tool_name ?? '');
   const cwd = input?.cwd ?? process.cwd();
@@ -235,8 +236,9 @@ export function verdict(input, { map, account, mapFile }) {
   // A claude.ai connector is logged in as the Claude login itself: its context is the login's, whatever the map lists.
   if (server.startsWith('claude_ai_')) {
     const here = contextOf(cwd, map);
-    const login = loginContext(map, account, here);
-    if (here && login !== here) return { block: true, reason: MSG.connector(server, login, here, Boolean(account)) };
+    const who = typeof account === 'function' ? account() : account; // plan 104 S5: .claude.json is read only here
+    const login = loginContext(map, who, here);
+    if (here && login !== here) return { block: true, reason: MSG.connector(server, login, here, Boolean(who)) };
   } else {
     const owner = Object.entries(map.contexts ?? {}).find(([, c]) => (c.mcpServers ?? []).includes(server))?.[0];
     const here = owner ? contextOf(cwd, map) : null;
@@ -264,7 +266,7 @@ function main() {
     return 0;
   }
   try {
-    const v = verdict(input, { map, account: claudeAccount(), mapFile });
+    const v = verdict(input, { map, account: claudeAccount, mapFile });
     if (v.block) { process.stderr.write(`${v.reason}\n`); return 2; }
   } catch { /* fail open */ }
   return 0;

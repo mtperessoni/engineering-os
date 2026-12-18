@@ -381,3 +381,20 @@ test('no reason repeats a forbidden address, even when it is the identity expect
   const blocked = verdict(bash('git commit -m x', dir), ctx({ map: strict, account: FORBIDDEN }));
   assert.equal(blocked.block, true); assert.doesNotMatch(blocked.reason, /secret-corp/);
 });
+
+// Plan 104 S5: the Claude login (`.claude.json`, about 224 KB) is read only for a claude.ai connector, never on other calls.
+test('the login is read only for a claude.ai connector; the verdicts are the same with a reader as with a value', T, () => {
+  const acme = repo('https://bitbucket.example/acme/app.git', 'me@acme.example').dir;
+  let reads = 0;
+  const reader = () => { reads++; return 'me@home.example'; };
+  for (const input of [
+    { tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: acme },
+    { tool_name: 'Write', tool_input: { file_path: path.join(acme, 'a.txt'), content: 'x' }, cwd: acme },
+    { tool_name: 'mcp__playwright__browser_snapshot', tool_input: {}, cwd: acme },
+  ]) assert.equal(verdict(input, ctx({ account: reader })).block, false);
+  assert.equal(reads, 0, 'no read for a shell, a file tool or another MCP server');
+  const call = { tool_name: 'mcp__claude_ai_Atlassian__getIssue', tool_input: { key: 'ABC-1' }, cwd: acme };
+  assert.deepEqual(verdict(call, ctx({ account: reader })), verdict(call, ctx({ account: 'me@home.example' })));
+  assert.equal(reads, 1);
+  assert.equal(verdict(call, ctx({ account: () => null })).block, true, 'a login that cannot be read still blocks');
+});

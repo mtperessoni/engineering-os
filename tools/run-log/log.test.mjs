@@ -783,6 +783,16 @@ test('catchup: digests changed transcripts once, skips the given session, honour
   assert.equal(catchup({ vault: v2, projectsDir: root, days: 3650, limit: 1 }).digested, 1);
 });
 
+// Plan 104 S5: a live session's transcript is left to its own SessionEnd, so the catch-up never races its writes.
+test('catchup: skips the transcripts of live sessions and digests them once they end', T, () => {
+  const v = tmpVault();
+  const root = path.join(v, 'claude-projects');
+  tmpTranscript(path.join(root, 'C--work-shop'), 'sess-a', richSession());
+  tmpTranscript(path.join(root, 'C--work-shop'), 'sess-running', richSession());
+  assert.equal(catchup({ vault: v, projectsDir: root, days: 3650, live: new Set(['sess-running']) }).digested, 1);
+  assert.equal(catchup({ vault: v, projectsDir: root, days: 3650, live: new Set() }).digested, 1, 'the ended session is digested next time');
+});
+
 test('hook: SessionEnd digests the transcript; garbage input never throws and prints nothing', T, () => {
   const v = tmpVault();
   const f = tmpTranscript(path.join(v, 'tx'), 'sess-1234abcd-0000', richSession());

@@ -266,7 +266,7 @@ function sessionDirs(home, env) {
 
 /** The ids of the sessions whose process is alive, read from every registry folder; null when no .json session file is
  *  found anywhere or one cannot be read (a .key file alone is no registry: none provably gone). */
-function liveSessions(home, env = process.env) {
+export function liveSessions(home, env = process.env) {
   const ids = new Set();
   let found = false;
   for (const dir of sessionDirs(home, env)) {
