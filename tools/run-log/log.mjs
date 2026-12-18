@@ -34,7 +34,7 @@ import { loadProjects, resolveProject, inRepoResult } from '../which-lite.mjs';
 import { locateVault, ticketsDir as locateTicketsDir, parseRunName } from '../lib/locate.mjs';
 import { checkKindOf, isReaderStatement } from '../lib/check-shapes.mjs';
 import { readMachineList, absentNote } from '../lib/machine-lists.mjs';
-import { liveSessions } from '../housekeeping/prune.mjs';
+import { liveSessions } from '../lib/sessions.mjs';
 import { testsSignals, digestSignals, formatSignals, agentsFromStream, batchesOf, batchRecordsOf, verificationSignals, formatVerification } from './signals.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');

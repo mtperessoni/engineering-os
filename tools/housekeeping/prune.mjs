@@ -37,6 +37,10 @@ import { locateVault } from '../lib/locate.mjs';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { CORE_FILES } from '../run-state/layout.mjs';
 import { resolveDest, status as backupStatus } from '../vault/backup.mjs';
+import { liveSessions } from '../lib/sessions.mjs';
+
+// Plan 104 S5: liveSessions lives in tools/lib/sessions.mjs, which the team install ships (run-log reads it); kept exported here.
+export { liveSessions };
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const DAY = 86400000;
@@ -244,44 +248,6 @@ const treeSize = (dir) => files(dir).reduce((s, f) => s + (statOf(path.join(dir,
 
 /** Where a session registry (<pid>.json files) may sit: the harness's config folder (CLAUDE_CONFIG_DIR, with or without its
  *  home/ folder: an Orca profile keeps them under <profile>/home/sessions), then <home>/.claude/sessions and <home>/sessions. */
-function sessionDirs(home, env) {
-  const dirs = [];
-  const cfg = env?.CLAUDE_CONFIG_DIR;
-  if (cfg) {
-    dirs.push(path.join(cfg, 'sessions'), path.join(cfg, 'home', 'sessions'));
-    // Profiles sit side by side (<root>/<id>/home, or <root>/<id>): a live session of a sibling profile is read too (read only).
-    const own = path.resolve(cfg);
-    const profile = path.basename(own) === 'home' ? path.dirname(own) : own;
-    const root = path.dirname(profile);
-    for (const e of list(root)) {
-      if (!e.isDirectory()) continue;
-      const sib = path.join(root, e.name);
-      if (sib === profile) continue;
-      dirs.push(path.join(sib, 'sessions'), path.join(sib, 'home', 'sessions'));
-    }
-  }
-  dirs.push(path.join(home, '.claude', 'sessions'), path.join(home, 'sessions'));
-  return dirs;
-}
-
-/** The ids of the sessions whose process is alive, read from every registry folder; null when no .json session file is
- *  found anywhere or one cannot be read (a .key file alone is no registry: none provably gone). */
-export function liveSessions(home, env = process.env) {
-  const ids = new Set();
-  let found = false;
-  for (const dir of sessionDirs(home, env)) {
-    for (const e of list(dir)) {
-      if (!e.isFile() || !e.name.endsWith('.json')) continue;
-      found = true;
-      let s;
-      try { s = JSON.parse(fs.readFileSync(path.join(dir, e.name), 'utf8')); } catch { return null; }
-      const pid = Number(s?.pid ?? e.name.slice(0, -5));
-      if (s?.sessionId && Number.isInteger(pid) && pid > 0 && alive(pid)) ids.add(String(s.sessionId));
-    }
-  }
-  return found ? ids : null;
-}
-
 /** C4: old session scratchpads and dead browser tool output folders under the temp folder given (none when not given). */
 function tempItems({ temp, home, now, env }) {
   const items = [];
