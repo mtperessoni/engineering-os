@@ -65,7 +65,7 @@ A scope outside the active project is not audited and goes on the sheet ([R-PROJ
 ## Know-how
 
 - Read `references/method.md §1` when you set the scope, `references/method.md §2` when the checker runs, `references/method.md §3` when you choose the documents to read, `references/method.md §4` when you write the sheet, `references/method.md §5` when the owner answers an item A, B or D, and `references/method.md §6` when the run closes.
-- Read `references/judgment-checklist.md` before you judge the first document, and again when you score a document or set an item's priority.
+- Read `references/judgment-checklist.md` once, before you judge the first document, and keep it for every document you score and every item's priority.
 - Read `references/fix-patterns.md` before you propose the first fix, `assets/findings-sheet.md` and `shared/sheets.md` when you write the sheet, and `shared/redaction.md` before the first captured text.
 - Read `shared/final-message.md` when the run closes; `shared/exceptions.md` when the checker cannot run or a failure repeats.
 

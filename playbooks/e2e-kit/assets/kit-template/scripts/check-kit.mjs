@@ -102,9 +102,14 @@ const known = fs.existsSync(path.join(KIT, 'identities.ts'))
   ? new Set([...fs.readFileSync(path.join(KIT, 'identities.ts'), 'utf8').matchAll(/name: '([^']+)'/g)].map((m) => m[1]))
   : new Set();
 const broken = [];
+// Plan 104 S2: a ticket spec (specs/tickets/) is a run's own, often older than this check: its rule breaks are printed as harvest
+// items and never fail the check, so a harvest is not held by errors it did not make. The kept shelf (specs/regression/) still fails.
+const reported = [];
 for (const file of walk(path.join(KIT, 'specs'), (f) => /\.spec\.ts$/.test(f))) {
+  const out = inTickets(file) ? reported : broken;
   for (const [i, line] of fs.readFileSync(file, 'utf8').split(/\r?\n/).entries()) {
     const at = `${rel(file)}:${i + 1}`;
+    const broken = out;
     if (/\.nth\(/.test(line)) broken.push(`${at}: index locator (.nth): locate by role, label or the row's own text`);
     // Plan 071: what a spec written from a live exploration must not carry over.
     // A fixed-time wait of a run's own spec (specs/tickets/) is printed in step 5 for the harvest; one of the kept shelf fails.
@@ -156,6 +161,7 @@ const untracked = spawnSync('git', ['-C', KIT, 'ls-files', '--others', '--exclud
 for (const dir of new Set((untracked.stdout ?? '').split(/\r?\n/).filter(Boolean).map((f) => f.split('/').slice(0, 3).join('/')))) console.log(`harvest: ${dir}: ticket folder not tracked in the kit's git yet`);
 
 if (missing.length) console.error(`catalog names ${missing.length} thing(s) the kit does not have:\n${missing.join('\n')}`);
+for (const r of reported) console.log(`harvest: ${r} (a ticket spec: reported, never a failure)`);
 if (broken.length) console.error(`${broken.length} rule(s) broken in specs or docs:\n${broken.join('\n')}`);
 if (missing.length || broken.length) process.exit(1);
 console.log('catalog: every named spec, helper and page object exists; specs and docs keep the kit rules');

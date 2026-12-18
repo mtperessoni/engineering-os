@@ -315,7 +315,7 @@ export async function listBitbucket(repo, { base, user, token, fetchFn = fetch, 
 }
 
 /** One Bitbucket PR's activity, newest first, up to `pages` of 50. A refusal throws: the caller keeps what it had. */
-async function bbActivity(repo, number, { base, user, token, fetchFn, pages = 3 }) {
+export async function bbActivity(repo, number, { base, user, token, fetchFn, pages = 3 }) {
   let url = `${String(base).replace(/\/+$/, '')}/${repo}/pullrequests/${number}/activity?pagelen=50`;
   const out = [];
   for (let i = 0; url && i < pages; i++) {

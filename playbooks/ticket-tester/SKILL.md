@@ -48,11 +48,11 @@ Beside `shared/delivery-contract.md` §1:
 
 1. **Start:** the ticket, the subject commits, open the run (`node "$EOS_CORE/tools/run-state/ledger.mjs" new ticket-tester <key>`).
 2. **Plan:** the rows with their readings, the design source, the surface; the plan sheet. Stop and wait, unless `--hyper`.
-3. **Build and checks:** the build, lint, type check and the related tests at the subject SHA, each failure compared with the base.
+3. **Build and checks:** the build, lint, type check and the related tests at the subject SHA, each failure compared with the base. A green CI check for the same command at the same SHA stands for it; nothing is rerun for a result CI already established.
 4. **Prove:** the stack, each row red at the base and green at the tested SHA; a short hunt around the touched flows for what the change breaks, each Critical or High rerun at the base before it is attributed to the change.
 5. **Layout:** when a design source is bound, the touched screens compared with it by values, each difference a row the owner answers.
 6. **Verdict:** the final sheet: the verdict, each row's evidence, the findings with whether the change causes them, and each outward item (the ticket comment) on its own answer.
-7. **Fix (only when the owner picks findings):** a new delivery under `shared/delivery-contract.md`: go-ahead, a regression test red then green per finding, review, and the ticket re-proved at the fix HEAD.
+7. **Fix (only when the owner picks findings):** a new delivery under `shared/delivery-contract.md`: go-ahead, a regression test red then green per finding, review, and at the fix HEAD only the rows whose flow the fix diff reaches re-proved; the other rows keep their result.
 
 ## §5 Verdict
 

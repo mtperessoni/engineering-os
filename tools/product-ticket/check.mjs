@@ -13,6 +13,9 @@
 //   words [--max N]            body words, without headings, stamp, code, key: value and pointer lines (default max 440)
 //   cites <REQ-id> <prd path> [--max-run N]   the id and the PRD are named; no run of N+ words (default 15) is copied
 //   clean [--allow a,b] [--none]              git status shows only the allowed new files (default ticket.md); one commit
+//   all [<REQ-id> <prd path>] [--only a,b]    plan 104 S2: stamp, pointers, acs, openq and words in one call, repro when the
+//                              ticket has a Reproduction section, cites when a REQ id and a PRD path are given; --only reruns
+//                              the named checks (the ones that failed). One PASS or FAIL line per check, exit 1 when any fails
 // Prints PASS or FAIL with the reasons. Exit 0 on PASS, 1 on FAIL, 2 on a usage error.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -44,15 +47,22 @@ function gitOk(...args) {
     return false;
   }
 }
+// A check ends by throwing Done, so `all` can run several in one process; the single-check form exits with its code.
+class Done { constructor(code) { this.code = code; } }
+let current = check;
 function finish(failures, notes = []) {
   for (const note of notes) console.log(`  ${note}`);
   if (failures.length) {
-    console.log(`FAIL ${check}`);
+    console.log(`FAIL ${current}`);
     for (const f of failures) console.log(`  - ${f}`);
-    process.exit(1);
+    throw new Done(1);
   }
-  console.log(`PASS ${check}`);
-  process.exit(0);
+  console.log(`PASS ${current}`);
+  throw new Done(0);
+}
+function runCheck(name) {
+  current = name;
+  try { checks[name](); return 0; } catch (e) { if (e instanceof Done) return e.code; throw e; }
 }
 function readTicket() {
   if (!existsSync(ticketPath)) finish([`${ticketName} does not exist in ${repo}`]);
@@ -278,5 +288,19 @@ const checks = {
   },
 };
 
+if (check === 'all') {
+  const only = opt('only', '').split(',').filter(Boolean);
+  let names = ['stamp', 'pointers', 'acs', 'openq', 'words'];
+  if (existsSync(ticketPath) && /^#{1,6}\s+reproduction/im.test(readFileSync(ticketPath, 'utf8'))) names.push('repro');
+  if (positional.length >= 2) names.push('cites');
+  if (only.length) {
+    const unknown = only.filter((n) => !checks[n] || n === 'clean');
+    if (unknown.length) usage(`unknown check in --only: ${unknown.join(', ')}`);
+    names = only;
+  }
+  const failed = names.filter((n) => runCheck(n) !== 0);
+  console.log(failed.length ? `all: ${failed.length} of ${names.length} failed (${failed.join(', ')}); after fixing, rerun with --only ${failed.join(',')}` : `all: ${names.length} of ${names.length} passed`);
+  process.exit(failed.length ? 1 : 0);
+}
 if (!checks[check]) usage(`unknown check ${check}`);
-checks[check]();
+process.exit(runCheck(check));

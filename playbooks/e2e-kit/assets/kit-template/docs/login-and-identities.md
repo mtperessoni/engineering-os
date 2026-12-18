@@ -22,10 +22,10 @@ test('<a second role> sees …', async ({ asIdentity }) => {
 
 - `login rejected for <ENV_VAR>`: the app refused the credential. It is a blocker for the owner, never retried and never replaced by another account or role.
 - `missing env var <NAME>`: the variable is not set in this process; the project's `environment.md` (Test identities and roles) names it.
-- The login form changed: adapt `adapter.signIn` ([capabilities/sign-in.md](capabilities/sign-in.md)) through a harvest, then `npm run check` and the smoke twice.
+- The login form changed: adapt `adapter.signIn` ([capabilities/sign-in.md](capabilities/sign-in.md)) through a harvest, then `npm run check` and the smoke; the next run's report shows the login `reused`.
 - `TENANT_NOT_REACHED`: the identity signed in but cannot reach its `home` tenant. That is a scope problem, so check `environment.md`, Identities ([capabilities/tenant.md](capabilities/tenant.md)).
 - A value kept in `sessionStorage` (a selected tenant, a token the app stores nowhere else) is not saved by Playwright: the kit keeps the keys `E2E_SESSION_KEYS` names beside the login and restores them once per tab (`support/page-prep.ts`). A key the area's file does not name yet goes in the run's report, and the run's Kit retro adds it at Finish.
 
 ## Adding an identity
 
-Add it to the map first (`environment.md`, Test identities and roles, env-var names only), then to `identities.ts` with its role and `home` (tenant or property it lands on), then run the smoke twice: the second run reports it `reused`. Its `passEnv` names the password with `PASS`, `PASSWORD` or `PWD` as a whole `_`-separated word (`E2E_PASS_ADMIN`, `QA_ADMIN_PWD`): the scrub reporter and `npm run run` redact the values of those variables only (`support/scrub.mjs`), so a password under another name would stay in the output.
+Add it to the map first (`environment.md`, Test identities and roles, env-var names only), then to `identities.ts` with its role and `home` (tenant or property it lands on), then run the smoke; the next run's report shows it `reused`. Its `passEnv` names the password with `PASS`, `PASSWORD` or `PWD` as a whole `_`-separated word (`E2E_PASS_ADMIN`, `QA_ADMIN_PWD`): the scrub reporter and `npm run run` redact the values of those variables only (`support/scrub.mjs`), so a password under another name would stay in the output.

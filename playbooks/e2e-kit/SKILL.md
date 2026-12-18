@@ -21,7 +21,7 @@ metadata:
 
 ## Done when
 
-- **Build and harvest.** `npm run check` passes (types; which capabilities are adapted; every name the area files give exists and `catalog.md` is current; no index locator, unknown identity or template placeholder). The smoke passes twice against the target, and in the second run's JSON report every `login:<name>` annotation is `reused`. Each area on the G-KIT sheet has a behaviour spec in `specs/regression/<area>/` green on its target, or stays in quarantine with its one-line reason. The flow coverage meets what the sheet promised (`references/harvest.md` §5). `e2e_kit` is bound in `project.yaml` (`shared/workspace.md` §2b), and the kit's commit carries its `harvest-log.md` line. For a tracked suite: the catalog and the binding, nothing else.
+- **Build and harvest.** `npm run check` passes (types; which capabilities are adapted; every name the area files give exists and `catalog.md` is current; no index locator, unknown identity or template placeholder). The smoke passes against the target, and in the JSON report of the run that follows it (the promotion) every `login:<name>` annotation is `reused`. Each area on the G-KIT sheet has a behaviour spec in `specs/regression/<area>/` green on its target, or stays in quarantine with its one-line reason. The flow coverage meets what the sheet promised (`references/harvest.md` §5). `e2e_kit` is bound in `project.yaml` (`shared/workspace.md` §2b), and the kit's commit carries its `harvest-log.md` line. For a tracked suite: the catalog and the binding, nothing else.
 - **Doctor.** One line per identity and per area: green, or the failure in one line (login, selector, data, environment); nothing in the kit changed.
 - **Every exit** (done, stopped at G-KIT, at a blocker or by the owner): the run note (`--subject e2e-kit`) with what is left.
 
@@ -45,7 +45,7 @@ metadata:
 ## Stops
 
 - **G-KIT (go-ahead).** The decision sheet with the kit's items (`assets/g-kit-sheet.md`), closed options by default, so one reply settles it. It ignores `--hyper` (`shared/hyper.md` §1).
-- **Order.** Nothing is scaffolded, installed or written before the G-KIT yes, because the owner sees the plan first, and nothing is bound or committed before the smoke passes twice, because a kit that does not run must not be bound (the steps: `references/modes.md` §2, read when the run starts).
+- **Order.** Nothing is scaffolded, installed or written before the G-KIT yes, because the owner sees the plan first, and nothing is bound or committed before the smoke passes and the next run shows the logins reused, because a kit that does not run must not be bound (the steps: `references/modes.md` §2, read when the run starts).
 - The kit's commit is no ship stop: it never leaves the machine, and its gates are the Done when checks. A kit retro runs only when the owner asks for it or invokes `/e2e-kit` with it; no delivery run owes one.
 - **Checks.** This skill's own checks follow `shared/delivery-contract.md` §3 and §4: at most 2 review rounds, no rerun of a result already established at the same state, no suite after each round, the base compared only when a check fails.
 - Ask at once when a login is rejected (the setup fails by env-var name, never retried) or the map lacks an identity or environment the sheet needs.

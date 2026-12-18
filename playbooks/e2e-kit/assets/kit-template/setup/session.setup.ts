@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import { test as setup } from '@playwright/test';
 import { identity } from '../identities';
 import { ensureState, isFresh } from '../support/session';
-import { mcpInitPath, mcpInitScript, prepareContext } from '../support/page-prep';
+import { mcpInitPath, mcpInitScript } from '../support/page-prep';
 import { verifyHome } from '../capabilities/tenant';
-import { BASE_URL, statePath } from '../support/env';
+import { statePath } from '../support/env';
 
 const NAME = process.env.E2E_SESSION_IDENTITY ?? '';
 
@@ -18,17 +18,7 @@ setup(`session for the browser tool: ${NAME}`, async ({ browser }) => {
   // The login annotation comes before the sign-in, so the scrub drops this test's trace even when the sign-in throws
   // (a fresh file can still be rejected and signed in again, so it is never marked `reused` here).
   setup.info().annotations.push({ type: 'login', description: before ? 'checked a fresh saved login' : 'signed in' });
-  const { file } = await ensureState(browser, who.name);
-  if (who.home !== undefined) {
-    const context = await browser.newContext({ baseURL: BASE_URL, storageState: file });
-    try {
-      await prepareContext(context, file);
-      const page = await context.newPage();
-      await page.goto('/');
-      await verifyHome(page, who);
-    } finally {
-      await context.close();
-    }
-  }
+  // The home tenant check runs in the page ensureState already opens (plan 104 S2).
+  const { file } = await ensureState(browser, who.name, who.home === undefined ? undefined : (page) => verifyHome(page, who));
   fs.writeFileSync(mcpInitPath(file), mcpInitScript(file));
 });

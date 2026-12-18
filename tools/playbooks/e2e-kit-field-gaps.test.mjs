@@ -121,16 +121,34 @@ test('how-to recipes are part of the kit: one shape, routed from the README, nam
   assert.match(tmpl('areas/sample.md'), /^## Data$/m);
 });
 
-function lintKit(spec) {
+// Plan 104 S2: the refusals are pinned on the kept shelf (specs/regression/); a ticket spec's breaks are reported, never a failure.
+function lintKit(spec, folder = ['specs', 'regression', 'area']) {
   const kit = tmpKit('e2e-kit-lint-');
   fs.mkdirSync(path.join(kit, 'scripts'));
-  fs.mkdirSync(path.join(kit, 'specs', 'tickets', 'K-1'), { recursive: true });
+  fs.mkdirSync(path.join(kit, ...folder), { recursive: true });
   fs.copyFileSync(path.join(TEMPLATE, 'scripts', 'check-kit.mjs'), path.join(kit, 'scripts', 'check-kit.mjs'));
   fs.copyFileSync(path.join(TEMPLATE, 'identities.ts'), path.join(kit, 'identities.ts'));
   fs.writeFileSync(path.join(kit, 'catalog.md'), '# Catalog\n');
-  fs.writeFileSync(path.join(kit, 'specs', 'tickets', 'K-1', 'a.spec.ts'), spec);
+  fs.writeFileSync(path.join(kit, ...folder, 'a.spec.ts'), spec);
   return kit;
 }
+
+test('check-kit reports an old ticket spec\'s rule breaks as harvest items and does not fail on them', T, () => {
+  const kit = lintKit("IDENTITIES.push({ name: 'ghost' });\nawait page.getByRole('row').nth(2).click();\nawait page.waitForLoadState('networkidle');\n", ['specs', 'tickets', 'K-1']);
+  try {
+    const r = node([path.join(kit, 'scripts', 'check-kit.mjs')]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /harvest: specs[\\/]tickets[\\/]K-1[\\/]a\.spec\.ts:2: index locator/);
+    assert.match(r.stdout, /harvest: specs[\\/]tickets[\\/]K-1[\\/]a\.spec\.ts:1: registers an identity/);
+    assert.match(r.stdout, /harvest: .*a\.spec\.ts:3: network idle/);
+  } finally {
+    fs.rmSync(kit, { recursive: true, force: true });
+  }
+});
+
+test('the kit type check leaves the ticket specs out (they are reported by check-kit, never gating)', T, () => {
+  assert.deepEqual(JSON.parse(tmpl('tsconfig.json')).exclude, ['node_modules', 'specs/tickets']);
+});
 
 test('check-kit refuses index locators, a spec that registers or uses an unknown identity, and a template placeholder left behind', T, () => {
   const bad = lintKit("IDENTITIES.push({ name: 'ghost' });\nconst o = await asIdentity('ghost');\nawait page.getByRole('row').nth(2).click();\n");
