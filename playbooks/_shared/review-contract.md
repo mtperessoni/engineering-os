@@ -12,11 +12,11 @@ Read when: a run of pr-review, doc-audit or run-audit starts. It is the whole co
 
 ## 2. Records
 
-- Open with `ledger.mjs new <playbook> <subject>`; a `step` line per item of the Default flow (id `P<n>`, so the cockpit places it) rides in the shell call that ends the previous one. Batch the rest (plan 101): one `ledger.mjs append <run> --batch` call at each owner stop writes the sheet as a `file` block with its waiting gate, and one call after the answer writes the `answer` and the passing gate.
+- Open with `node "$EOS_CORE/tools/run-state/ledger.mjs" new <playbook> <subject>`; a `step` line per item of the Default flow (id `P<n>`, so the cockpit places it) rides in the shell call that ends the previous one. Batch the rest (plan 101): one `node "$EOS_CORE/tools/run-state/ledger.mjs" append <run> --batch` call at each owner stop writes the sheet as a `file` block with its waiting gate, and one call after the answer writes the `answer` and the passing gate.
 - **Gate IDs the cockpit and tools key on** (`tools/cockpit/progress.mjs`, `GATE_MILESTONES`), kept as they are: pr-review `G3.1` (the review sheet) and `G4.1` (posting); doc-audit `G3.1` (the findings sheet) and `G5.1` (the recheck). Every other gate, step and evidence ID is free text or absent; no finding or fact needs an ID of its own.
 - Each fact on a sheet or message ends with `(confirmed)` or `(probable)` (`shared/sheets.md`, Labels). Redaction: `shared/redaction.md`. Raw command output goes to a file under `<tmp>/eos/<run>/`, and only counts and failures come back.
-- A side effect (a post, a push, a commit) gets its `side_effect` line in the call that does it; `ledger.mjs outward <run> <action> <target>` before the act says whether it was already done and answered (`shared/outward.md` §5).
-- The run ends with `ledger.mjs close <run> <status> --final <file>` (`shared/dod.md` §1): one call, no hand-written closing line.
+- A side effect (a post, a push, a commit) gets its `side_effect` line in the call that does it; `node "$EOS_CORE/tools/run-state/ledger.mjs" outward <run> <action> <target>` before the act says whether it was already done and answered (`shared/outward.md` §5).
+- The run ends with `node "$EOS_CORE/tools/run-state/ledger.mjs" close <run> <status> --final <file>`: one call writes `final-message.md`, `report.md` when the run has none, the closing line and the run note, prints validate's findings as warnings and the records sync command, which you run as printed. No `shared/dod.md` read, no separate validate or report batch, no hand-written DoD table.
 
 ## 3. Loop brake
 

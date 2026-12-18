@@ -75,7 +75,7 @@ A plan with its coverage check and sheet, the foundation, waves with their accep
 
 ## Finish
 
-The run note with the product's slug as subject, `partial` while a later stage is left. Progress line: `shared/run-contract.md` §6, subject `product`, the stage as its phase. A product keeps no run folder; one a run opens is batched per owner stop and closed with `ledger.mjs close` (`shared/delivery-contract.md` §4, Records).
+The run note with the product's slug as subject, `partial` while a later stage is left: `node "$EOS_CORE/tools/run-log/log.mjs" note --result <ok|partial> --subject <product slug> --title "<stage>" --did "<one line>"`. Progress line: `shared/run-contract.md` §6, subject `product`, the stage as its phase. A product keeps no run folder; one a run opens is batched per owner stop and closed with `node "$EOS_CORE/tools/run-state/ledger.mjs" close` (`shared/delivery-contract.md` §4, Records).
 
 ## Know-how
 

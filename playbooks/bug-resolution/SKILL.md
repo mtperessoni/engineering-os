@@ -51,7 +51,7 @@ Beside `shared/delivery-contract.md` §1:
 
 ## Default flow
 
-1. **Start:** read the ticket and its comments, open the run (`ledger.mjs new bug-resolution <key>`), and ask at once for any input only the owner can give (an identity, an environment, an unclear step).
+1. **Start:** read the ticket and its comments, open the run (`node "$EOS_CORE/tools/run-state/ledger.mjs" new bug-resolution <key>`), and ask at once for any input only the owner can give (an identity, an environment, an unclear step).
 2. **Reproduce:** an e2e test that fails at the base for the reported reason (how is yours; `shared/browser-testing.md` holds the limits). Delegate it when it is noisy.
 3. **Diagnose:** the cause, the evidence that discriminates it, and the fix options with their cost; the structural option when the surface is open. Another team's cause goes to a handoff sheet instead of a fix.
 4. **Go-ahead:** the sheet of `shared/delivery-contract.md` §5. Stop and wait, unless `--hyper`.

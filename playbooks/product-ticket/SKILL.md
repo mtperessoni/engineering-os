@@ -51,7 +51,7 @@ It ignores `--hyper` (`shared/hyper.md` §1).
 
 Verify before you draft, and publish only after the quality gate and the owner's yes: Dedup, Recon and Clarify come before the Draft because every consumer acts on what the draft states, and the gate and the yes come before Publish because a published ticket reaches other people.
 - The tracker is the `tracker` binding (in `<project_file>`, which `node "$EOS_CORE/tools/which-lite.mjs"` prints). None bound, or "no tracker": draft only, no Dedup and no Publish, and the sheet is the hand-back.
-- Publish with the context's own account ([R-ACCT-01]): one Markdown body with the fixed H2 sections plus the native fields the tracker reference maps; then the run note, with the new ticket key as subject.
+- Publish with the context's own account ([R-ACCT-01]): one Markdown body with the fixed H2 sections plus the native fields the tracker reference maps; then the run note, with the new ticket key as subject: `node "$EOS_CORE/tools/run-log/log.mjs" note --result ok --subject <ticket key> --title "<ticket title>"`.
 
 ## Know-how
 

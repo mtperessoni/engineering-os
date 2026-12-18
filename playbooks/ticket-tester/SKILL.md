@@ -46,7 +46,7 @@ Beside `shared/delivery-contract.md` §1:
 
 ## Default flow
 
-1. **Start:** the ticket, the subject commits, open the run (`ledger.mjs new ticket-tester <key>`).
+1. **Start:** the ticket, the subject commits, open the run (`node "$EOS_CORE/tools/run-state/ledger.mjs" new ticket-tester <key>`).
 2. **Plan:** the rows with their readings, the design source, the surface; the plan sheet. Stop and wait, unless `--hyper`.
 3. **Build and checks:** the build, lint, type check and the related tests at the subject SHA, each failure compared with the base.
 4. **Prove:** the stack, each row red at the base and green at the tested SHA; a short hunt around the touched flows for what the change breaks, each Critical or High rerun at the base before it is attributed to the change.

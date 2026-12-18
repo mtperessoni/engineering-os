@@ -1,5 +1,5 @@
 # Run state: the current status of one run, nothing else (run contract §4). Copied to <run>/state.yaml at
-# creation and kept current as the run moves: ledger.mjs append writes next, progress, updated, elapsed_min
+# creation and kept current as the run moves: tools/run-state/ledger.mjs append writes next, progress, updated, elapsed_min
 # and handoff.do_not_redo from the ledger; the other keys are rewritten by hand in the turn they change. Every past event (steps, gates, answers, side effects,
 # evidence, processes, review rounds, baselines, learning) goes to <run>/ledger.jsonl through
 # node "$EOS_CORE/tools/run-state/ledger.mjs", never into this file.
@@ -10,7 +10,7 @@
 
 playbook: "<playbook>"            # bug-resolution | feature-development | pr-review | pr-feedback | doc-audit
 subject: "<subject>"              # ticket key, title slug, or pr-<repo>-<n> (contract §4)
-run: r1                           # the folder's name (<playbook>-<yyyymmdd>-<4 hex>); an old <playbook>-r<N> folder keeps r<N>. `ledger.mjs new` writes it
+run: r1                           # the folder's name (<playbook>-<yyyymmdd>-<4 hex>); an old <playbook>-r<N> folder keeps r<N>. `tools/run-state/ledger.mjs new` writes it
 previous: ~                       # folder name of the latest earlier run of this playbook and subject by `started`, or ~
 project: "<project id>"
 layout: 2                         # run folder layout (contract §4, Layout); a run without it is checked as pre-contract
@@ -21,7 +21,7 @@ started: "<ISO 8601>"
 updated: "<ISO 8601>"
 estimate_min: ~                   # the approved estimate
 elapsed_min: 0                    # minutes on the run's clock, at the last append (contract §6a)
-stop_at_min: ~                    # integer, stamped by ledger.mjs append from the estimate (contract §6a)
+stop_at_min: ~                    # integer, stamped by tools/run-state/ledger.mjs append from the estimate (contract §6a)
 slice: ~                          # "<n>/<m>" on a sliced route
 session: 1
 progress: ~                       # the last progress line (contract §6), quoted
@@ -36,7 +36,7 @@ repos:                            # one key per repository of the run, as in pro
 
 handoff:                          # written before a context checkpoint and before any stop
   resume_at: ~                    # step ID
-  do_not_redo: []                 # step and passing gate IDs, derived from the ledger by ledger.mjs append (never next)
+  do_not_redo: []                 # step and passing gate IDs, derived from the ledger by tools/run-state/ledger.mjs append (never next)
   decisions: []                   # one quoted line each, not to revisit
   open: []                        # open question and blocker IDs, with the sheet that asked them
   read_first: []                  # at most 5 paths

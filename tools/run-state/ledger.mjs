@@ -48,7 +48,7 @@ import { execFileSync } from 'node:child_process';
 import { parse } from '../lib/yaml-subset.mjs';
 import { parseRunName, newRunName, previousRun, runsDir, locateVault } from '../lib/locate.mjs';
 import { resolveFor, locateCheckouts } from '../which-lite.mjs';
-import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
+import { CITABLE_DIRS, CITABLE_FILES, CLOSED, LAYOUT_VERSION, layoutErrors } from './layout.mjs';
 import { refutedCitations, uncitedEvidence, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { appendNote, short } from '../run-log/log.mjs'; // plan 103 S5: `close` writes the run note; log.mjs imports CREDENTIAL back, used only inside functions
 import { runDefaults } from './defaults.mjs';
@@ -892,6 +892,32 @@ export function syncState(run, objs, opts = {}) {
   }
 }
 
+/** Plan 104 S1 (EFF-37): a field of form only is defaulted with a warning on a new line, never refused: a side_effect's missing
+ *  host_id is written "none", a gate's missing evidence "none cited", an evidence kind outside the list is dropped (the line is
+ *  plain evidence). The target keys of commit, push and PR stay refused (outwardCheck and has read them). */
+export function defaultFormFields(kind, entry, soft = []) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+  if (kind === 'side_effect' && !Object.hasOwn(entry, 'host_id')) {
+    soft.push({ check: 'fields', problem: 'side_effect: no host_id; written as "none" (give the id the host returned when there is one)' });
+    entry = { ...entry, host_id: 'none' };
+  }
+  if (kind === 'gate' && !Object.hasOwn(entry, 'evidence')) {
+    soft.push({ check: 'fields', problem: 'gate: no evidence; written as "none cited"' });
+    entry = { ...entry, evidence: 'none cited' };
+  }
+  if (kind === 'evidence') {
+    if (Object.hasOwn(entry, 'kind') && entry.kind !== 'evidence' && !EVIDENCE_KINDS.includes(entry.kind)) {
+      soft.push({ check: 'fields', problem: `evidence: kind ${JSON.stringify(entry.kind)} is not one of ${EVIDENCE_KINDS.join(', ')}; written as plain evidence` });
+      const { kind: _k, ...rest } = entry; entry = rest;
+    }
+    if (Object.hasOwn(entry, 'evidence_kind') && !EVIDENCE_KINDS.includes(entry.evidence_kind)) {
+      soft.push({ check: 'fields', problem: `evidence: evidence_kind ${JSON.stringify(entry.evidence_kind)} is not one of ${EVIDENCE_KINDS.join(', ')}; dropped` });
+      const { evidence_kind: _k, ...rest } = entry; entry = rest;
+    }
+  }
+  return entry;
+}
+
 function prepare(run, kind, entry, session, soft = []) {
   // An artifact without sha256 gets the file's own hash; the file must be there and inside the run first.
   if (kind === 'artifact' && entry && typeof entry === 'object' && !Object.hasOwn(entry, 'sha256') && typeof entry.path === 'string' && !artifactPathErrors(entry.path).length) {
@@ -912,6 +938,7 @@ function prepare(run, kind, entry, session, soft = []) {
   if (kind === 'learning') soft.push({ check: 'learning', problem: 'learning lines are legacy (plan 069): a lesson candidate goes to the run note, `log.mjs note --candidate`' });
   if (kind === 'gate' && entry?.result === 'fail' && !(typeof entry.summary === 'string' && entry.summary.trim())) soft.push({ check: 'summary', problem: 'gate: a failed gate needs a summary saying why (plan 069), so an audit sees where the run stopped' });
   for (const problem of entryWarnings(kind, entry)) soft.push({ check: 'fields', problem });
+  entry = defaultFormFields(kind, entry, soft);
   const errs = checkEntry(kind, entry);
   if (!errs.length && kind === 'artifact') {
     let a;
@@ -988,6 +1015,29 @@ function writeRunNote(dir, status, text, session, { candidate, left } = {}) {
     });
     return { line: `run note: ${file}`, wrote: true };
   } catch (e) { return { line: `run note: skipped (${e.message})`, wrote: false }; }
+}
+
+/** Plan 104 S1: the records sync of shared/dod.md §1 step 5, named by `close` as the one command left (never run by it: an in-repo
+ *  push needs the owner's word, a Vault push needs project.yaml's remote: allowed). A Vault run is <vault>/projects/<id>/tickets/...;
+ *  an evaluation run (the `fixture` project, or no project folder) syncs nothing. */
+export function recordsSyncLine(dir) {
+  const real = path.resolve(dir);
+  const tickets = path.dirname(path.dirname(path.dirname(real)));
+  const core = path.resolve(import.meta.dirname, '..', '..').split(path.sep).join('/');
+  const rel = real.split(path.sep).join('/');
+  if (path.basename(tickets) === 'tickets') {
+    const project = path.dirname(tickets);
+    if (path.basename(project) === 'fixture') return 'records sync: none (an evaluation run)';
+    if (path.basename(path.dirname(project)) === 'projects') {
+      let yaml = ''; try { yaml = fs.readFileSync(path.join(project, 'project.yaml'), 'utf8'); } catch { /* none */ }
+      if (/^\s*sensitivity:\s*"?restricted/m.test(yaml)) return 'records sync: none (a restricted project)';
+      if (!/^\s*remote:\s*"?allowed"?\s*(#.*)?$/m.test(yaml)) return 'records sync: none (the project keeps its runs on this machine)';
+      const vault = path.dirname(path.dirname(project)).split(path.sep).join('/');
+      return `records sync: node "${core}/tools/vault-sync.mjs" --vault "${vault}" --paths "${rel}" --message-file "${rel}/work/sync-message.txt" --push`;
+    }
+  }
+  if (rel.includes('/eos-artifacts/')) return `records sync: node "${core}/tools/artifacts/sync.mjs" sync "${rel}" (add --push only when the owner asked for it)`;
+  return 'records sync: none (the run is not in a project folder)';
 }
 
 /** Plan 103 S5 (review): the run's metrics line, written as `log.mjs note` writes it (collect.mjs deriveRun, <project>/metrics/runs/<yyyy-mm>.jsonl),
@@ -1189,7 +1239,38 @@ function setKey(text, key, value) {
 /** Create a run (plan 070 D6, D8, run contract §4): the folder <artifacts>/<subject>/runs/<playbook>-<yyyymmdd>-<4 hex>
  *  with its state.yaml from the template. The artifacts root comes from the resolver, so the same call serves a Vault
  *  project and an in-repo one. An open run of the playbook and subject is returned as { open }, never a second run.
- *  Returns { run, name, previous, id, mode } or { open }. */
+ *  Returns { run, name, previous, id, mode, abandoned } or { open }. Plan 104 S1: an open run that is stale (staleReason) is
+ *  closed abandoned and listed in `abandoned`, and a fresh run starts; only a live one is returned as { open }. */
+export const STALE_DAYS = 7;
+
+/** Plan 104 S1: why an open run is stale, or null when it is live: its newest activity (the last ledger line, else state.yaml's
+ *  updated or started) is older than STALE_DAYS, or it was written under an older run layout (an older contract). */
+export function staleReason(dir, st, now = new Date()) {
+  if (st.layout !== LAYOUT_VERSION) return `it was written under an older run contract (layout ${st.layout ?? 'none'})`;
+  let last = Date.parse(st.updated ?? st.started ?? '');
+  try {
+    const tail = fs.readFileSync(path.join(dir, LEDGER), 'utf8').trimEnd().split('\n').at(-1);
+    const ts = Date.parse(JSON.parse(tail).ts);
+    if (Number.isFinite(ts) && !(ts <= last)) last = ts;
+  } catch { /* no ledger: state.yaml's times */ }
+  if (!Number.isFinite(last)) return 'it records no time';
+  const days = (now.getTime() - last) / 86400000;
+  return days > STALE_DAYS ? `it has been idle ${Math.floor(days)} days (over ${STALE_DAYS})` : null;
+}
+
+/** Plan 104 S1: closes a stale open run as abandoned with a closing step line that says why. Written directly, without the
+ *  append checks (an old run may not meet today's); state.yaml gets status, next and updated. */
+function abandonStale(dir, reason, now = new Date()) {
+  const file = path.join(dir, LEDGER);
+  let pre = '';
+  try { const t = fs.readFileSync(file, 'utf8'); if (t && !t.endsWith('\n')) pre = '\n'; } catch { /* no ledger yet */ }
+  fs.appendFileSync(file, `${pre}${JSON.stringify({ ts: now.toISOString(), kind: 'step', step: 'F', result: `closed abandoned by ledger.mjs new: ${reason}`, next: 'END' })}\n`);
+  let text = fs.readFileSync(path.join(dir, STATE), 'utf8');
+  text = setKey(text, 'status', 'abandoned');
+  for (const [k, v] of [['next', 'END'], ['updated', quoted(now.toISOString())]]) { try { text = setKey(text, k, v); } catch { /* an old state without the key */ } }
+  fs.writeFileSync(path.join(dir, STATE), text);
+}
+
 export function newRun({ playbook, subject, cwd = process.cwd(), hint, vault, now = new Date() }) {
   if (!/^[a-z][a-z0-9-]*$/.test(String(playbook))) throw new Error('playbook must be lower-case letters, digits and dashes');
   if (!SUBJECT_OK(subject)) throw new Error('subject must be a ticket key, a slug or pr-<repo>-<n>: no path separator or reserved character');
@@ -1200,13 +1281,17 @@ export function newRun({ playbook, subject, cwd = process.cwd(), hint, vault, no
   const existing = fs.existsSync(runs) ? fs.readdirSync(runs, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
   // In-repo, the artifacts branch carries other developers' runs: their open runs are data (D9), never a run to resume.
   const me = res.mode === 'in-repo' ? deriveActor({}, cwd) : '';
-  for (const n of existing) { // re-entry (run contract §4): an open run of this playbook is resumed, not duplicated
+  const abandoned = [];
+  for (const n of existing) { // re-entry (run contract §4): a live open run of this playbook is resumed, not duplicated
     if (parseRunName(n)?.playbook !== playbook) continue;
-    try {
-      const st = parse(fs.readFileSync(path.join(runs, n, STATE), 'utf8'));
-      if (me && typeof st.actor === 'string' && st.actor && st.actor !== me) continue;
-      if (!CLOSED.includes(st.status)) return { open: path.join(runs, n).replace(/\\/g, '/'), name: n };
-    } catch { /* no readable state: not a run to resume */ }
+    let st;
+    try { st = parse(fs.readFileSync(path.join(runs, n, STATE), 'utf8')); } catch { continue; /* no readable state: not a run to resume */ }
+    if (me && typeof st.actor === 'string' && st.actor && st.actor !== me) continue;
+    if (CLOSED.includes(st.status)) continue;
+    const stale = staleReason(path.join(runs, n), st, now); // plan 104 S1: a stale open run is closed, never a reason to stop
+    if (!stale) return { open: path.join(runs, n).replace(/\\/g, '/'), name: n };
+    abandonStale(path.join(runs, n), stale, now);
+    abandoned.push(`${n}: ${stale}`);
   }
   const started = now.toISOString();
   const name = newRunName(playbook, { now, taken: new Set(existing) });
@@ -1219,7 +1304,7 @@ export function newRun({ playbook, subject, cwd = process.cwd(), hint, vault, no
   const dir = path.join(runs, name);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, STATE), text, { flag: 'wx' });
-  return { run: dir.replace(/\\/g, '/'), name, previous, id: res.id, mode: res.mode };
+  return { run: dir.replace(/\\/g, '/'), name, previous, id: res.id, mode: res.mode, abandoned };
 }
 
 // Plan 081 F3: the main-checkout record of a bug-resolution run (p0-start step 5), written by the tool. The first call is
@@ -1431,7 +1516,8 @@ function mainNew(playbook, subject, rest) {
   let vault = opt('--vault');
   if (!vault) vault = locateVault({ env: process.env, core: path.resolve(import.meta.dirname, '..', '..') }).vault;
   const r = newRun({ playbook, subject, cwd, hint: opt('--hint'), vault: vault ? path.resolve(vault) : undefined, now: opt('--now') ? new Date(opt('--now')) : new Date() });
-  if (r.open) { console.log(`open: ${r.open}`); console.log('an open run of this playbook and subject exists: resume it (shared/resume.md), never start a second'); return 1; }
+  if (r.open) { console.log(`open: ${r.open}`); console.log(`a live open run of this playbook and subject exists (active in the last ${STALE_DAYS} days, current contract): resume it (shared/resume.md), never start a second`); return 1; }
+  for (const a of r.abandoned ?? []) console.log(`abandoned: ${a}`);
   console.log(`run: ${r.run}\nprevious: ${r.previous ?? '~'}\nproject: ${r.id}\nmode: ${r.mode}`);
   // plan 103 S5: the field median the estimate starts from (shared/estimating.md §2), so no separate scan; offline, never a failure
   let med = null; try { med = medianEstimate(r.run, playbook); } catch { /* no data: none */ }
@@ -1554,9 +1640,10 @@ function main(argv) {
       const note = writeRunNote(dir, status, text, process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, extra);
       console.log(note.line);
       if (note.wrote) writeRunMetrics(dir); // async import: the process ends when it settles
-      const errs = validateRun(dir);
-      for (const e of errs) console.error(e);
-      return errs.length ? 1 : 0;
+      // plan 104 S1: the run is closed; what validate still finds is reported, never a failure of the close
+      for (const e of validateRun(dir)) console.log(`warning: ${e}`);
+      console.log(recordsSyncLine(dir));
+      return 0;
     }
     if (cmd === 'open') {
       if (!run) { console.error(USAGE); return 2; }

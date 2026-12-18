@@ -18,8 +18,8 @@ test('the review contract has its five sections and points at the delivery contr
   for (const h of ['## 1. Boundaries', '## 2. Records', '## 3. Loop brake', '## 4. What you decide', '## 5. Stops']) assert.ok(c.includes(h), h);
   assert.match(section(c.replace(/^## (\d)\. /gm, '## '), 'Loop brake'), /`shared\/delivery-contract\.md` §3/);
   assert.match(c, /`shared\/delivery-contract\.md` §1 items 1, 6, 7, 8, 9 and 10/);
-  assert.match(c, /`ledger\.mjs close <run> <status> --final <file>`/);
-  assert.match(c, /one `ledger\.mjs append <run> --batch` call/);
+  assert.match(c, /ledger\.mjs" close <run> <status> --final <file>`/);
+  assert.match(c, /one `node "\$EOS_CORE\/tools\/run-state\/ledger\.mjs" append <run> --batch` call/);
 });
 
 test('the gate IDs the cockpit keys on are named in the contract, and each exists in GATE_MILESTONES', () => {

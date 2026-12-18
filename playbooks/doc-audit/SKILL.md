@@ -52,13 +52,13 @@ Beside `shared/review-contract.md` §1:
 
 ## Default flow
 
-1. **Scope:** the project, the run (`ledger.mjs new doc-audit <slug of the scope>`), `intake.md` with the scope as asked or defaulted. The request is the yes for a read-only audit ([R-SCOPE-01]): steps 1 to 4 edit nothing.
+1. **Scope:** the project, the run (`node "$EOS_CORE/tools/run-state/ledger.mjs" new doc-audit <slug of the scope>`), `intake.md` with the scope as asked or defaulted. The request is the yes for a read-only audit ([R-SCOPE-01]): steps 1 to 4 edit nothing.
 2. **Mechanical pass:** the checker over the scope, the working-tree term check, every error and warn finding triaged `true`, `false positive` or `intended`.
 3. **Judgment pass:** each chosen document read in full against the judgment checklist, its error-severity failures confirmed by a second reader.
 4. **Sheet (G3.1):** `sheets/findings.md`, one item per fix, every judgment failure on an item or a No-fix row; written in one batch with the waiting gate, printed, then stop. Each answer is the yes for that item's fix, and the commit choice is the ship item. Ask at once when the term list is stale or missing (a sheet item; no fix is committed until the term check passes). Under `--hyper`, `shared/hyper.md` §5.
 5. **Fixes, answered items only:** each item answered A, B or D as the smallest change, inside the approved files.
 6. **Recheck (G5.1):** the same scope, compared with the first pass, each fixed judgment item rechecked on its changed lines.
-7. **Close:** the report, the closing message and `ledger.mjs close <run> done --final <file>`.
+7. **Close:** the report, the closing message and `node "$EOS_CORE/tools/run-state/ledger.mjs" close <run> done --final <file>`.
 
 A scope outside the active project is not audited and goes on the sheet ([R-PROJ-01]). When the context nears its limit or the owner stops the run, fixing stops even mid-item and the report lists what was fixed and what is left.
 
@@ -67,7 +67,7 @@ A scope outside the active project is not audited and goes on the sheet ([R-PROJ
 - Read `references/method.md §1` when you set the scope, `references/method.md §2` when the checker runs, `references/method.md §3` when you choose the documents to read, `references/method.md §4` when you write the sheet, `references/method.md §5` when the owner answers an item A, B or D, and `references/method.md §6` when the run closes.
 - Read `references/judgment-checklist.md` before you judge the first document, and again when you score a document or set an item's priority.
 - Read `references/fix-patterns.md` before you propose the first fix, `assets/findings-sheet.md` and `shared/sheets.md` when you write the sheet, and `shared/redaction.md` before the first captured text.
-- Read `shared/final-message.md` and `shared/dod.md` when the run closes; `shared/exceptions.md` when the checker cannot run or a failure repeats.
+- Read `shared/final-message.md` when the run closes; `shared/exceptions.md` when the checker cannot run or a failure repeats.
 
 ## Example
 

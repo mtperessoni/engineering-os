@@ -5,7 +5,7 @@ Read when: a Know-how line of `SKILL.md` names one of these sections. Each secti
 ## 1. Scope
 
 - **Project.** Resolve it with `node "$EOS_CORE/tools/which-lite.mjs" --cwd <the session's folder> --locate`. Auditing Core itself, the run id is `core` and `<Vault>` is the Vault location the resolver reads (its `vault:` line, else `$EOS_VAULT`, else `$EOS_CORE/local/vault.path`). Any other exit 1 or 2 stops ([R-PROJ-01]).
-- **Run:** `ledger.mjs new doc-audit <subject>`, the subject a slug of the scope (`core`, `rules`, `docs`, `playbooks`, `pr-review-bundle`, ...); resume an open run at its `next:`. `intake.md` holds the scope as asked or defaulted.
+- **Run:** `node "$EOS_CORE/tools/run-state/ledger.mjs" new doc-audit <subject>`, the subject a slug of the scope (`core`, `rules`, `docs`, `playbooks`, `pr-review-bundle`, ...); resume an open run at its `next:`. `intake.md` holds the scope as asked or defaulted.
 - **Scope.** From the request, else the default:
 
     | The owner says | Scope |
@@ -49,7 +49,7 @@ The sheet stands alone: each item says what is wrong, where, the fix and what it
 
 ## 6. Close
 
-`report.md` (counts by check before and after, items fixed, left open, answered C or allowlisted, the No-fix rows, the per-document scores, what was not checked) and the final message from `shared/final-message.md`: each count as the sheet or the recheck states it, pointing to the sheet for the defaults taken and ending on the numbered choices with the sheet's item numbers, a commit choice among them while fixes are uncommitted. The run closes with `ledger.mjs close <run> done --final <file>`, in one batch with the `report.md` block.
+`report.md` (counts by check before and after, items fixed, left open, answered C or allowlisted, the No-fix rows, the per-document scores, what was not checked) and the final message from `shared/final-message.md`: each count as the sheet or the recheck states it, pointing to the sheet for the defaults taken and ending on the numbered choices with the sheet's item numbers, a commit choice among them while fixes are uncommitted. With `report.md` written in the run folder, the run closes with `node "$EOS_CORE/tools/run-state/ledger.mjs" close <run> done --final <file>` (`shared/review-contract.md` §2), and the records sync it prints.
 
 [R-PROJ-01]: ../../../rules/core.md
 [R-SAFE-01]: ../../../rules/core.md

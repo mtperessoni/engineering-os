@@ -12,7 +12,7 @@ A line marked **(verify on the first field run)** follows the gh manual and GitH
 
 - `<R>` = `<owner>/<repo>`: the last two path parts of `repos.<key>.remote` (`github.com/<owner>/<repo>`), read from `project.yaml`, never typed from memory. Every gh call names it with `--repo <R>` (or the `repos/<R>/...` path of `gh api`); never let gh pick the repository from the current folder's remote or from `GH_REPO`.
 - `<n>`: the PR number. `<api>` paths below are relative to `gh api` (it adds the host and the version header).
-- **Credentials**: gh's own login (keyring or its config), nothing else. Once per run, before the first call, `gh auth status` must say logged in for `github.com`; record only `logged in: yes | no` and the scope names. A missing login is `X-DEP` for every item of that host; the owner logs in (`gh auth login` is the owner's). No token reaches the run: no call uses `gh auth token`, `GH_TOKEN`, `GITHUB_TOKEN`, an `Authorization` header, `--verbose`, `GH_DEBUG` or a trace flag, because each can print one (prose only; `ledger.mjs append` refuses a credential-shaped value, run-contract §4).
+- **Credentials**: gh's own login (keyring or its config), nothing else. Once per run, before the first call, `gh auth status` must say logged in for `github.com`; record only `logged in: yes | no` and the scope names. A missing login is `X-DEP` for every item of that host; the owner logs in (`gh auth login` is the owner's). No token reaches the run: no call uses `gh auth token`, `GH_TOKEN`, `GITHUB_TOKEN`, an `Authorization` header, `--verbose`, `GH_DEBUG` or a trace flag, because each can print one (prose only; `node "$EOS_CORE/tools/run-state/ledger.mjs" append` refuses a credential-shaped value, run-contract §4).
 
 ## 2. How every call is made
 

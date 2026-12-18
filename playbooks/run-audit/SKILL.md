@@ -51,11 +51,11 @@ Beside `shared/review-contract.md` §1:
 
 ## Default flow
 
-1. **Period and project:** the project (named by the owner when the session is in Core; ask at once when it is not named, [R-ASK-01]), the run (`ledger.mjs new run-audit run-audit`), the period and `intake.md`. The request is the yes for a read-only audit ([R-SCOPE-01]).
+1. **Period and project:** the project (named by the owner when the session is in Core; ask at once when it is not named, [R-ASK-01]), the run (`node "$EOS_CORE/tools/run-state/ledger.mjs" new run-audit run-audit`), the period and `intake.md`. The request is the yes for a read-only audit ([R-SCOPE-01]).
 2. **Collect:** `collect.mjs` over the period (every run's contract verdicts, cost and first failure), with the project's outcomes and, for a run that tested a UI, its tests-phase signals. No run in the period: the sheet says so and the run closes `done`.
 3. **Judge:** the runs to judge in `work/judged.txt` (about 5, plus every contract fail), one independent judge per run, their verdict lines stored as returned.
 4. **First read and sheet (G3.1):** the first read, answered or skipped; then the analysis (labels against the taxonomy, counts by command, the scorecard, the findings) and `sheets/findings.md`, written in one batch with the waiting gate; stop. Owner checks and the calibration sample are built when the owner asks. Under `--hyper`, `shared/hyper.md` §5.
-5. **Finish:** case drafts for the findings answered A, the owner's labels, the taxonomy updated, `report.md`, the closing message and `ledger.mjs close <run> done --final <file>`.
+5. **Finish:** case drafts for the findings answered A, the owner's labels, the taxonomy updated, `report.md`, the closing message and `node "$EOS_CORE/tools/run-state/ledger.mjs" close <run> done --final <file>`.
 
 When the code pass cannot run it is `X-DEP` (`shared/exceptions.md`) and the sheet lists the runs not judged.
 
@@ -63,7 +63,7 @@ When the code pass cannot run it is `X-DEP` (`shared/exceptions.md`) and the she
 
 - Read `references/method.md §1` when you set the period and the run folder, `references/method.md §2` when the code pass runs, `references/method.md §3` when you choose the runs to judge, `references/method.md §4` when the judges are back, and `references/method.md §5` when the owner has answered the sheet.
 - Read `shared/sheets.md` and `assets/findings-sheet.md` when you write the sheet; `assets/taxonomy.md` when no earlier audit left a taxonomy; the judges read `references/judge-rubric.md`, which you read when a verdict line is in question.
-- At the close, read `shared/dod.md` and `shared/final-message.md`; `shared/exceptions.md` when the code pass cannot run.
+- At the close, read `shared/final-message.md`; `shared/exceptions.md` when the code pass cannot run.
 
 ## Example
 

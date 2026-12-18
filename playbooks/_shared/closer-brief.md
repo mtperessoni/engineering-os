@@ -3,7 +3,7 @@ tier: balanced
 
 Read when (optional, plan 102): the run reaches Finish with its work done and its sheets answered, and is long enough that reading its records at the main thread's context costs more than this brief. Rendered by `brief.mjs` into `subagents/closer-brief.md` and dispatched by its path to one `eos-executor` (`shared/subagents.md` §4d, [R-AGT-02]). Why a subagent: the tail of a run (report, labels, final message, run note) cost 10 to 20 main-thread calls at the run's largest context; the closer reads the run folder at a small one, and the main thread keeps only the decisions. A short run dispatches no closer: the main thread writes the tail itself (`shared/dod.md` §1).
 
-**Goal.** Close {subject} ({playbook}, run {run name}) for the owner: write `report.md`, fix what the label check names, draft the final message and a draft run note, end with `ledger.mjs close`, and return. The main thread then prints the message and writes the run note: you decide nothing of that.
+**Goal.** Close {subject} ({playbook}, run {run name}) for the owner: write `report.md`, fix what the label check names, draft the final message and a draft run note, end with `node "$EOS_CORE/tools/run-state/ledger.mjs" close`, and return. The main thread then prints the message and writes the run note: you decide nothing of that.
 
 **Read** (at most 5 paths), now, by range:
 1. `{run}/state.yaml` and `{run}/ledger.jsonl` through the tools below, never whole.
@@ -14,7 +14,7 @@ Read when (optional, plan 102): the run reaches Finish with its work done and it
 
 **Settled inputs:** the run folder {run}; its Finish snapshot appended only when a sheet cited time, and the Kit retro, only when the owner asked for one, already run: its line {Kit retro line, or none} goes into `report.md` as the main thread gives it; the outcome the main thread expects {done | partial | abandoned} (change it only when the records show an unmet DoD item or a fired exit, and say so in your return); the owner's language {language} for the final message only, `report.md` in English ([R-LANG-01]). Do not re-ask any of them.
 
-**Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks on prohibited actions, ceiling and return apply here as if written out. You write no ledger line but the closing one `ledger.mjs close` appends: the main thread appended every other.
+**Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks on prohibited actions, ceiling and return apply here as if written out. You write no ledger line but the closing one `node "$EOS_CORE/tools/run-state/ledger.mjs" close` appends: the main thread appended every other.
 
 **Steps.**
 1. Run `node "$EOS_CORE/tools/run-state/ledger.mjs" validate {run}` output to `<tmp>/eos/{run name}/closer-checks.txt` ([R-OPS-02]). A refusal is not yours to repair: it goes into your return as a gap with the tool's own line, and the DoD row it concerns says `no: <that line>`.

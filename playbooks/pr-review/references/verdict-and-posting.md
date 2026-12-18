@@ -28,7 +28,7 @@ The items are each inline comment, the summary comment, a withdraw (3a), the ver
 
 1. Keep each answer verbatim as an `answer` line.
 2. On a B, re-render that body, run the render check, show it and wait for a new yes.
-3. Post one A or confirmed B item at a time as `shared/outward.md` says (`ledger.mjs outward <run> <action> <target>` first), one `side_effect` line per posted item.
+3. Post one A or confirmed B item at a time as `shared/outward.md` says (`node "$EOS_CORE/tools/run-state/ledger.mjs" outward <run> <action> <target>` first), one `side_effect` line per posted item.
 4. Read that item back from the host into `evidence/` and compare it with what was approved before the next item. A mismatch stops the PR's remaining items, shows the stored and the intended body side by side and offers a new item: the owner edits or deletes the stored comment on the host (the host procedures define no edit or delete call).
 
 **Re-entry:** an item whose `side_effect` line is in the ledger was already posted; read it back, never post it again.
@@ -41,7 +41,7 @@ Print each sheet and take its answers before the next, or all sheets in one mess
 
 ## 5. Close
 
-`ledger.mjs close <run> done --final <file>` after one batch (`shared/dod.md`). `report.md` per PR adds the round and its result, the verdict proposed and posted, the findings by severity with status, what was run versus only read, what was not reviewed, and the lenses applied. The final message points to the sheet for the defaults taken, states each count only as the sheet does, and ends with the sheet's numbered choices: answer the open items, review again after the author pushes, or close without posting.
+Write `report.md` in the run folder, then `node "$EOS_CORE/tools/run-state/ledger.mjs" close <run> done --final <file>` (`shared/review-contract.md` §2) and run the records sync it prints. `report.md` per PR adds the round and its result, the verdict proposed and posted, the findings by severity with status, what was run versus only read, what was not reviewed, and the lenses applied. The final message points to the sheet for the defaults taken, states each count only as the sheet does, and ends with the sheet's numbered choices: answer the open items, review again after the author pushes, or close without posting.
 
 [R-OUT-01]: ../../../rules/core.md
 [R-LANG-01]: ../../../rules/core.md

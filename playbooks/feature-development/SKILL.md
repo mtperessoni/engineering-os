@@ -46,7 +46,7 @@ Beside `shared/delivery-contract.md` §1:
 
 ## Default flow
 
-1. **Read:** the ticket, its criteria word for word, its design links; open the run (`ledger.mjs new feature-development <key>`).
+1. **Read:** the ticket, its criteria word for word, its design links; open the run (`node "$EOS_CORE/tools/run-state/ledger.mjs" new feature-development <key>`).
 2. **Map:** the code the change reaches, read-only at `origin/<pr_base>`; the design by values when one is bound. Inline for a small change, a subagent for a large one.
 3. **Plan:** the plan sheet (`shared/delivery-contract.md` §5, go-ahead), at most three open questions, each with a recommended default. Stop and wait, unless `--hyper`.
 4. **Build:** a tree per repository through the `workspace` binding, then the change and its tests, the e2e of each user-visible criterion included: write and run it while building, whenever it tells you something.
