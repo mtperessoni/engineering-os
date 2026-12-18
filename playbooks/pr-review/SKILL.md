@@ -74,7 +74,7 @@ Each answered item posted, then read back from the host.
 
 ## Finish
 
-The Done when as the G-DOD rows, `report.md` per PR, and the closed run.
+The Done when as the DoD rows, `report.md` per PR, and the run closed with `ledger.mjs close` (`shared/dod.md`).
 
 ## Know-how
 

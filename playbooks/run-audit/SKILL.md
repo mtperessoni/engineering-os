@@ -25,7 +25,7 @@ metadata:
 - Every run chosen for judging has a verdict per rubric criterion, or is under Not checked with its reason (G2.1).
 - The owner answered or skipped the first read before any category was shown.
 - Every finding cites its runs and evidence and proposes a red case and a smallest change; each answered A has its case draft (G3.1).
-- Nothing was written outside the run folder but the run note, and no project text reached Core (G-DOD).
+- Nothing was written outside the run folder but the run note, and no project text reached Core (DoD).
 
 ## Hard limits
 
@@ -72,7 +72,7 @@ The first read, then `work/analysis.md` (labels against the taxonomy, counts by 
 
 ## Finish
 
-Case drafts for the findings answered A, the owner's labels, the taxonomy updated, `report.md` and the closing message.
+Case drafts for the findings answered A, the owner's labels, the taxonomy updated, `report.md` and the closing message; the run closes with `ledger.mjs close` (`shared/dod.md` §1).
 
 ## Know-how
 

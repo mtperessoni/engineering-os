@@ -8,12 +8,12 @@ Contents: Where the kit lives · 1 Principles · 2 Layout · 3 Logins · 4 Fixtu
 
 A repository that tracks a browser suite (an `e2e` binding, or a tracked runner config) keeps it: that suite is the kit, and this skill writes only its catalog, at `projects/<id>/e2e-kit/catalog.md`. Otherwise the kit is `projects/<id>/e2e-kit/` in the Vault, local-only, its own git repository with no remote. Machine-local state (the saved login per site and identity, each invocation's output) lives under `<tmp>/eos/e2e-kit/<project>/`.
 
-**What makes it reusable.** Generic capabilities under `capabilities/` over one project file, `adapter/index.ts`; the kit's `README.md` (`assets/kit-template/README.md`) routes to one guide per task, the [capability docs](../assets/kit-template/docs/capabilities/README.md) give each capability's fields and traps, and `areas/<tag>.md`, one file per area, holds this project's routes, code paths, data recipes and traps, each with its proof line (`catalog.md` is generated from them). While a run proves, it writes its ticket specs in `specs/tickets/<KEY>/` and, through `npm run learn`, the facts it learns into its own kit worktree, and its Kit retro merges those and adds what it lacked; every other kit change happens in this skill, as a kit commit with its `harvest-log.md` line.
+**What makes it reusable.** Generic capabilities under `capabilities/` over one project file, `adapter/index.ts`; the kit's `README.md` (`assets/kit-template/README.md`) routes to one guide per task, the [capability docs](../assets/kit-template/docs/capabilities/README.md) give each capability's fields and traps, and `areas/<tag>.md`, one file per area, holds this project's routes, code paths, data recipes and traps, each with its proof line (`catalog.md` is generated from them). A run that uses the kit writes its ticket specs in `specs/tickets/<KEY>/` and may record facts with `npm run learn` in its own kit worktree; a harvest, or a Kit retro the owner asks for, merges those and adds what the run lacked. Every other kit change happens in this skill, as a kit commit with its `harvest-log.md` line.
 
 ## 1. Principles
 
-- **One kit, every target.** Specs drive the app through the browser and its public API and import no application code, so one installed kit runs against a local stack started from any tree or against a deployed environment, chosen by `E2E_BASE_URL`. A run never builds a harness, copies a config or links a `node_modules`; the one exception is the run's kit worktree (`references/retro.md` §4), which links the kit's `node_modules` and unlinks that link before it is removed.
-- **Learned once, reused.** A login, a selector, a data recipe or a trap found by one run goes into the kit, so the next run starts from it ([R-SSOT-01]).
+- **One kit, every target.** Specs drive the app through the browser and its public API and import no application code, so one installed kit runs against a local stack started from any tree or against a deployed environment, chosen by `E2E_BASE_URL`. A run that uses the kit does not copy a config or link a `node_modules`; the one exception is the run's kit worktree (`references/retro.md` §4), which links the kit's `node_modules` and unlinks that link before it is removed.
+- **Learned once, reused.** A login, a selector, a data recipe or a trap found by one run can go into the kit through a harvest, so the next run may start from it ([R-SSOT-01]).
 - **Fast by construction.** Saved logins, data through the API, tags to pick a slice; never more browser work than the assertion needs.
 
 ## 2. Layout
@@ -56,7 +56,7 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/docs/capabilities/README.md`, `assets/kit-template/docs/capabilities/sign-in.md`, `assets/kit-template/docs/capabilities/tenant.md`, `assets/kit-template/docs/capabilities/navigate.md`, `assets/kit-template/docs/capabilities/records.md`, `assets/kit-template/docs/capabilities/lookup.md`, `assets/kit-template/docs/capabilities/api.md` | the capability index and one doc per capability: Read when, a pointer to its interface, its adapter fields, its traps |
 | `assets/kit-template/package.json`, `assets/kit-template/tsconfig.json` | the runner and TypeScript, pinned; `npm run check` |
 
-Specs live on three shelves: `specs/regression/<area>/` (kept, tagged `@<area>`), `specs/tickets/<KEY>/` (a run's own, until a kit retro or a harvest promotes it), `specs/quarantine/` (harvested, not green on the target; never run). Group by feature area, not by ticket, once a spec is kept ([organizing tests](https://dev.to/playwright/organizing-playwright-tests-effectively-2hi0)).
+Specs live on three shelves: `specs/regression/<area>/` (kept, tagged `@<area>`), `specs/tickets/<KEY>/` (a run's own, until a harvest or a kit retro promotes it), `specs/quarantine/` (harvested, not green on the target; never run). Group by feature area, not by ticket, once a spec is kept ([organizing tests](https://dev.to/playwright/organizing-playwright-tests-effectively-2hi0)).
 
 ## 3. Logins
 
@@ -94,7 +94,7 @@ Above them, a **capability layer** (the "app actions" pattern; plan 068's resear
 2. Data through the API instead of the UI (§6).
 3. A narrow slice: `specs/regression --grep @<area>` (`npm run area`; the path keeps committed ticket specs of unmerged changes out), or a failure by `file:line`, each in a new invocation with its own output folder: the runner empties the output folder at start, so pointing `E2E_OUT` at a failed invocation for `--last-failed` deletes the trace the run cites ([CLI](https://playwright.dev/docs/test-cli)).
 4. Parallel workers (`E2E_WORKERS`) once data is isolated, while the machine has room ([parallelism](https://playwright.dev/docs/test-parallel)).
-5. Stability in one invocation, when a result was intermittent at the base: `--repeat-each 3` proves N of N with one login and one browser start, never three separate commands; a deterministic result needs no repeat ([CLI](https://playwright.dev/docs/test-cli)).
+5. An option for an intermittent result: `--repeat-each 3` runs N of N with one login and one browser start, not three separate commands ([CLI](https://playwright.dev/docs/test-cli)).
 6. `-x` / `--max-failures` to stop at once on a broken environment ([CLI](https://playwright.dev/docs/test-cli)).
 
 ## 8. Stability

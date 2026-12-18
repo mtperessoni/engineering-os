@@ -79,7 +79,7 @@ Each item answered A, B or D as the smallest change, inside `approved-files.txt`
 
 ## Finish
 
-`shared/dod.md` with this playbook's DOD-1 to DOD-5, `report.md` and the closing message.
+`shared/dod.md` with this playbook's DOD-1 to DOD-5, `report.md` and the closing message; the run closes with `ledger.mjs close` (`shared/dod.md` §1).
 
 ## Know-how
 

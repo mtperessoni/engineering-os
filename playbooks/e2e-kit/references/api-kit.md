@@ -30,7 +30,7 @@ Two servers are common (writes through one service, reads through another): one 
 
 ## 4. A spec
 
-Per operation the ticket touches: the success path of each criterion; an invalid input (the error code and message the contract gives); a missing resource; an identity without the right, whose response must carry no data. Assert status, the shape (keys, counts) and the record read back; record shapes in evidence, never values. A mutation on a deployed environment follows the run's write rules; otherwise it runs against a local stack.
+An `@api` spec uses `api` or `request` only; what it covers per operation is the author's choice (a success path, an invalid input, a missing resource and an identity without the right are the cases past specs found useful). Record shapes in evidence, never values. A mutation on a deployed environment needs the owner's answer for that write (`shared/browser-testing.md` §2); otherwise it runs against a local stack.
 
 ## 5. Traps
 

@@ -2,7 +2,7 @@
 
 Read when: a spec needs a user action the kit already knows (sign in, a tenant, an area, a record, a lookup, an API call), or a capability throws `CAPABILITY_NOT_ADAPTED`. Read this index, then only the docs of the capabilities the spec uses.
 
-A spec reaches them through the `user` fixture: `test('…', async ({ user }) => { … })`. Each capability is generic. This project's details are in `adapter/index.ts`, and `npm run check` prints which sections are adapted. One not adapted fails at first use with `CAPABILITY_NOT_ADAPTED: <capability>.<field>`, naming the field and this folder's doc. While it proves, a run never edits `capabilities/` or `adapter/`: a gap goes in its report. At its Finish, the run's Kit retro fills a `notAdapted` section the run proved, and a harvest does the rest. `capabilities/` changes only in Core.
+A spec reaches them through the `user` fixture: `test('…', async ({ user }) => { … })`. Each capability is generic. This project's details are in `adapter/index.ts`, and `npm run check` prints which sections are adapted. One not adapted fails at first use with `CAPABILITY_NOT_ADAPTED: <capability>.<field>`, naming the field and this folder's doc. While it proves, a run does not edit `capabilities/` or `adapter/`: a gap may go in its report. A harvest, or a kit retro the owner asks for, fills a `notAdapted` section a run proved. `capabilities/` changes only in Core.
 
 | Capability | What it does | Read when |
 |---|---|---|

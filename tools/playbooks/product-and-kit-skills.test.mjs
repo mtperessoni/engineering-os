@@ -62,8 +62,9 @@ test('product: the three proof bars are in Done when, and the review caps stand 
   for (const bar of ['P-AC', 'P-DESIGN', 'P-REGRESSION']) assert.ok(done.includes(bar), bar);
   const stops = section(skill('product'), 'Stops');
   assert.match(stops, /G2\.1[^\n]*at most 2 review rounds/);
-  assert.match(stops, /G3\.1[^\n]*at most 3 rounds per wave/);
-  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'review-brief.md'), 'utf8'), /`product` runs at most 2 rounds over the TRDs at G2\.1[^\n]*at most 3 per build wave/);
+  assert.match(stops, /G3\.1[^\n]*at most 2 rounds per wave/); // plan 102: the delivery contract's loop brake
+  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'review-brief.md'), 'utf8'), /`product` runs at most 2 rounds over the TRDs at G2\.1/);
+  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'review-brief.md'), 'utf8'), /at most 2 per build wave/);
 });
 
 test('product: the cockpit draws its lanes and finds each gate in its phase', T, () => {

@@ -13,6 +13,6 @@ Read when: a spec needs a record that may not exist, or a run leaves records beh
 
   It works through `adapter.records`, so a new kind needs no sweep code. An id it cannot remove stays for a later sweep.
 - **Below the capability.** `data.name`, `data.track` and `data.record` are what `user.records` uses. A spec calls them directly only for a record of a kind the adapter does not have yet, and names that kind in its report.
-- **Recipes.** The area's Data section (`npm run brief -- <area>`, or `areas/<tag>.md`) says what exists, what is missing and which kind makes it: the way to find a record, never a pinned id. A recipe a run proves goes into that section (`npm run learn -- --kind data`), and into the adapter when its kind is `notAdapted`, through the run's Kit retro at Finish.
+- **Recipes.** The area's Data section (`npm run brief -- <area>`, or `areas/<tag>.md`) says what exists, what is missing and which kind makes it: the way to find a record, never a pinned id. A recipe a run proves may go into that section (`npm run learn -- --kind data`), and into the adapter when its kind is `notAdapted`, through a harvest or a kit retro the owner asks for.
 - **Deployed environments.** A write there happens only when the run's brief allows it. Otherwise the row that needs it is proved on a local stack, or by intercepting the response (`page.route`), which leaves the integration `probable`.
 - **Time and dates.** Pin a date-dependent screen with `page.clock.setFixedTime(...)` instead of waiting for a real date.

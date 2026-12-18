@@ -60,7 +60,7 @@ The sheet stands alone: each item says what is wrong, where, what the fix is and
 
 ## 6. Finish
 
-`shared/dod.md` with this playbook's items, the record of SKILL.md Done when:
+`shared/dod.md` with this playbook's items, the record of SKILL.md Done when (one batch, then `ledger.mjs close`):
 - DOD-1: G1.1 passed over the whole scope.
 - DOD-2: G2.1 passed, or the documents not reached are under Not checked.
 - DOD-3: no file changed without an item answered A, B or D. With none so answered, `n/a: nothing fixed`, citing E-G3.1. Otherwise `node "$EOS_CORE/tools/run-state/checks.mjs" files --approved <run>/approved-files.txt --repo <tree root> --base <the SHA in evidence/p4-head-before.txt> --dirty-before <run>/evidence/p4-dirty-before.txt` into `evidence/`, which computes the changed set itself and leaves out the paths dirty before P4; DOD-3 cites that output. In a shared tree, a path outside the list that another session changed is named in the report as such, with the `git log` or status line that shows it.
@@ -69,4 +69,4 @@ The sheet stands alone: each item says what is wrong, where, what the fix is and
 
 `report.md`: counts by check before and after, items fixed, left open, answered C and allowlisted, the No-fix rows, the per-document scores, what was not checked, time and spend.
 
-**Closing message**, from `shared/final-message.md`, labelled as `shared/sheets.md` Labels says, with the label check of contract §7 before printing. A finding keeps its record's label, and a finding the message names is on the sheet as an item or a No-fix row. Its record holds each stated value: the time is the value of `E-Finish-snap` and cites it (`shared/dod.md` §1), each count as the sheet or `p5.jsonl` states it. It points to the sheet's Defaults taken line instead of repeating it, and ends on the numbered choices, keeping the sheet's item numbers, with a commit choice while fixes are uncommitted.
+**Closing message**, from `shared/final-message.md`, labelled as `shared/sheets.md` Labels says, with the label check of contract §7 before printing. A finding keeps its record's label, and a finding the message names is on the sheet as an item or a No-fix row. Its record holds each stated value: the time, when it states one, cites a snapshot a sheet cited (`shared/dod.md` §1), each count as the sheet or `p5.jsonl` states it. It points to the sheet's Defaults taken line instead of repeating it, and ends on the numbered choices, keeping the sheet's item numbers, with a commit choice while fixes are uncommitted.

@@ -1,54 +1,23 @@
-# Writing a spec
+# Writing a spec in this kit
 
-Read when: a run writes a spec for a ticket in this kit (a reproduction, an acceptance criterion, a tester's row).
+Read when: a spec is written in this kit. Using the kit is optional and how the spec is written, ordered or explored is the author's choice (Core's `playbooks/_shared/browser-testing.md`); this lists what the kit has and what it refuses.
 
-## Before writing
+## What the kit has
 
-Advice: how you write the spec is yours; this is what the kit has.
+- Sign-in, the tenant, the area, the records, the lookups and the recipes' flows are written: `user.records.create('<kind>')`, `user.lookup.find('<kind>', where)`, `user.nav.to('<area>')` ([capabilities/README.md](capabilities/README.md), [recipes/](recipes/README.md)). `npm run brief -- <area>` prints one area's routes, identities, recipes, product map, data rows and traps in one page.
+- Page and component objects for a repeated widget ([page-objects.md](page-objects.md)); a second role through `asIdentity('admin')` ([login-and-identities.md](login-and-identities.md)).
+- A saved login for the browser tool: `npm run session -- <identity>` prints the code that loads it.
+- A capability that throws `CAPABILITY_NOT_ADAPTED`, `AREA_NOT_MAPPED` or `RECORD_KIND_NOT_ADAPTED` names the field the adapter lacks; a direct `goto` or API call in the spec's own folder covers the gap, and the gap is worth naming in the report.
 
-1. Load what the spec needs, when it needs it: the action's recipe in [recipes/](recipes/README.md), the docs of the capabilities the spec will use ([capabilities/README.md](capabilities/README.md)), the area's traps (`areas/<tag>.md`), an existing regression spec of the area for its shape (not its assertions). `npm run brief -- <area>` is a shortcut that prints one area's routes, identities, recipes, product map, data rows and traps in one page.
-2. Sign-in, the tenant, the area, the records, the lookups and every recipe's flow are already written; a spec calls them and writes none of them again. The area's product map (rules, flows, roles) answers what the screen should do; the app's source answers what none of these does, and a fact found there may be named in the report for a kit retro.
-3. No recipe gives the steps and their locators: exploring the screen live in the browser tool, signed in through `npm run session -- <identity>` (it prints the login code the tool runs), and writing the spec from the code the tool printed is one way (Core's `playbooks/_shared/browser-testing.md`).
-4. Know the target: `E2E_BASE_URL` is the app the spec drives (a local stack or a deployed environment); the run's brief names it. The base build, for the red run, is another URL.
+## Limits
 
-## The spec
-
-- Folder and name: `specs/tickets/<KEY>/<what-it-proves>.spec.ts`. Nothing else in the kit changes while the run proves. A missing helper is written in that folder and named in the report, and a kit retro or a harvest may move it into `pages/` or `api/`.
-- Shape:
-
-```ts
-import { test, expect } from '../../../fixtures';
-
-test('<KEY> AC-1: <the criterion in the user\'s words>', { tag: ['@<area>'] }, async ({ user, app }) => {
-  // 1. Data: a record of the spec's own (tagged, cleaned up even when the spec fails), or one that already exists.
-  const made = await user.records.create('<kind>', { /* the fields the criterion needs */ });
-  // const seeded = await user.lookup.find('<kind>', { status: '<state>' });
-  // 2. The screen: by its route or menu, waiting until the area loaded its data.
-  await user.nav.to('<area>');
-  // 3. The user's action, through page and component objects.
-  // 4. One web-first assertion per expected result, on what the user sees; read the record back for a write.
-  await expect(app.table.row(made.name)).toBeVisible();
-  // expect((await user.records.read('<kind>', made.id)).status).toBe('<after>');
-});
-```
-
-A capability that throws `CAPABILITY_NOT_ADAPTED`, `AREA_NOT_MAPPED` or `RECORD_KIND_NOT_ADAPTED` names the field the adapter lacks. The run writes what it needs in its ticket folder (a direct `goto`, an API call) and names the gap in its report, for a kit retro when the owner asks for one.
-
-- One test per criterion, each able to run alone and in any order. A second role: `const admin = await asIdentity('admin')`, with its own `admin.user` ([login-and-identities.md](login-and-identities.md)).
-- Locators by role, then label, then text, then test id; never generated class names or an index. A widget the app repeats (tabs, a confirm, a toast, a pager, a select, a table, a virtualized list) goes through `pages/components.ts` ([page-objects.md](page-objects.md)).
-- An absence is asserted only after the screen has loaded what would show it: wait for the element that appears with the data, then `toHaveCount(0)`. An absence checked before the page boots passes at the base too.
-- A toast or a success message is never the only proof of a write, nor the point a spec waits on: wait on and assert the read-back (the list, its tab, or the API).
-- The criterion's id (`AC-1`) goes only on the assertion that proves that criterion; a check of something incidental (a layout, a label the ticket did not change) carries no criterion id.
-- No hardcoded display name, id or password: names come from the identity or the record the spec made, data from `user.lookup.find`.
-- An identity a spec needs is in `identities.ts` (from `environment.md`); a spec never registers one itself, since the setup and the next run would not see it. `npm run check` refuses an index locator, a registered identity and an unknown one.
+- A spec lives in `specs/tickets/<KEY>/<what-it-proves>.spec.ts`; nothing else in the kit changes while a run proves (the kit's `README.md` Rules).
+- `E2E_BASE_URL` is the app the spec drives, a local stack or a deployed environment, never production; with none set, the kit's `DEFAULT_TARGET` (`support/env.ts`).
+- Records a spec writes carry the run tag and are cleaned up, even on failure (`user.records.create` does it); no hardcoded display name, id or password.
+- An identity is in `identities.ts` (from `environment.md`); a spec never registers one. `npm run check` refuses an index locator, a registered identity and an unknown one.
+- No fixed-time wait, `networkidle` wait or retry; a red test is reported, never loosened ([red-triage.md](red-triage.md)).
+- Two guards against a false green: an absence ("no row", "not listed") is asserted only after the screen has loaded (a positive element of the screen is visible first), and a toast is never the only proof of a write (read the record back).
 
 ## Running it
 
-```powershell
-$env:E2E_BASE_URL = '<head url>'                             # omitted: the kit's DEFAULT_TARGET (support/env.ts)
-npm run run -- specs/tickets/<KEY>/<spec files> --repeat-each 3   # only for a result intermittent at the base: N of N in one invocation, by file; a deterministic one runs once (a folder may hold a superseded spec beside its .r<N>)
-$env:E2E_BASE_URL = '<base url>'
-npm run run -- specs/tickets/<KEY>/<spec files>              # must fail on a criterion's assertion
-```
-
-`npm run run` runs Playwright hidden, writes the console log as UTF-8 beside the results, removes any typed password from it and from the output, and prints only the failures and the summary. The base red must be the assertion, not a selector, a login or a timeout of the harness; a red that is not the assertion goes through [red-triage.md](red-triage.md). Results and traces go to `E2E_STATE_DIR`, never into the kit.
+`npm run run -- specs/tickets/<KEY>/<spec files>` runs Playwright hidden, writes the console log as UTF-8 beside the results, removes any typed password from it and from the output, and prints only the failures and the summary. Results and traces go to `E2E_STATE_DIR`, never into the kit. A red that is not the assertion (a selector, a login, a timeout of the harness) goes through [red-triage.md](red-triage.md).

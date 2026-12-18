@@ -23,11 +23,11 @@ metadata:
 
 1. Every thread, and every claim in a review body or conversation comment, has a verdict, a reply on the host and a resolved state read back from the host. Only an unanswered `owner question` stays open, listed in the closing table.
 2. **P-AC.** Each `fix` maps to a test or check green at the pushed SHA; a defect's test was red before its fix ([R-PROOF-01]). Otherwise the closing table names the thread unproven and the bar not met.
-3. **P-REGRESSION**, at the pushed SHA: the related tests, lint and typecheck of the touched files; the e2e of every flow whose code a fix changes (a comment, doc or test changes no flow); the touched modules' tests, every failure also present at the baseline (working-defaults §8, T-B1); one independent review of the pushed diff with no Critical or High open.
+3. **P-REGRESSION**, at the pushed SHA: `shared/delivery-contract.md` §2 items 2 to 4 (the e2e only for a flow whose code a fix changes; a comment, doc or test changes no flow), each stated once in the closing table, the review being one independent review of the pushed diff; an open High (item 4) is listed for the owner in this closing table, not on a ship sheet.
 4. **P-DESIGN**, when a fix touches a user-facing UI: the touched screens compared with the bound design by value (`shared/design-parity.md`), each difference listed for the owner, or "no design source" in the closing table.
 5. The closing table is the ship record: thread, verdict, what was done, its proof (`path:line`, SHA or test), and each bar met or not met with its evidence ([R-PROOF-01]).
 
-**Grading.** Call the bindings yourself, output to files ([R-OPS-02]), and read the failures from each runner's output. A failure the PR head already had is not the fix's: it is reported, not fixed or skipped unless a comment asks ([R-TEST-03]). A suite the owner asked for runs while the review does; a later commit reruns what it can affect (`outcome-contract.md` §2). The review is `shared/review-brief.md` §1 with its §2 brief, one `eos-reviewer` over the diff from the head as found to the head to push; §1's `<run>` files and `review` ledger line do not apply, and the round goes in the closing table.
+**Grading.** Call the bindings yourself, output to files ([R-OPS-02]), and read the failures from each runner's output. A failure the PR head already had is not the fix's: compare with the head only when a check fails, and report it, never fix or skip it unless a comment asks ([R-TEST-03]). A suite the owner asked for runs while the review does; no module or full suite runs after a review round, and a result already established at the same state is not repeated (`shared/delivery-contract.md` §3 and §4). The review is `shared/review-brief.md` §1 with its §2 brief, one `eos-reviewer` over the diff from the head as found to the head to push, at most 2 rounds (`shared/delivery-contract.md` §3); §1's `<run>` files and `review` ledger line do not apply, and the round goes in the closing table.
 
 ## Hard limits
 
@@ -80,7 +80,7 @@ A comment that holds but whose suggested fix breaks the standards is a `fix` don
 
 ## 3. Fix and prove
 
-New commits on the PR's branch, one per fix or group, thread ids in the body, in the repository's `git log` format, each proved as Done when says. Each touched flow is validated with an e2e test of the real flow (`shared/browser-testing.md` §1). The project's e2e kit is an optional speed-up (same file, §3). Review rounds count within this request; a new request starts at round 1.
+New commits on the PR's branch, one per fix or group, thread ids in the body, in the repository's `git log` format, each proved as Done when says. Each touched flow is validated with an e2e test of the real flow (goal and limits: `shared/browser-testing.md`). Review rounds count within this request; a new request starts at round 1.
 
 ## 4. Ship
 

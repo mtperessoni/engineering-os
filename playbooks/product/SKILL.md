@@ -28,7 +28,7 @@ Each stage ends with its hand-back table and the next stage named, and:
 3. **Build**, over the combined diff from the base branch to the integration HEAD the owner receives (the shipping HEAD), graded through the bindings as `references/build.md` says ([R-PROOF-01]):
    - **P-AC.** Every `REQ` of the phase built maps to a test or acceptance command green at the shipping HEAD, or to the owner's recorded manual check; a `REQ` with neither leaves the bar unmet.
    - **P-DESIGN.** When the build touches a user-facing screen, the touched screens are compared by value with the design source the PRD, the TRD or the `design` binding names (`shared/design-parity.md`), each difference listed for the owner; with none, "no design source" is said on the plan sheet and in the hand-back.
-   - **P-REGRESSION.** Each `REQ`'s test was red before its change; the related tests, lint, types and build green at the shipping HEAD; the e2e of the touched flows green; the touched modules' tests failing only as at the base (working-defaults §8, T-B1); one independent review of the combined diff, not only of each wave, with no Critical or High open.
+   - **P-REGRESSION.** Each `REQ`'s test was red before its change; `shared/delivery-contract.md` §2 items 2 to 4 at the shipping HEAD, the review being one independent review of the combined diff, not only of each wave; an open High (item 4) is listed for the owner in the hand-back table, not on a ship sheet.
 
 ## Hard limits
 
@@ -52,7 +52,7 @@ Each stage ends with its hand-back table and the next stage named, and:
 
 1. **G1.9, the decomposition sheet**: which documents the narration becomes, before any is written (plan 053).
 2. **G2.1, each TRD and ADR**, approved on its content, after at most 2 review rounds, because the plan and every task derive from it (plan 053).
-3. **G3.1, the plan sheet**: its yes covers each wave of that plan, reviewed at most 3 rounds per wave.
+3. **G3.1, the plan sheet**: its yes covers each wave of that plan, reviewed at most 2 rounds per wave (`shared/delivery-contract.md` §3).
 4. **Ship: the build's hand-back**, with each bar met or not and `review: N/M`; a push or PR only on the owner's request.
 
 Ask at once when the narration cannot be understood, a design question would change the design, a build is asked on a TRD that is not `approved`, an escalation of `references/orchestration.md` §4 needs the owner, or the repository is no registered project and the owner does not register it. It ignores `--hyper` (`shared/hyper.md` §1).
@@ -75,7 +75,7 @@ A plan with its coverage check and sheet, the foundation, waves with acceptance 
 
 ## Finish
 
-The run note with the product's slug as subject, `partial` while a later stage is left. Progress line: `shared/run-contract.md` §6, subject `product`, the stage as its phase.
+The run note with the product's slug as subject, `partial` while a later stage is left. Progress line: `shared/run-contract.md` §6, subject `product`, the stage as its phase. A product keeps no run folder; one a run opens is batched per owner stop and closed with `ledger.mjs close` (`shared/delivery-contract.md` §4, Records).
 
 ## Know-how
 
@@ -83,7 +83,7 @@ The run note with the product's slug as subject, `partial` while a later stage i
 - Read `references/define.md` and `references/prd.md` when the owner narrates or changes a requirement, and `assets/decomposition-sheet.md` when you draft G1.9.
 - Read `references/design.md` and `references/trd-and-adr.md` when a PRD goes to design.
 - Read `references/build.md` and `references/orchestration.md` when the owner asks to build, and `assets/plan-sheet.md` when you draft G3.1.
-- Read `shared/review-brief.md` when review findings come back, `shared/design-parity.md` when the build touches a user-facing screen, and `shared/workspace.md` before you create the first worktree.
+- Read `shared/review-brief.md` when review findings come back, `shared/design-parity.md` when the build touches a user-facing screen, `shared/browser-testing.md` (goal and limits) when a touched flow is validated with e2e, and `shared/workspace.md` before you create the first worktree.
 
 ## Example
 

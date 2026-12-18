@@ -1,21 +1,21 @@
 # Kit retro: what this run lacked goes into the kit
 
-Read when: the owner asks for a kit retro after a run that wrote or ran a browser spec through a bound `e2e_kit`, or invokes `/e2e-kit` with it. It is opt-in: no run owes one (plan 099). A retro leaves the kit a little better, so the next run on that area reads less and loops less; `/e2e-kit harvest` remains for what a retro could not do.
+Read when: the owner asks for a kit retro after a run that wrote or ran a browser spec through a bound `e2e_kit`, or invokes `/e2e-kit` with it. It is opt-in: the owner asks for it and no delivery run owes one (plan 099). A retro leaves the kit a little better for the next run that chooses to use it; `/e2e-kit harvest` remains for what a retro could not do.
 
 ## 1. Who and how much
 
 - **Who.** The agent that wrote the run's specs when it is still reachable (continued by its ID), else a fresh one, because the first holds what it read and what it missed. It returns ([R-AGT-02]) what it added, what it left for the owner, and its gaps.
-- **Budget.** About 10 minutes by default, because the retro runs after the run's proof, at its Finish: what does not fit is listed for the next harvest rather than squeezed in.
+- **Budget.** About 10 minutes by default, because the retro runs after the run's proof: what does not fit is listed for the next harvest rather than squeezed in.
 - **Scope.** The kit of the active project only, in that project's session ([R-PROJ-01]). A repository with a **tracked suite** as its kit (`dir: e2e`): the retro writes only the catalog, and lists suite changes as items for the owner, because a tracked file changes only in a delivery.
-- **A run that closes `partial` or parks at its ship sheet** also runs the spec-commit and catalog parts (§3, gated as docs and catalog only), with no stack; a change that needs the code gate waits for a retro with a stack, as a harvest item.
-- **The stack.** A run starts the stack with `npm run stack -- up`, checks it with `status` and stops it with `down` (stops by PID, hidden, readiness by URL; the project's commands, ports and env files are in the kit's `stack.config.json`). A project whose config is empty fills it the first time it starts the stack, and that is a fact B5 writes (§2a).
+- **A run that closed `partial` or parked at its ship sheet**: the retro still does the spec-commit and catalog parts (§3, gated as docs and catalog only), with no stack; a change that needs the code gate waits for a retro with a stack, as a harvest item.
+- **The stack.** The retro starts the stack with `npm run stack -- up`, checks it with `status` and stops it with `down` (stops by PID, hidden, readiness by URL; the project's commands, ports and env files are in the kit's `stack.config.json`). A project whose config is empty fills it the first time it starts the stack, and that is a fact B5 writes (§2a).
 - **Evaluation override** (`shared/resume.md` §5): the retro writes its findings to `<run>/work/kit-retro.md` and touches no kit.
-- **No owner's yes needed** for additions behind §4's gates: the Kit retro's standing yes in `rules/index.md` (R-SCOPE-01; plan 068 D13).
+- **The owner's request is the yes** for additions behind §4's gates (R-SCOPE-01; plan 068 D13).
 
 ## 2. What the run lacked
 
 From the run's own records, never a new exploration:
-- the helpers, page objects and traps the run left in its `specs/tickets/<KEY>/`, or, where the run deleted its specs from a tree before Finish, their copies in `<run>/work/specs/` and `<run>/evidence/repro/`;
+- the helpers, page objects and traps the run left in its `specs/tickets/<KEY>/`, or, where the run deleted its specs from a tree before the hand-back, their copies in `<run>/work/specs/` and `<run>/evidence/repro/`;
 - a raw locator or an inline wait in the run's spec where a capability or a page object should have been;
 - every red that was not the assertion (a selector, a login, data, the environment) and the fix that turned it green;
 - the trap and gap lines the run's report, its final message and the spec agent's state file name, each one, even when it cost no red in this run: a later run on the area pays for the trap this one stepped around (plan 068);
@@ -55,10 +55,10 @@ That is applied without asking, behind the gates of §4:
 - a helper the run wrote twice or a page object it lacked: a new method on the area's page object, or a new file under `pages/`, `support/` or `api/`, as `references/architecture.md` lays them out;
 - a flow the spec wrote inline: one helper for the whole flow and a recipe in the kit's `docs/recipes/<action>.md` (the shape is `playbooks/e2e-kit/assets/kit-template/docs/recipes/README.md`), named in the area's `## Recipes`, with the run's spec in its proof line;
 - an adapter section the run had to work around: filled in, its capability doc updated;
-- the run's specs in `specs/tickets/<KEY>/`, committed whatever the target. A later run of the same ticket (its ticket test after the dev run, a re-test, the harvest) then finds them in the kit's history and reuses them with their red and green records, never rebuilding them. The committed copies are those in `<run>/work/specs/`: the final versions the run's records cite, with every file of the ticket folder they import. They are only the files those records name, never another session's work in the same folder. Their gate is `npm run check` only, because they ran in the run and their records are its evidence. A later run that must change a committed file of the ticket folder (a re-test that fixed a spec or a helper) never edits the tracked file. It writes the changed version beside it as `<name>.r<N>.<ext>` (a spec imports the new helper), an addition committed the same way, and lists the old file for removal at the next harvest. Runs of a ticket folder name their spec files, never the folder, so a superseded spec never runs beside its `.r<N>`. An existing kit whose `area` script still runs every spec gets the template's path filter at that harvest.
+- the run's specs in `specs/tickets/<KEY>/`, committed whatever the target, so a later run of the same ticket may find them in the kit's history and reuse them with their red and green records. The committed copies are those in `<run>/work/specs/`: the final versions the run's records cite, with every file of the ticket folder they import, only the files those records name, never another session's work in the same folder. Their gate is `npm run check` only, because they ran in the run and their records are its evidence. A committed file that must change is not edited: the retro writes the changed version beside it as `<name>.r<N>.<ext>` (a spec imports the new helper), committed the same way, and lists the old file for removal at the next harvest. Runs of a ticket folder name their spec files, never the folder, so a superseded spec never runs beside its `.r<N>`. An existing kit whose `area` script still runs every spec gets the template's path filter at that harvest.
 - the run's spec, promoted to `specs/regression/<area>/` only when it proves what no spec of its area proves and the code it proves is already what the map's target serves (a run on merged or deployed code). A spec of a change not merged yet would be red on every other tree: it stays in `specs/tickets/<KEY>/`, and the harvest after the merge promotes it. The promoted spec is rewritten through the new page object, tagged with its area and its writes tagged and swept (`references/harvest.md` §4).
 
-A retro that changes a line of code that exists (a page object that misled, a capability that is wrong, a regression spec that is stale) does not apply it: the change goes to the owner as an item of the report's Next, with its evidence, for a harvest. A gap in Core's kit (the template's `capabilities/`, a capability doc, this skill) is never edited from a project's run: it becomes the run note's `--candidate` (`shared/dod.md` §4), with its evidence.
+A retro that changes a line of code that exists (a page object that misled, a capability that is wrong, a regression spec that is stale) does not apply it: the change goes to the owner as an item of the report's Next, with its evidence, for a harvest. A gap in Core's kit (the template's `capabilities/`, a capability doc, this skill) is never edited from a project's run: it goes to the owner as an item of the hand-back, with its evidence.
 
 ## 4. Apply, gate, merge by rebase
 
@@ -83,6 +83,6 @@ The rest runs in this order, because each part validates the next and the commit
    - `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" close <kit> <worktree> --worktree run/<run name>` (with `--keep` when step 2 kept the worktree) merges as step 2 says, unlinks the worktree's `node_modules` on its own, checks that the kit's is still there, then removes the worktree and the run branch. Why: the shared `node_modules` gotcha in `SKILL.md`. An exit 1 is reported with its line.
    - Stop every process the gates started, by PID ([R-OPS-01]).
 
-## 5. Record
+## 5. Hand-back
 
-`report.md` gets one **Kit retro** line: what was added, by file, with the kit's new commit (`git -C <kit> rev-parse --short HEAD`, never typed); or `Nothing to add`; plus what went to the owner and what was left for the harvest. The `harvest-log.md` line is its evidence ([R-EVID-01]).
+One **Kit retro** line: what was added, by file, with the kit's new commit (`git -C <kit> rev-parse --short HEAD`, never typed); or `Nothing to add`; plus what went to the owner and what was left for the harvest. The `harvest-log.md` line is its evidence ([R-EVID-01]); records follow `shared/delivery-contract.md` §4.

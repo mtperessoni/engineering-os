@@ -32,9 +32,9 @@ A **gate** is a transition something later depends on: an owner decision, or an 
 |---|---|---|---|
 | `G-SCOPE` | human | Before the first repository edit or subagent dispatch; a read-only investigation the request asked for does not count ([R-SCOPE-01]). When investigation comes first and edits nothing, its items join the go-ahead sheet (GP-06). Omitted only by a playbook that never edits or dispatches | The owner approved: goal, out of scope, the depth proposed and why, estimate, every outward action planned (each still passes only in its acting session, GT-03), and any default proposed for a missing input |
 | `G-SLICE` | human | End of each slice, when there is more than one | The owner said to continue or re-scoped, after the progress line ([R-PROG-01], [run-contract §6](../../../playbooks/_shared/run-contract.md#6-progress-line)) |
-| `G-DOD` | evidence | Finish, before the report | Every Done when item of the playbook has its evidence, and the run-hygiene items of [`playbooks/_shared/dod.md` §2](../../../playbooks/_shared/dod.md#2-g-dod) hold |
+| `G-DOD` | evidence | Optional at Finish (older runs carry it); no longer required | Every Done when item of the playbook has its evidence, and the run-hygiene items of [`playbooks/_shared/dod.md` §2](../../../playbooks/_shared/dod.md#2-done-and-hygiene) hold |
 
-Every run's Finish also runs `G-LEARN`, defined once in [`playbooks/_shared/dod.md`](../../../playbooks/_shared/dod.md): it records the run note's candidate ([R-LEARN-01]); a run writes no lesson.
+A Finish needs no `G-DOD` or `G-LEARN` gate line: [`playbooks/_shared/dod.md`](../../../playbooks/_shared/dod.md) holds the Finish and `ledger.mjs close` writes the closing line and validates; the run note's candidate ([R-LEARN-01]) is written after it, and a run writes no lesson.
 
 ## 4. Where to place gates
 

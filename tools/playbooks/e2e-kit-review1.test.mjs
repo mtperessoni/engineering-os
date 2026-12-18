@@ -378,7 +378,7 @@ test('the skill and the kit docs point to areas/<tag>.md and brief, not to the o
   // Plan 086 S6: the "What makes it reusable" text moved from SKILL.md to references/architecture.md §1.
   const kitText = read('SKILL.md') + read('references/architecture.md');
   assert.doesNotMatch(kitText, /it writes only `specs\/tickets\/<KEY>\/`/);
-  assert.match(read('references/architecture.md'), /through `npm run learn`, the facts it learns/);
+  assert.match(read('references/architecture.md'), /record facts with `npm run learn` in its own kit worktree/);
   assert.doesNotMatch(read('references/catalog.md'), /the catalog's test data/);
   assert.doesNotMatch(read('references/ui-traps.md'), /Locator traps|the catalog has no line|into a catalog\b/);
   assert.match(read('references/ui-traps.md'), /areas\/<tag>\.md/);

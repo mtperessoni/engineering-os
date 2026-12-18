@@ -1,6 +1,6 @@
 # e2e kit: {project}
 
-A Playwright kit built by `/e2e-kit` and reused by every run of this project. It gives:
+A Playwright kit built by `/e2e-kit`, an optional speed-up a run of this project uses when it helps. It gives:
 - one install;
 - one saved login per identity;
 - ready capabilities: sign in, tenant, navigate, records, lookup, API;
@@ -35,7 +35,7 @@ npm run learn -- --area <tag> --kind trap --fact "<text>" --proof "proved: <date
 npm run session -- <identity>                      # a saved login for the browser tool: prints the code that loads it by path
 npm run smoke                                      # the kit's health check: every identity signed in, in its home tenant
 npm run area -- @<area>                            # the regression specs of one area
-npm run run -- specs/tickets/<KEY>/<spec file> --repeat-each 3 # only for a spec intermittent at the base: N of N in one invocation, by file; a deterministic one runs once
+npm run run -- specs/tickets/<KEY>/<spec file>     # a spec file, never the folder
 npm run check                                      # typecheck, the adapter's state, the catalog names only what exists, the spec rules
 ```
 
@@ -46,9 +46,9 @@ Login state (per site and identity), records a run made and each invocation's re
 ## Rules
 
 - While it proves, a run writes only `specs/tickets/<KEY>/`. A kit retro, when the owner asks for one, adds what a run lacked, additions only. Any other change to the adapter, support, page objects, API helpers and the regression shelf goes through `/e2e-kit build` or `harvest`. Each change is a commit of this folder's own git (no remote) with its `harvest-log.md` line, after `npm run check`. `capabilities/` is never edited here: a harvest copies it from the template (`build --upgrade`, planned).
-- Headless always; no retries (stability is `--repeat-each`); no `waitForTimeout`, `networkidle` or snapshot ref; no index locators.
-- A screen no recipe covers may be explored live in the browser tool and its spec written from the code the tool printed (an option, Core's `playbooks/_shared/browser-testing.md`). Each run's failures are in `evidence.json` beside its results.
-- A fact a run learns (a trap, a route, a data recipe, how to reach something) may be written with `npm run learn` (in a kit retro's worktree, when the owner asked for one); a trap may go in the report in one line, with the fix that worked. A fact is the way to reach a thing, never its current value (no record id, no count).
+- Headless always; no retries; no `waitForTimeout`, `networkidle` or snapshot ref; no index locators.
+- Each run's failures are in `evidence.json` beside its results.
+- A fact a run learns (a trap, a route, a data recipe, how to reach something) may be written with `npm run learn` (in the worktree of a harvest or of a kit retro the owner asked for); a trap may go in the report in one line. A fact is the way to reach a thing, never its current value (no record id, no count).
 
 ## Layout
 
@@ -71,5 +71,5 @@ Login state (per site and identity), records a run made and each invocation's re
 | `api/` | the API per identity and server, `gql()`, the calls the adapter's records and lookups make |
 | `scripts/check-kit.mjs` | prints which capabilities are adapted; fails when the catalog names a spec, helper, recipe or page object the kit does not have, when a spec uses an index locator or an identity `identities.ts` lacks, and when a template placeholder is left in a doc |
 | `specs/regression/<area>/` | kept specs, tagged `@<area>` |
-| `specs/tickets/<KEY>/` | a run's own specs, until a kit retro or a harvest promotes them |
+| `specs/tickets/<KEY>/` | a run's own specs, until a harvest or a kit retro promotes them |
 | `specs/quarantine/` | harvested specs that did not pass on the target, each with its failure; never run with the others |

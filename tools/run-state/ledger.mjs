@@ -1100,7 +1100,7 @@ export function dodRows(run, { outwardSince = OUTWARD_SINCE } = {}) {
     row('H-2', 'Every outward action had the owner\'s answer', met(outward)),
     row('H-3', 'Every fact line carries its label', met(labels)),
     row('H-4', 'Every check ran at the commit the report names', 'not derived'),
-    row('H-5', 'next is G-LEARN; intake.md and report.md exist', met(h5)),
+    row('H-5', 'next is END (or G-LEARN on an older run); intake.md and report.md exist', met(h5)),
   ];
 }
 

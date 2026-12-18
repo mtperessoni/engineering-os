@@ -1,4 +1,4 @@
-# Posting and finishing (G4.1, G-DOD)
+# Posting and finishing (G4.1, Finish)
 
 Read when the owner answers the sheet, or when the run closes without an answer.
 
@@ -20,4 +20,4 @@ Print each sheet and take its answers before the next, or all sheets in one mess
 
 ## 3. Finish
 
-Read `shared/dod.md` and follow its order. The G-DOD rows are the Done when of `SKILL.md`, one row each. `report.md` per PR adds to the dod.md sections: the round and its result, verdict proposed and posted, findings by severity with status, what was run versus only read, and not reviewed, and the record the sheet leaves out: the bindings (`E-S0.3`), the diff's integrity check (`E-P1.10`) and the lenses applied. The final message is written from `shared/final-message.md`; it points to the sheet for the Defaults taken line, states every count only as the sheet does, and ends with the sheet's numbered choices under the sheet's own numbers, for example: answer the open items, review again after the author pushes, or close without posting.
+Read `shared/dod.md` and follow its order: the run closes with `ledger.mjs close` after one batch. The DoD rows are the Done when of `SKILL.md`, one row each. `report.md` per PR adds to the dod.md sections: the round and its result, verdict proposed and posted, findings by severity with status, what was run versus only read, and not reviewed, and the record the sheet leaves out: the bindings (`E-S0.3`), the diff's integrity check (`E-P1.10`) and the lenses applied. The final message is written from `shared/final-message.md`; it points to the sheet for the Defaults taken line, states every count only as the sheet does, and ends with the sheet's numbered choices under the sheet's own numbers, for example: answer the open items, review again after the author pushes, or close without posting.

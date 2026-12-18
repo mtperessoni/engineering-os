@@ -42,7 +42,7 @@ log: []                                 # one line per wave end: done, left, nex
 ## 3. Shape of a run
 
 1. **Foundation first (`PLAN-000`, serial).** Create the real contract files and conventions the TRDs name, review them, freeze them. A change to a frozen contract stops the wave and replans.
-2. **Waves of vertical slices.** Each task: failing test first ([R-TEST-01]), the smallest change, the acceptance command, one commit, evidence recorded. Each executor works in its own worktree.
+2. **Waves of vertical slices.** Each task: a test that fails without the change ([R-TEST-01]), the smallest change, the acceptance command, one commit, evidence recorded. Each executor works in its own worktree.
 3. **Width.** As [R-AGT-01] sets it; human review is the real ceiling. The owner's yes on the plan sheet is the yes for each wave of it (`rules/index.md`, R-AGT-01). (confirmed: vendor documentation recommends 3 to 5 parallel agents)
 4. **Verify per wave, independently.** A reviewer in a fresh context, on a different tier from the executor, reads the combined diff against the `REQ` rows, the contracts and `shared/review-standards.md`, and skips style the linter enforces, because agents grade their own work too kindly and judges favor their own output (confirmed, plan 053 research: harness research; Panickssery et al.). The proof bars and one review of the combined diff run at slice end (`build.md` §4).
 5. **Wave end.** The orchestrator sets statuses from evidence, appends one `log` line, reads the touched `REQ` rows against the diff (drift), and stops at the end of each slice ([R-DEL-02]).

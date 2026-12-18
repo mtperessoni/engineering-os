@@ -31,8 +31,18 @@ test('the H rows of a clean run equal the hand-written table', T, () => {
     '| H-2 | Every outward action had the owner\'s answer | validate (ledger.jsonl) | yes |',
     '| H-3 | Every fact line carries its label | validate (ledger.jsonl) | yes |',
     '| H-4 | Every check ran at the commit the report names | the run\'s judgement | not derived |',
-    '| H-5 | next is G-LEARN; intake.md and report.md exist | validate (ledger.jsonl) | yes |',
+    '| H-5 | next is END (or G-LEARN on an older run); intake.md and report.md exist | validate (ledger.jsonl) | yes |',
   ]);
+});
+
+test('H-5 is met when next is END (plan 102), and the old G-LEARN stays accepted', T, () => {
+  const run = runDir();
+  put(run, 'state.yaml', 'playbook: bug-resolution\nrun: r1\nstatus: done\nnext: END\n');
+  put(run, 'intake.md', '# intake\n'); put(run, 'report.md', '# report\n\n- Outcome: done (confirmed, E-S1)\n');
+  lines(run, [{ kind: 'evidence', id: 'E-S1', claim: 'c', status: 'confirmed', artifact: 'report.md' }]);
+  assert.match(dodRows(run)[4], /^\| H-5 \| next is END \(or G-LEARN on an older run\); intake\.md and report\.md exist \| validate \(ledger\.jsonl\) \| yes \|$/);
+  put(run, 'state.yaml', 'playbook: bug-resolution\nrun: r1\nstatus: open\nnext: G-LEARN\n');
+  assert.match(dodRows(run)[4], /\| yes \|$/);
 });
 
 test('a process still up, an unlabelled fact line, a missing report or another next make their row no, with the first reason', T, () => {
@@ -97,17 +107,19 @@ test('at any depth a missing report.md or a process left up still fails (plan 08
   assert.match(dodRows(up)[0], /\| no: pid 41 still up \|$/);
 });
 
-test('dod.md keeps every proof and safety item whole at light depth (plan 086 S13: the light path lists differences only)', T, () => {
+test('dod.md closes with ledger.mjs close, keeps every proof and safety item whole, and no gate or Finish snapshot is mandatory (plan 102)', T, () => {
   const dod = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'dod.md'), 'utf8');
-  const light = dod.split('**Depth.**')[1]?.split('\n1. **Stop**')[0] ?? '';
-  assert.match(light, /size-S run/);
-  for (const keep of ['the proof bars', 'the go-ahead and ship stops', 'every owner answer', 'the `side_effect` lines', 'the independent review', 'the labels', 'steps 1, 2 and 6', 'H-1 to H-5', 'a `validate` that passes']) assert.ok(light.includes(keep), `the light path keeps ${keep}`);
-  // The light path lists exactly the three differences dod.md names, and none of them drops the review, `validate` or the proof check.
-  const bullets = light.split('\n').filter((l) => /^- /.test(l));
-  assert.equal(bullets.length, 3, `the light path lists three differences, found ${bullets.length}`);
-  assert.deepEqual(bullets.map((b) => /^- (no closer|no `E-Finish-snap`|G-LEARN folded)/.exec(b)?.[1]), ['no closer', 'no `E-Finish-snap`', 'G-LEARN folded']);
-  assert.ok(bullets[0].includes('after running `validate` and the proof check'), 'without a closer, the main thread still runs validate and the proof check');
-  for (const b of bullets) assert.doesNotMatch(b, /(no|skip|without)[^.]*\b(review|Kit retro|validate|proof check)/i, `a light-path bullet drops a proof step: ${b.slice(0, 60)}`);
+  const head = dod.split('\n1. **Stop**')[0];
+  assert.match(head, /ledger\.mjs"? close <run> <done\|partial\|abandoned> --final <file>/);
+  assert.match(head, /closer\*\* subagent[\s\S]*?is optional/);
+  assert.match(head, /There is no `E-Finish-snap` at any depth unless a sheet cited time/);
+  for (const keep of ['the proof bars', 'the go-ahead and ship stops', 'every owner answer', 'the `side_effect` lines', 'the independent review', 'the labels', 'steps 1, 2 and 5', 'H-1 to H-5', 'a `validate` that passes']) assert.ok(head.includes(keep), `Finish keeps ${keep}`);
+  // the run-hygiene table and the stop of processes stay whole
+  for (const h of ['H-1', 'H-2', 'H-3', 'H-4', 'H-5']) assert.ok(dod.includes(`| ${h} |`), `${h} row`);
+  assert.match(dod, /\*\*Stop\*\* every process the run started/);
+  assert.match(dod, /`stopped` line goes in the batch/);
+  // no mandatory gate line or snapshot at Finish, and no one-call-per-line instruction
+  assert.doesNotMatch(dod, /append `E-Finish-snap`|append the \*\*G-DOD\*\* line|G-LEARN\*\* \(§4\)/);
 });
 
 test('validate says the H rows are read from its output, not pasted into report.md (dod.md section 2)', { timeout: 20000 }, () => {
