@@ -1,13 +1,14 @@
-// Scheduled jobs (plan 021): every \Claude Crons\ task with its job file, state and latest runs, read from the
-// repository the task points at (<repo>/.claude/crons/). Read-only. The task list comes from Core's cron tool;
-// schtasks is slow, so the server keeps the answer for a while (serve.mjs, /api/crons).
+// Scheduled jobs (plan 021): every registered job's task (Task Scheduler, systemd timer or launchd agent) with its job
+// file, state and latest runs, read from the repository the task points at (<repo>/.claude/crons/). Read-only. The task
+// list comes from Core's cron tool; asking the scheduler is slow, so the server keeps the answer for a while (serve.mjs,
+// /api/crons).
 import fs from 'node:fs';
 import path from 'node:path';
 import { list as listTasks } from '../../cron/cron.mjs';
 
 const RUNS = 10; // run records summarised per job
 
-/** The newest run record of every job in each registered repository (plan 044 D4): files only, never the Task Scheduler,
+/** The newest run record of every job in each registered repository (plan 044 D4): files only, never the scheduler,
  *  so the alerts can read it on every rebuild. One entry per job that has a readable newest record: { project, job, last }. */
 export function lastCronRuns(projects, { read = (f) => fs.readFileSync(f, 'utf8'), dir = (d) => fs.readdirSync(d) } = {}) {
   const out = [];

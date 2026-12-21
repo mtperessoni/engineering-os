@@ -138,7 +138,7 @@ function readJson(req) {
 
 export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, tracker = createTrackerRefresh({ vault }), prs = createPrRefresh({ vault }), control = createControl(), drive = createDrive(), opener = createOpener(), bridges = createBridges({ forward: (cwd) => opener.forward(cwd) }), orca = createOrca(), connection = createConnectionTest({ vault }), crons = () => cronsOf() } = {}) {
   const cache = createCache();
-  // Scheduled jobs (plan 021): schtasks is slow, so the answer is kept for CRONS_MS unless the page asks for a fresh one.
+  // Scheduled jobs (plan 021): asking the scheduler is slow, so the answer is kept for CRONS_MS unless the page asks for a fresh one.
   let cronRead = { at: 0, body: null };
   const token = crypto.randomBytes(16).toString('hex');
   let snap = null, liteJson = '', version = '', built = 0, error = null, rest = null, generated = null;
