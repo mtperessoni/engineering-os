@@ -9,12 +9,23 @@ import { fileURLToPath } from 'node:url';
 const FOLLOW = fileURLToPath(new URL('./follow.mjs', import.meta.url)).replace(/\\/g, '/');
 const TITLE_MAX = 60;
 
-/** Orca's CLI: the one Orca exports to its terminals, else the one its Windows installer puts in place. */
+// The CLI's name on the PATH elsewhere. Linux: `orca-ide`, never a bare `orca`, which there is normally the GNOME screen
+// reader (/usr/bin/orca) and would start speech on the owner's machine.
+const ON_PATH = { linux: 'orca-ide', darwin: 'orca' };
+
+/** Orca's CLI: the one Orca exports to its terminals, else the one its Windows installer puts in place, else (Linux,
+ *  macOS) its CLI on the PATH. */
 export function findOrca({ env = process.env, exists = fs.existsSync, platform = process.platform } = {}) {
   if (env.ORCA_CLI_COMMAND && exists(env.ORCA_CLI_COMMAND)) return env.ORCA_CLI_COMMAND;
   if (platform === 'win32' && env.LOCALAPPDATA) {
     const exe = path.win32.join(env.LOCALAPPDATA, 'Programs', 'orca', 'resources', 'bin', 'orca.exe');
     if (exists(exe)) return exe;
+  }
+  if (ON_PATH[platform]) {
+    for (const dir of String(env.PATH ?? '').split(':').filter(Boolean)) {
+      const exe = path.posix.join(dir, ON_PATH[platform]);
+      if (exists(exe)) return exe;
+    }
   }
   return null;
 }
