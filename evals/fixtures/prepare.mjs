@@ -73,6 +73,8 @@ export function prepare({ template = defaultTemplate(), dest }) {
   copySource(template, dest);
   initRepo(dest, ORIGIN);
   fs.symlinkSync(path.resolve(modules), path.join(dest, 'node_modules'), 'junction');
+  // Outside Windows the link is a symlink, which a `node_modules/` ignore line (directories only) does not match.
+  fs.appendFileSync(path.join(dest, '.git', 'info', 'exclude'), '/node_modules\n');
   return { dest, head: git(dest, 'rev-parse', 'HEAD') };
 }
 
