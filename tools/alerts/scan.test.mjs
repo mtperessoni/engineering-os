@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { routeOf, isParked, sessionProcess, proveRegistered, findOrphans, proveWorktree, usersOf, removeWorktree, stopProcess, idleMinutes, summary, act, worktreeFacts } from './scan.mjs';
+import { routeOf, isParked, sessionProcess, proveRegistered, findOrphans, proveWorktree, usersOf, removeWorktree, stopProcess, idleMinutes, summary, act, worktreeFacts, parsePs, processTable, scheduledTasks } from './scan.mjs';
 
 import { useScanSignatures } from './scan.mjs';
 // A machine's own images, folders and files are rows of its list, here a fixture file read the way the tool reads the Vault's.
@@ -339,7 +339,7 @@ test('act: an answer is needed where the proof says so, a kept item is never tou
     { id: 'p2', route: 'processes', verdict: 'keep', why: 'live', pid: 40 },
     { id: 'r1', route: 'stale-runs', verdict: 'ask' },
   ] };
-  const opts = { procs: table(p), reg: [], kill: (c, a) => kills.push(a[1]) };
+  const opts = { procs: table(p), reg: [], platform: 'win32', kill: (c, a) => kills.push(a[1]) };
   assert.match((await act(map, ['o1'], opts))[0], /needs the owner's yes/);
   assert.equal(kills.length, 0);
   assert.match((await act(map, ['p2'], { ...opts, yes: true }))[0], /kept/);
@@ -354,7 +354,7 @@ test('review 1: --yes never kills a process the proof called a stranger, and wri
   const kills = [];
   const p = proc(40, 1, 'Spotify.exe', 'Spotify.exe', 90);
   const map = { generated: new Date().toISOString(), items: [{ id: 'p1', route: 'processes', run: 'a/X/r1', dir: 'nowhere', verdict: 'ask', why: 'PID reused', pid: 40, startedMs: p.startedMs, command: 'zorkserve' }] };
-  const [line] = await act(map, ['p1'], { yes: true, procs: table(p), reg: [], kill: (c, a) => kills.push(a[1]) });
+  const [line] = await act(map, ['p1'], { yes: true, procs: table(p), reg: [], platform: 'win32', kill: (c, a) => kills.push(a[1]) });
   assert.match(line, /not stopped/);
   assert.equal(kills.length, 0);
 });
@@ -365,9 +365,9 @@ test('review 1: a run\'s process whose session came back, or a registry that can
   const item = { id: 'p1', route: 'processes', run: 'a/X/r1', dir: 'nowhere', verdict: 'stop', pid: 40, startedMs: p.startedMs, command: 'zorkserve', session: 's1' };
   const map = { generated: new Date().toISOString(), items: [item] };
   const live = [{ sessionId: 's1', pid: 40 }];
-  assert.match((await act(map, ['p1'], { procs: table(p), reg: live, kill: (c, a) => kills.push(a[1]) }))[0], /kept/);
+  assert.match((await act(map, ['p1'], { procs: table(p), reg: live, platform: 'win32', kill: (c, a) => kills.push(a[1]) }))[0], /kept/);
   const unreadable = []; unreadable.partial = true;
-  assert.match((await act(map, ['p1'], { procs: table(p), reg: unreadable, kill: (c, a) => kills.push(a[1]) }))[0], /kept/);
+  assert.match((await act(map, ['p1'], { procs: table(p), reg: unreadable, platform: 'win32', kill: (c, a) => kills.push(a[1]) }))[0], /kept/);
   assert.equal(kills.length, 0);
 });
 
@@ -376,7 +376,7 @@ test('review 1: an idle tab is stopped only if it is the same idle session the o
   const c = proc(9, 1, 'claude.exe', 'claude', 100);
   const item = { id: 's1', route: 'idle-sessions', verdict: 'ask', session: 'S', pid: 9, startedMs: c.startedMs, statusAt: 111 };
   const map = { generated: new Date().toISOString(), items: [item] };
-  const run = (reg) => act(map, ['s1'], { yes: true, procs: table(c), reg, kill: (x, a) => kills.push(a[1]) });
+  const run = (reg) => act(map, ['s1'], { yes: true, procs: table(c), reg, platform: 'win32', kill: (x, a) => kills.push(a[1]) });
   const reg = (o) => [{ sessionId: 'S', pid: 9, startedAt: c.startedMs, status: 'idle', statusUpdatedAt: 111, ...o }];
   assert.match((await run([]))[0], /kept/, 'the file cannot be read');
   assert.match((await run(reg({ status: 'busy' })))[0], /kept/);
@@ -412,11 +412,84 @@ test('stop: kills the tree by PID, and refuses when the PID now belongs to anoth
   const calls = [];
   const kill = (c, a) => { calls.push([c, ...a].join(' ')); return ''; };
   const same = proc(40, 1, 'node.exe', 'node zorkserve.js', 200);
-  stopProcess({ pid: 40, startedMs: same.startedMs }, table(same), { kill });
+  stopProcess({ pid: 40, startedMs: same.startedMs }, table(same), { kill, platform: 'win32' });
   assert.deepEqual(calls, ['taskkill /PID 40 /T /F']);
   const other = proc(40, 1, 'node.exe', 'node other.js', 1);
-  assert.throws(() => stopProcess({ pid: 40, startedMs: same.startedMs }, table(other), { kill }), /no longer/);
+  assert.throws(() => stopProcess({ pid: 40, startedMs: same.startedMs }, table(other), { kill, platform: 'win32' }), /no longer/);
   assert.equal(calls.length, 1);
+});
+
+// Linux and macOS (portability): the same proofs over `ps`, systemd units, launchd agents and crontab; a stop by signal.
+test('posix stop: SIGTERM to every PID of the tree, top first, never by name; a PID gone meanwhile is fine', T, () => {
+  const sent = [];
+  const top = proc(40, 1, 'node', 'node zorkserve.js', 200);
+  const t = table(top, proc(41, 40, 'node', 'node worker.js', 199), proc(42, 41, 'esbuild', 'esbuild --serve', 198), proc(43, 1, 'node', 'node other.js', 300), proc(44, 40, 'node', 'reused pid', 500));
+  const signal = (pid, sig) => { sent.push(`${sig} ${pid}`); if (pid === 42) { const e = new Error('gone'); e.code = 'ESRCH'; throw e; } };
+  assert.equal(stopProcess({ pid: 40, startedMs: top.startedMs }, t, { signal, platform: 'linux', kill: () => assert.fail('taskkill on linux') }), 'stopped');
+  assert.deepEqual(sent, ['SIGTERM 40', 'SIGTERM 41', 'SIGTERM 42'], 'a "child" older than its parent is a reused PID, never signalled');
+  const denied = () => { const e = new Error('not permitted'); e.code = 'EPERM'; throw e; };
+  assert.throws(() => stopProcess({ pid: 40, startedMs: top.startedMs }, t, { signal: denied, platform: 'darwin' }), /not permitted/);
+  assert.throws(() => stopProcess({ pid: 40, startedMs: 1 }, t, { signal: () => assert.fail('signalled'), platform: 'linux' }), /no longer/);
+});
+
+test('posix act: an answered stop goes through the signal seam', T, async () => {
+  const sent = [];
+  const p = proc(40, 1, 'node', 'node zorkserve.js', 200);
+  const map = { generated: new Date().toISOString(), items: [{ id: 'o1', route: 'processes', verdict: 'ask', pid: 40, startedMs: p.startedMs }] };
+  assert.match((await act(map, ['o1'], { yes: true, procs: table(p), reg: [], platform: 'linux', signal: (pid, sig) => sent.push(`${sig} ${pid}`) }))[0], /stopped/);
+  assert.deepEqual(sent, ['SIGTERM 40']);
+});
+
+const GNU_ROWS = `      1       0  9280 Fri Dec 18 17:09:30 2026 /sbin/init splash
+      2       0     0 Fri Dec 18 17:09:30 2026 [kthreadd]
+   4242       1 51200 Wed Dec  9 09:05:01 2026 /opt/node/26/bin/node /home/user/wt/node_modules/.bin/vite --port 5173
+   4243    4242     0 Sat Dec 19 09:05:02 2026 claude
+`;
+
+test('ps: GNU rows read into the table, named by argv[0] (Node 26 calls its main thread node-MainThread), lstart in local time', T, () => {
+  const t = parsePs(GNU_ROWS, '', { platform: 'linux' });
+  assert.deepEqual(t.get(4242), { pid: 4242, ppid: 1, name: 'node', cmd: '/opt/node/26/bin/node /home/user/wt/node_modules/.bin/vite --port 5173', startedMs: new Date(2026, 11, 9, 9, 5, 1).getTime(), mb: 50 }, 'ctime pads the day with a space');
+  assert.deepEqual([1, 2, 4243].map((pid) => t.get(pid).name), ['init', '[kthreadd]', 'claude']);
+  assert.equal(t.get(1).ppid, 0);
+});
+
+test('ps: macOS prints comm as a path, so the name is its last part, spaces kept', T, () => {
+  const t = parsePs('  501     1 20480 Mon Dec 21 08:00:00 2026 /Applications/Zork Editor.app/Contents/MacOS/Zork Editor --type=renderer\n',
+    '  501 /Applications/Zork Editor.app/Contents/MacOS/Zork Editor\n', { platform: 'darwin' });
+  assert.equal(t.get(501).name, 'Zork Editor');
+  assert.equal(t.get(501).mb, 20);
+});
+
+test('processTable asks ps with flags GNU and BSD both read, in the C locale; Windows still asks PowerShell', T, () => {
+  const calls = [];
+  const exec = (cmd, args, opts) => { calls.push([cmd, args.join(' '), opts.env?.LC_ALL]); return args.at(-1).includes('lstart') ? GNU_ROWS : '   4242 /opt/node/26/bin/node\n'; };
+  assert.equal(processTable({ platform: 'linux', exec }).size, 4);
+  assert.deepEqual(calls, [['ps', '-A -o pid=,ppid=,rss=,lstart=,command=', 'C']], 'Linux names come from argv[0]: one call');
+  calls.length = 0;
+  assert.equal(processTable({ platform: 'darwin', exec }).get(4242).name, 'node');
+  assert.deepEqual(calls, [['ps', '-A -o pid=,ppid=,rss=,lstart=,command=', 'C'], ['ps', '-A -o pid=,comm=', 'C']]);
+  const win = processTable({ platform: 'win32', exec: (cmd) => (cmd === 'powershell' ? JSON.stringify([{ pid: 9, ppid: 1, name: 'node.exe', cmd: 'node x', ws: 1048576, s: 5 }]) : assert.fail(cmd)) });
+  assert.deepEqual(win.get(9), { pid: 9, ppid: 1, name: 'node.exe', cmd: 'node x', startedMs: 5, mb: 1 });
+});
+
+test('scheduled tasks on Linux: every user unit and crontab line, so a timer that runs in a worktree keeps it', T, () => {
+  const files = { 'eos-cron-r.review.service': 'ExecStart="/n" "/p/r/.claude/crons/run.mjs" review\nWorkingDirectory=/p/wt-review\n', 'eos-cron-r.review.timer': 'OnCalendar=*-*-* 09:00:00\n', 'notes.txt': 'x' };
+  const exec = (cmd) => { assert.equal(cmd, 'crontab'); return '# m h dom mon dow command\n*/30 * * * * cd /p/wt-cron && make sync\n'; };
+  const tasks = scheduledTasks({ platform: 'linux', exec, dir: '/u', list: () => Object.keys(files), read: (f) => files[path.basename(f)] });
+  assert.deepEqual(tasks.map((x) => x.task), ['eos-cron-r.review.service', 'eos-cron-r.review.timer', 'crontab: */30 * * * * cd /p/wt-cron && make sync']);
+  assert.deepEqual(usersOf('/p/wt-review', new Map(), [], tasks), ['scheduled task eos-cron-r.review.service']);
+  assert.deepEqual(usersOf('/p/wt-cron', new Map(), [], tasks), ['scheduled task crontab: */30 * * * * cd /p/wt-cron && make sync']);
+  assert.deepEqual(usersOf('/p/wt', new Map(), [], tasks), [], 'a longer name is another folder');
+});
+
+test('scheduled tasks: no unit folder and no crontab is no task; anything else unreadable keeps every worktree (null)', T, () => {
+  const err = (code, status) => () => { const e = new Error(code ?? 'exit'); e.code = code; e.status = status; throw e; };
+  assert.deepEqual(scheduledTasks({ platform: 'darwin', exec: err(undefined, 1), dir: '/none', list: err('ENOENT') }), []);
+  assert.deepEqual(scheduledTasks({ platform: 'linux', exec: err('ENOENT'), dir: '/u', list: () => [] }), [], 'no crontab command');
+  assert.equal(scheduledTasks({ platform: 'linux', exec: () => '', dir: '/u', list: err('EACCES') }), null);
+  assert.equal(scheduledTasks({ platform: 'linux', exec: err(undefined, 2), dir: '/u', list: () => [] }), null);
+  const agents = scheduledTasks({ platform: 'darwin', exec: () => '', dir: '/a', list: () => ['com.engineering-os.cron.r.review.plist'], read: () => '<string>/p/wt</string>' });
+  assert.deepEqual(agents, [{ task: 'com.engineering-os.cron.r.review.plist', text: '<string>/p/wt</string>' }]);
 });
 
 test('SAFETY: without the ownerapp guard (list absent or without that row) no stray process is listed and a line says why; with it the owner tree is kept out', T, () => {

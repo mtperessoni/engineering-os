@@ -215,31 +215,80 @@ export function removeWorktree({ main, path: w }) {
   }
 }
 
-/** Stops a process tree by PID, only if the PID is still the same process. */
-export function stopProcess(item, table, { kill = (c, a) => execFileSync(c, a, { windowsHide: true, stdio: 'ignore', timeout: 30000 }) } = {}) {
+/** Stops a process tree by PID, only if the PID is still the same process (R-OPS-01: never by name). Windows: taskkill
+ *  /T takes the tree. Linux and macOS: SIGTERM to each PID of the tree the table shows (children no older than their
+ *  parent), the top first, so a supervisor above does not restart what goes below it. */
+export function stopProcess(item, table, { kill = (c, a) => execFileSync(c, a, { windowsHide: true, stdio: 'ignore', timeout: 30000 }), signal = (pid, sig) => process.kill(pid, sig), platform = process.platform } = {}) {
   const now = table.get(item.pid);
   if (!now) return 'already gone';
   if (now.startedMs !== item.startedMs) throw new Error(`PID ${item.pid} is no longer the same process`);
-  kill('taskkill', ['/PID', String(item.pid), '/T', '/F']);
+  if (platform === 'win32') kill('taskkill', ['/PID', String(item.pid), '/T', '/F']);
+  else for (const p of treeOf(now, table)) { try { signal(p.pid, 'SIGTERM'); } catch (e) { if (e.code !== 'ESRCH') throw e; } } // gone already: fine
   return 'stopped';
 }
 
-// --- machine facts ------------------------------------------------------------------------------------------------------
+// --- machine facts, per OS: the process table and the owner's scheduled tasks --------------------------------------------
 
 const PS_TABLE = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | ForEach-Object { [pscustomobject]@{ pid=$_.ProcessId; ppid=$_.ParentProcessId; name=$_.Name; cmd=$_.CommandLine; ws=$_.WorkingSetSize; s=$(if($_.CreationDate){[DateTimeOffset]::new($_.CreationDate).ToUnixTimeMilliseconds()}else{0}) } } | ConvertTo-Json -Compress";
 
-function processTable() {
-  const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', PS_TABLE], { encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024, timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] });
-  return new Map(JSON.parse(out).map((r) => [r.pid, { pid: r.pid, ppid: r.ppid, name: r.name ?? '', cmd: r.cmd ?? '', startedMs: r.s, mb: Math.round((r.ws ?? 0) / 1048576) }]));
+// `ps` flags that GNU (Linux) and BSD (macOS) ps both read, in the C locale so lstart is in English.
+const PS_ROWS = ['-A', '-o', 'pid=,ppid=,rss=,lstart=,command='];
+const PS_NAMES = ['-A', '-o', 'pid=,comm='];
+const MONTH = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+
+/** A process's name, as Windows' image name reads. Linux: the last part of argv[0], since `comm` is the main thread's
+ *  name (Node 26 calls it node-MainThread) or a versioned binary's file name; a kernel thread keeps its [name]. macOS:
+ *  the last part of `comm`, which is the executable's path and may hold spaces, asked apart and joined by PID. */
+const nameOf = (platform, cmd, comm) => (platform === 'darwin' ? path.posix.basename(comm ?? '')
+  : /^\[.*\]$/.test(cmd) ? cmd : path.posix.basename(/^\S*/.exec(cmd)[0]));
+
+/** The process table from `ps` (Linux, macOS): rss is in KiB, lstart (`Sun Dec 20 10:31:05 2026`) in local time, to the
+ *  second on both sides of a scan and its act. names: the `pid=,comm=` rows, read on macOS only. */
+export function parsePs(rows, names = '', { platform = process.platform } = {}) {
+  const comm = new Map();
+  for (const l of String(names).split('\n')) { const m = /^\s*(\d+)\s(.*)$/.exec(l); if (m) comm.set(Number(m[1]), m[2].trim()); }
+  const out = new Map();
+  for (const l of String(rows).split('\n')) {
+    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+\w{3}\s+(\w{3})\s+(\d{1,2})\s+(\d\d):(\d\d):(\d\d)\s+(\d{4})(?:\s(.*))?$/.exec(l);
+    if (!m || MONTH[m[4]] === undefined) continue;
+    const pid = Number(m[1]), cmd = (m[10] ?? '').trim();
+    out.set(pid, { pid, ppid: Number(m[2]), name: nameOf(platform, cmd, comm.get(pid)), cmd, startedMs: new Date(+m[9], MONTH[m[4]], +m[5], +m[6], +m[7], +m[8]).getTime(), mb: Math.round(Number(m[3]) / 1024) });
+  }
+  return out;
+}
+
+export function processTable({ platform = process.platform, exec = execFileSync } = {}) {
+  if (platform === 'win32') {
+    const out = exec('powershell', ['-NoProfile', '-NonInteractive', '-Command', PS_TABLE], { encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024, timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] });
+    return new Map(JSON.parse(out).map((r) => [r.pid, { pid: r.pid, ppid: r.ppid, name: r.name ?? '', cmd: r.cmd ?? '', startedMs: r.s, mb: Math.round((r.ws ?? 0) / 1048576) }]));
+  }
+  const ps = (args) => exec('ps', args, { encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024, timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, LC_ALL: 'C' } });
+  return parsePs(ps(PS_ROWS), platform === 'darwin' ? ps(PS_NAMES) : '', { platform });
 }
 
 const PS_TASKS = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\\Microsoft*' } | ForEach-Object { $n=$_.TaskName; $_.Actions | ForEach-Object { [pscustomobject]@{ task=$n; text=\"$($_.Execute) $($_.Arguments) $($_.WorkingDirectory)\" } } } | ConvertTo-Json -Compress";
 
-/** The owner's scheduled tasks, each with what it runs and where; null when they cannot be read. */
-function scheduledTasks() {
+/** Where the owner's own scheduled units live: systemd user units on Linux (tools/cron's timers among them), launchd
+ *  agents on macOS. Their files name what runs and where. */
+const unitDirOf = (platform, { home = os.homedir(), env = process.env } = {}) => (platform === 'darwin'
+  ? path.join(home, 'Library', 'LaunchAgents')
+  : path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'systemd', 'user'));
+
+/** The owner's scheduled tasks, each with what it runs and where; null when they cannot be read. Linux and macOS: every
+ *  unit file of the owner's (service, timer or agent) and every line of their crontab. */
+export function scheduledTasks({ platform = process.platform, exec = execFileSync, dir = unitDirOf(platform), read = (f) => fs.readFileSync(f, 'utf8'), list = (d) => fs.readdirSync(d) } = {}) {
   try {
-    const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', PS_TASKS], { encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024, timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return out ? [JSON.parse(out)].flat() : [];
+    if (platform === 'win32') {
+      const out = exec('powershell', ['-NoProfile', '-NonInteractive', '-Command', PS_TASKS], { encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024, timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      return out ? [JSON.parse(out)].flat() : [];
+    }
+    let files = [];
+    try { files = list(dir).filter((f) => /\.(service|timer|plist)$/.test(f)); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    const tasks = files.map((f) => ({ task: f, text: read(path.join(dir, f)) }));
+    let tab = '';
+    try { tab = exec('crontab', ['-l'], { encoding: 'utf8', windowsHide: true, timeout: 30000, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { if (e.code !== 'ENOENT' && e.status !== 1) throw e; } // no crontab, or none for this user
+    for (const l of String(tab).split('\n').map((x) => x.trim()).filter((x) => x && !x.startsWith('#'))) tasks.push({ task: `crontab: ${l.slice(0, 60)}`, text: l });
+    return tasks;
   } catch { return null; }
 }
 
@@ -411,10 +460,10 @@ export function summary(map) {
 
 const NO_YES_NEEDED = new Set(['stop', 'mark-stopped']);
 
-export async function act(map, ids, { yes = false, dryRun = false, procs = processTable(), reg = registry(), kill, now = Date.now() } = {}) {
+export async function act(map, ids, { yes = false, dryRun = false, platform = process.platform, procs = processTable({ platform }), reg = registry(), kill, signal, now = Date.now() } = {}) {
   if (!(now - at(map.generated) <= MAP_MAX_MIN * 60000)) return [`the map is over ${MAP_MAX_MIN} minutes old or has no date: scan again and ask the owner again, because item ids change between scans and an old answer applies to nothing`];
   const out = [];
-  const stop = (i) => stopProcess(i, procs, kill ? { kill } : {});
+  const stop = (i) => stopProcess(i, procs, { platform, ...(kill ? { kill } : {}), ...(signal ? { signal } : {}) });
   for (const id of ids) {
     const i = map.items.find((x) => x.id === id);
     const done = (result) => out.push(`${id} ${result}`);
@@ -431,7 +480,7 @@ export async function act(map, ids, { yes = false, dryRun = false, procs = proce
     }
     try {
       if (i.route === 'worktrees') {
-        const facts = await worktreeFacts(i.path, procs, reg.map((r) => ({ live: true, cwd: r.cwd, id: r.sessionId, name: r.name })), scheduledTasks());
+        const facts = await worktreeFacts(i.path, procs, reg.map((r) => ({ live: true, cwd: r.cwd, id: r.sessionId, name: r.name })), scheduledTasks({ platform }));
         const again = proveWorktree({ ...facts, locked: false, openRuns: [] });
         if (again.verdict === 'keep') { done(`kept now: ${again.why.join('; ')}`); continue; }
         if (reg.partial) { done('kept: a session file could not be read, try again'); continue; }
