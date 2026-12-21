@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { scan, apply, compactCompressor } from './compress.mjs';
+import { scan, apply, compactCompressor, unsupported } from './compress.mjs';
 
 const made = [];
 after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
@@ -134,4 +134,20 @@ test('a running, partial, abandoned or quoted status is read as the run state sa
 
 test('the real compressor refuses off Windows', T, () => {
   assert.throws(() => compactCompressor({ platform: 'linux' })('x'), /Windows/);
+  assert.equal(compactCompressor({ platform: 'win32' }).unsupported, null);
+  assert.equal(unsupported('win32'), null);
+});
+
+test('off Windows apply says once that the OS cannot compress, and touches no file and no state', T, () => {
+  const fx = fixture();
+  const map = scan({ home: fx.home, vault: fx.vault, backups: fx.backups, now: NOW });
+  assert.ok(map.files.length > 0);
+  const before = map.files.map((f) => fs.statSync(f.path).mtimeMs);
+  for (const platform of ['linux', 'darwin']) {
+    const r = apply({ map, vault: fx.vault, compressor: compactCompressor({ platform }) });
+    assert.deepEqual(r, { compressed: 0, bytes: 0, skipped: [], unsupported: unsupported(platform) });
+    assert.match(r.unsupported, new RegExp(`not supported on this OS \\(${platform}\\).*C7 skipped`));
+  }
+  assert.deepEqual(map.files.map((f) => fs.statSync(f.path).mtimeMs), before);
+  assert.ok(!fs.existsSync(path.join(fx.vault, 'local', 'compress-state.json')), 'no state written');
 });

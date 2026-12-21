@@ -12,7 +12,8 @@
 // snapshots of tools/vault/backup.mjs). Cold: mtime older than --days and at least --min-kb; media that is already
 // compressed is skipped. State: <Vault>/local/compress-state.json (path, size, mtime), so a rerun skips what is done and
 // a file appended since is listed again. compact's exit code is 0 even for a missing file, so the proof is the hash and
-// the gain is read from the volume's free space.
+// the gain is read from the volume's free space. Off Windows there is no such compressor: scan and apply each say so in
+// one line and change nothing, so /housekeeping's C7 step ends there.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -116,20 +117,27 @@ function sha256File(f) {
   return h.digest('hex');
 }
 
-/** The real compressor: compact.exe with LZX, hidden. Windows only. */
+/** Why this OS cannot compress in place, or null on Windows. No other compressor stands in: the readers rely on every
+ *  read returning the same bytes, which only the file system's own compression gives. */
+export const unsupported = (platform = process.platform) => (platform === 'win32' ? null : `compression in place is not supported on this OS (${platform}): it needs Windows' compact.exe; C7 skipped, nothing changed`);
+
+/** The real compressor: compact.exe with LZX, hidden. Windows only: elsewhere it carries `unsupported` and apply skips. */
 export function compactCompressor({ platform = process.platform } = {}) {
-  return (file) => {
-    if (platform !== 'win32') throw new Error('compression in place needs Windows (compact.exe)');
+  const why = unsupported(platform);
+  return Object.assign((file) => {
+    if (why) throw new Error('compression in place needs Windows (compact.exe)');
     // By full path: a bare name would let a compact.exe in the working folder run instead.
     const exe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'compact.exe');
     const r = spawnSync(exe, ['/c', '/exe:lzx', file], { windowsHide: true, stdio: 'ignore', timeout: 300000 });
     if (r.error) throw r.error;
-  };
+  }, { unsupported: why });
 }
 
 /** Compress the files of a scan. A file that changed or vanished since the scan is skipped; a file whose bytes differ
- *  after compression stops the run (it is not recorded). The state is saved even when the run stops. */
+ *  after compression stops the run (it is not recorded). The state is saved even when the run stops. A compressor this
+ *  OS lacks touches nothing, not even the state: { compressed: 0, unsupported }. */
 export function apply({ map, vault, compressor = compactCompressor() }) {
+  if (compressor.unsupported) return { compressed: 0, bytes: 0, skipped: [], unsupported: compressor.unsupported };
   const state = readState(vault);
   const skipped = [];
   let compressed = 0; let bytes = 0;
@@ -166,6 +174,11 @@ function main(argv) {
   if (cmd === 'scan') {
     const days = Number(opt('--days', 7)); const minKb = Number(opt('--min-kb', 64));
     if (!(days >= 0) || !(minKb >= 0)) { console.error('compress: --days and --min-kb take a number of 0 or more'); return 2; }
+    if (unsupported()) { // an empty map, so the playbook's apply step reads it and ends
+      console.log(unsupported());
+      if (opt('--out')) fs.writeFileSync(opt('--out'), JSON.stringify({ now: Date.now(), days, minBytes: minKb * 1024, files: [], totals: {}, unsupported: unsupported() }));
+      return 0;
+    }
     const r = scan({ home, vault, backups: resolveDest(), days, minBytes: minKb * 1024 });
     for (const [c, t] of Object.entries(r.totals).sort()) console.log(`${c}: ${t.count} files, ${mb(t.bytes)}`);
     if (!r.files.length) console.log('nothing cold left to compress');
@@ -177,6 +190,7 @@ function main(argv) {
     const m = opt('--map');
     if (!m) { console.error('compress: apply needs --map <map.json> from scan'); return 2; }
     const map = JSON.parse(fs.readFileSync(m, 'utf8'));
+    if (unsupported()) { console.log(unsupported()); return 0; }
     const free0 = freeBytes(home);
     const r = apply({ map, vault });
     const free1 = freeBytes(home);
