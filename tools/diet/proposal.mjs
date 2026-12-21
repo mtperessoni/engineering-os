@@ -10,15 +10,28 @@ const list = (xs) => (xs.length ? xs.map(code).join(', ') : 'none');
 const obj = (names, v = 'off') => `{ ${names.map((n) => `"${n}": "${v}"`).join(', ')} }`;
 const fmt = (n) => Number(n).toLocaleString('en-US');
 
+/** The owner's shell for the paths and commands the proposal prints: PowerShell and %USERPROFILE% on Windows, bash and ~
+ *  elsewhere. `rel` is a path under the home or Core, written with `/`. */
+function shellOf(platform) {
+  if (platform === 'win32') {
+    const win = (rel) => rel.replaceAll('/', '\\');
+    return { home: (rel) => `%USERPROFILE%\\${win(rel)}`, sh: (rel) => `$env:USERPROFILE\\${win(rel)}`, core: (rel) => `<Core>\\${win(rel)}`, checkout: (l, rel) => `<${l} main checkout>\\${win(rel)}`,
+      lang: 'powershell', dir: '$b', start: '$d = Get-Date -Format yyyy-MM-dd; $b = "$env:USERPROFILE\\.claude\\backups\\0.7-$d"', move: 'Move-Item' };
+  }
+  return { home: (rel) => `~/${rel}`, sh: (rel) => `$HOME/${rel}`, core: (rel) => `<Core>/${rel}`, checkout: (l, rel) => `<${l} main checkout>/${rel}`,
+    lang: 'bash', dir: '"$b"', start: 'd=$(date +%F); b="$HOME/.claude/backups/0.7-$d"', move: 'mv' };
+}
+
 /** Mask team-owned names for the Core version. */
 function masker(detail, d) {
   const teamMcp = d.mcp.filter((m) => m.cls === 'project').map((m) => m.key);
   return (name) => (detail ? name : (teamMcp.includes(name) ? `<TEAM server ${teamMcp.indexOf(name) + 1}>` : name));
 }
 
-export function renderProposal(ctx, { detail = false } = {}) {
+export function renderProposal(ctx, { detail = false, platform = process.platform } = {}) {
   const { date, evidence, inv, decision: d, projection, medians, memory, worktrees, facts, backupDir, repos, ignoredLocal } = ctx;
   const mk = masker(detail, d);
+  const sh = shellOf(platform);
   // The projects are the keys of the data; both copies label them by letter (A, B, C...), never by id (plan 045).
   const PROJECTS = Object.keys(projection); const L = (id) => String.fromCharCode(65 + PROJECTS.indexOf(id));
   const total = PROJECTS.reduce((n, id) => n + (evidence.sessions[id] || 0), 0);
@@ -31,11 +44,11 @@ export function renderProposal(ctx, { detail = false } = {}) {
     'Rule applied: an entry with **no use anywhere** (A, B, C or another project) is disabled at the user level. An entry used somewhere but **never in project X** is disabled only in X\'s machine-local settings. A personal skill or agent whose file changed in the last ' + HOLD_DAYS + ' days is **held** for the owner instead of planned, because the history cannot know a workflow that is still being adopted.', '');
 
   out.push('## 2. Disable list', '', '### 2a. User level (every project)', '',
-    `**\`skillOverrides\` in \`%USERPROFILE%\\.claude\\settings.json\`** (value \`off\`: hidden from the model and from \`/name\`; \`"user-invocable-only"\` is the softer alternative that keeps \`/name\`). Today the file has no \`skillOverrides\`.`, '');
+    `**\`skillOverrides\` in \`${sh.home('.claude/settings.json')}\`** (value \`off\`: hidden from the model and from \`/name\`; \`"user-invocable-only"\` is the softer alternative that keeps \`/name\`). Today the file has no \`skillOverrides\`.`, '');
   out.push(decision2(d.skills, d.user.skills, 'skill', PROJECTS), '');
   if (d.user.skillsHeld.length) out.push(`Held (changed in the last ${HOLD_DAYS} days, no use yet): ${list(d.user.skillsHeld)}. Your call: add them to the list, or keep.`, '');
   out.push('```json', `"skillOverrides": ${obj(d.user.skills)}`, '```', '',
-    `**Personal agents moved to a disabled folder** (\`%USERPROFILE%\\.claude\\agents-disabled\\\`, not scanned by the harness). Never used: ${list(d.user.agents)}.${d.user.agentsHeld.length ? ` Held: ${list(d.user.agentsHeld)}.` : ''} Agents in use are kept: ${list(d.agents.filter((a) => a.total > 0).map((a) => a.name))}.`, '',
+    `**Personal agents moved to a disabled folder** (\`${sh.home('.claude/agents-disabled/')}\`, not scanned by the harness). Never used: ${list(d.user.agents)}.${d.user.agentsHeld.length ? ` Held: ${list(d.user.agentsHeld)}.` : ''} Agents in use are kept: ${list(d.agents.filter((a) => a.total > 0).map((a) => a.name))}.`, '',
     `**Plugins** disabled at the user level (\`enabledPlugins\`, value \`false\`): ${list(d.user.plugins)}. Already off: ${list(Object.entries(inv.enabledPlugins).filter(([, v]) => v === false).map(([k]) => k))}. Installed at project scope only (not enabled at the user level, so not in this plan): ${list(inv.installedPlugins.filter((id) => !(id in inv.enabledPlugins)))}; check which settings file enables them before any change, and never edit a tracked one.`, '');
 
   out.push('### 2b. Per project, machine-local only', '',
@@ -48,7 +61,7 @@ export function renderProposal(ctx, { detail = false } = {}) {
   }
 
   out.push('### 2c. MCP servers: use and cost', '',
-    'How a server is switched off per project without touching a tracked file: in a session opened in that project run `/mcp` and disable it, or set `disabledMcpServers` under that project\'s entry in `%USERPROFILE%\\.claude.json` with no Claude session open (the file also holds account tokens: it is never copied, and the restore below does not rewrite it; re-enable in `/mcp`). The name format of a connector entry is confirmed by the first `/mcp` toggle (spike, 2 min). Today every project entry there has an empty `disabledMcpServers`.', '',
+    'How a server is switched off per project without touching a tracked file: in a session opened in that project run `/mcp` and disable it, or set `disabledMcpServers` under that project\'s entry in `' + sh.home('.claude.json') + '` with no Claude session open (the file also holds account tokens: it is never copied, and the restore below does not rewrite it; re-enable in `/mcp`). The name format of a connector entry is confirmed by the first `/mcp` toggle (spike, 2 min). Today every project entry there has an empty `disabledMcpServers`.', '',
     table(['Server', 'Kind', `Uses ${PROJECTS.map(L).join(' / ')}`, 'Last use', `First-turn tokens ${PROJECTS.map(L).join(' / ')} (median)`, 'Plan'],
       d.mcp.map((m) => [code(mk(m.key)), m.cls, PROJECTS.map((id) => m.per[id] || 0).join(' / '), m.last || 'never', PROJECTS.map((id) => (m.perProject[id].loaded ? m.perProject[id].tokens : '-')).join(' / '),
         m.cls === 'project' ? 'team-owned: reported, never edited' : PROJECTS.map((id) => (d.local[id].mcp.includes(m.key) ? `off in ${L(id)}` : null)).filter(Boolean).join(', ') || 'keep'])), '');
@@ -66,10 +79,10 @@ export function renderProposal(ctx, { detail = false } = {}) {
     `The worktree-copy column counts only the worktrees on the removal list (section 7), once they leave the editor workspace. The listing budget is met before and after (0 of 2,500 tokens OS-installed); the diet's effect is the Difference column.`, '');
 
   out.push('## 5. Backup and one restore command', '',
-    'Back up first. Settings only; the backup folder stays outside every repository and holds no secret (`.claude.json` is not copied).', '', '```powershell',
-    `$d = Get-Date -Format yyyy-MM-dd; $b = "$env:USERPROFILE\\.claude\\backups\\0.7-$d"`,
-    `node <Core>\\tools\\diet\\backup.mjs backup --dir $b --files "$env:USERPROFILE\\.claude\\settings.json;${PROJECTS.map((id) => `<${L(id)} main checkout>\\.claude\\settings.local.json`).join(';')}" --moves "${d.user.agents.map((n) => `$env:USERPROFILE\\.claude\\agents\\${n}.md>$env:USERPROFILE\\.claude\\agents-disabled\\${n}.md`).join(';')}"`, '```', '',
-    `Apply the entries of 2a and 2b, then \`Move-Item\` each agent of 2a to \`agents-disabled\`. **Restore** (one command): \`node <Core>\\tools\\diet\\backup.mjs restore --dir $b\`. It copies each settings file back byte for byte (CRLF kept), deletes a settings file that did not exist before, and moves each agent back. A skill disabled through \`skillOverrides\` comes back with it; the test \`tools/diet/backup.test.mjs\` proves it. MCP switches made in \`/mcp\` are undone there. Git tags only at retirement (6.2a).`, '');
+    'Back up first. Settings only; the backup folder stays outside every repository and holds no secret (`.claude.json` is not copied).', '', `\`\`\`${sh.lang}`,
+    sh.start,
+    `node ${sh.core('tools/diet/backup.mjs')} backup --dir ${sh.dir} --files "${sh.sh('.claude/settings.json')};${PROJECTS.map((id) => sh.checkout(L(id), '.claude/settings.local.json')).join(';')}" --moves "${d.user.agents.map((n) => `${sh.sh(`.claude/agents/${n}.md`)}>${sh.sh(`.claude/agents-disabled/${n}.md`)}`).join(';')}"`, '```', '',
+    `Apply the entries of 2a and 2b, then \`${sh.move}\` each agent of 2a to \`agents-disabled\`. **Restore** (one command): \`node ${sh.core('tools/diet/backup.mjs')} restore --dir ${sh.dir}\`. It copies each settings file back byte for byte (CRLF kept), deletes a settings file that did not exist before, and moves each agent back. A skill disabled through \`skillOverrides\` comes back with it; the test \`tools/diet/backup.test.mjs\` proves it. MCP switches made in \`/mcp\` are undone there. Git tags only at retirement (6.2a).`, '');
 
   out.push('## 6. Memory archive and index trims (copies only; the real folders and indexes are untouched)', '',
     'Script: `tools/diet/memory-archive.mjs`. It copies the per-ticket notes (a `project_` note whose name holds a 3 to 5 digit number that is not a year) that are not active (changed in the last 14 days, or named after a ticket that still has an unmerged or dirty worktree) to Vault `projects/<id>/archive/memory/`, redacts any plaintext credential in the copies, runs gitleaks over the archive and writes the proposed index as `MEMORY.proposed.md`.', '',
