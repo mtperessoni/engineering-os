@@ -11,6 +11,7 @@ Core's playbooks reach a team as a Claude Code plugin generated from Core (plan 
 | `tools/` | `tools/**` minus tests, fixtures and the owner-only tools (`EXCLUDED_TOOLS` in `build.mjs`) | The build fails when a shipped tool imports a file the plugin does not ship |
 | `hooks/hooks.json` | `build.mjs` | Two hooks only: SessionStart prints `rules/team.md`; SessionEnd writes the run-log digest |
 | `rules/team.md` | `rules/*.md` through [`profiles/team.yaml`](../profiles/team.yaml) | Generated; a rule dropped for a team has its reason in the profile |
+| `LICENSE` | Core's `LICENSE` | MIT; `plugin.json` declares `license: MIT`; the repository install puts it at `.eos/core/LICENSE` |
 | `INVENTORY.md` | the built files | Every hook command and script the plugin can run, with its sha256: the list to review before accepting a version |
 
 **The `team` profile.** Each rule ID of `rules/*.md` is `keep` or `drop: <why>` in `profiles/team.yaml`; `node --test tools/plugin/` fails on a rule the profile does not list. In a team's session `the owner` is the developer, except for the C0 safety fields of `.eos/project.yaml` (`sensitivity`, `remote`, `confidential_terms`), which change only through a pull request its `CODEOWNERS` approve (D11).

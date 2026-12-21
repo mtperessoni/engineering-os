@@ -194,4 +194,4 @@ Every artifact is written in English ([R-LANG-01](rules/core.md)), whatever lang
 
 ## License
 
-No license has been added yet. Until one is, all rights are reserved.
+Released under the [MIT License](LICENSE).

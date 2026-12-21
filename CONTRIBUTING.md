@@ -46,4 +46,4 @@ Participation is covered by the [code of conduct](CODE_OF_CONDUCT.md). Do not re
 
 ## License
 
-Contributions are accepted under the project's license once one is added (see the README). Until then, open an issue before sending code, so the terms can be settled first.
+Contributions are accepted under the [MIT License](LICENSE), the project's license.

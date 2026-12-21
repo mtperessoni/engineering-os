@@ -38,6 +38,12 @@ test('plugin.json is named eos and carries the version of plugin/version.json', 
   assert.ok(manifest.description);
 });
 
+test('the plugin declares the MIT license and ships the LICENSE text of Core', T, () => {
+  assert.equal(json('.claude-plugin/plugin.json').license, 'MIT');
+  assert.equal(read('LICENSE'), fs.readFileSync(path.join(CORE, 'LICENSE'), 'utf8'));
+  assert.match(read('LICENSE'), /^MIT License/);
+});
+
 test('a bad version stops the build and writes nothing', T, () => {
   const core = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-core-'));
   fs.mkdirSync(path.join(core, 'plugin'));
