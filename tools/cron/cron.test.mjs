@@ -1,10 +1,10 @@
-// Registrar tests (plan 021 slice 1): offline, schtasks faked.
+// Registrar tests (plan 021 slice 1): offline, schtasks, systemctl and launchctl faked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { taskXml, taskPath, validateJob, install, sync, list, whoami, namesFrom } from './cron.mjs';
+import { taskXml, taskPath, validateJob, install, sync, list, act, whoami, namesFrom, calendarOf, schedulerOf } from './cron.mjs';
 
 const T = { timeout: 10000 };
 const job = (over = {}) => ({
@@ -28,7 +28,7 @@ test('the task runs hidden, weekly on the job days, every 3 hours up to 18:00 in
 });
 
 test('the task path is under \\Claude Crons\\<project>\\<job>', T, () => {
-  assert.equal(taskPath('C:/x/my-repo', 'review'), '\\Claude Crons\\my-repo\\review');
+  assert.equal(taskPath('C:/x/my-repo', 'review', 'win32'), '\\Claude Crons\\my-repo\\review');
 });
 
 test('a job holding a secret, a bad window or an unknown source is refused', T, () => {
@@ -80,14 +80,14 @@ test('sync writes the task through schtasks /create /xml and refuses an invalid 
   const calls = [];
   const schtasks = (args) => { calls.push(args); return { status: 0, stdout: 'ok' }; };
   const other = { task: `\\Claude Crons\\${path.basename(r)}\\review`, runner: 'C:\\elsewhere\\same-name\\.claude\\crons\\run.mjs' };
-  assert.throws(() => sync({ repo: r, name: 'review', schtasks, env: {}, tasks: () => [other] }), /another repository/);
+  assert.throws(() => sync({ repo: r, name: 'review', schtasks, env: {}, platform: 'win32', tasks: () => [other] }), /another repository/);
   assert.equal(calls.length, 0, 'nothing replaced');
-  const out = sync({ repo: r, name: 'review', schtasks, env: {}, tasks: () => [] });
+  const out = sync({ repo: r, name: 'review', schtasks, env: {}, platform: 'win32', tasks: () => [] });
   assert.equal(out.task, `\\Claude Crons\\${path.basename(r)}\\review`);
   assert.deepEqual(calls[0].slice(0, 3), ['/create', '/tn', out.task]);
   assert.ok(calls[0].includes('/xml') && calls[0].includes('/f'));
   fs.writeFileSync(path.join(r, '.claude', 'crons', 'bad.json'), JSON.stringify(job({ every: 'x' })));
-  assert.throws(() => sync({ repo: r, name: 'bad', schtasks, env: {}, tasks: () => [] }), /every/);
+  assert.throws(() => sync({ repo: r, name: 'bad', schtasks, env: {}, platform: 'win32', tasks: () => [] }), /every/);
 });
 
 test('whoami reads the account uuid from /user, else from the PRs that nickname authored', T, async () => {
@@ -113,10 +113,79 @@ test('list reads the Claude Crons tasks with their state in English and their da
     { path: '\\Claude Crons\\my-repo\\', name: 'review', state: 'Ready', next: '/Date(1762696800000)/', last: '/Date(1762686000000)/', result: 0,
       args: '--headless "C:\\node.exe" "C:\\p\\my-repo\\.claude\\crons\\run.mjs" review', cwd: 'C:\\p\\wt' },
   ]);
-  const rows = list({ ps: () => ({ status: 0, stdout: out }) });
+  const rows = list({ ps: () => ({ status: 0, stdout: out }), platform: 'win32' });
   assert.deepEqual(rows, [{ task: '\\Claude Crons\\my-repo\\review', project: 'my-repo', job: 'review', next: new Date(1762696800000).toISOString(),
     last: new Date(1762686000000).toISOString(), result: 0, status: 'Ready', runner: 'C:\\p\\my-repo\\.claude\\crons\\run.mjs', cwd: 'C:\\p\\wt' }]);
-  assert.deepEqual(list({ ps: () => ({ status: 0, stdout: '' }) }), [], 'no task: PowerShell prints nothing');
+  assert.deepEqual(list({ ps: () => ({ status: 0, stdout: '' }), platform: 'win32' }), [], 'no task: PowerShell prints nothing');
   const one = JSON.parse(out)[0];
-  assert.equal(list({ ps: () => ({ status: 0, stdout: JSON.stringify(one) }) }).length, 1, 'one task: PowerShell prints an object, not a list');
+  assert.equal(list({ ps: () => ({ status: 0, stdout: JSON.stringify(one) }), platform: 'win32' }).length, 1, 'one task: PowerShell prints an object, not a list');
+});
+
+// Linux and macOS (portability): the same contract through systemd --user timers and launchd agents.
+test('each OS has its scheduler, and the job\'s task is named by it', T, () => {
+  assert.deepEqual(['win32', 'linux', 'darwin'].map((p) => schedulerOf(p)), ['schtasks', 'systemd', 'launchd']);
+  assert.throws(() => schedulerOf('freebsd'), /no scheduler for freebsd/);
+  assert.equal(taskPath('/p/my-repo', 'review', 'linux'), 'eos-cron-my-repo.review');
+  assert.equal(taskPath('/p/my repo', 'review', 'linux'), 'eos-cron-my_repo.review', 'a unit name takes no space');
+  assert.equal(taskPath('/p/my-repo', 'review', 'darwin'), 'com.engineering-os.cron.my-repo.review');
+});
+
+test('the calendar holds the starts the Task Scheduler repetition gives, from and to inclusive', T, () => {
+  assert.deepEqual(calendarOf(job()), { days: [1, 2, 3, 4, 5], starts: [540, 720, 900, 1080] });
+  assert.deepEqual(calendarOf(job({ every: '45m', from: '09:00', to: '11:00', days: 'daily' })), { days: [0, 1, 2, 3, 4, 5, 6], starts: [540, 585, 630] });
+  assert.deepEqual(calendarOf(job({ every: '12h', from: '09:00', to: '18:00' })).starts, [540], 'an interval past the window: one start at from');
+  assert.deepEqual(calendarOf(job({ days: 'fri-mon' })).days, [0, 1, 5, 6], 'a range across the week end');
+});
+
+test('a schedule no calendar can hold is refused with the reason, never approximated', T, () => {
+  assert.throws(() => calendarOf(job({ every: '48h' })), /cannot map every "48h".*longer than a day/);
+  assert.throws(() => calendarOf(job({ every: '90s' })), /cannot map every "90s"/);
+  assert.throws(() => calendarOf(job({ days: 'weekends' })), /cannot map days "weekends"/);
+  assert.throws(() => calendarOf(job({ from: '18:00', to: '09:00' })), /cannot map the window 18:00-09:00/);
+});
+
+const scratch = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cron-units-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
+
+test('linux: sync writes the timer and its service, reloads, enables and restarts the timer; list and act use the same units', T, (t) => {
+  const r = repo(); t.after(() => fs.rmSync(r, { recursive: true, force: true }));
+  install({ repo: r, git: () => ({ status: 0, stdout: path.join(r, '.git') }) });
+  fs.writeFileSync(path.join(r, '.claude', 'crons', 'review.json'), JSON.stringify(job()));
+  const unitDir = scratch(t);
+  const calls = [];
+  const systemctl = (args) => { calls.push(args.join(' ')); return { status: 0, stdout: '' }; };
+  const unit = `eos-cron-${path.basename(r)}.review`;
+  const out = sync({ repo: r, name: 'review', platform: 'linux', systemctl, unitDir, env: { PATH: '/usr/bin' }, node: '/usr/bin/node', tasks: () => [] });
+  assert.deepEqual(out, { task: unit, cwd: r });
+  assert.deepEqual(calls, ['daemon-reload', `enable ${unit}.timer`, `restart ${unit}.timer`]);
+  assert.match(fs.readFileSync(path.join(unitDir, `${unit}.timer`), 'utf8'), /^OnCalendar=Mon,Tue,Wed,Thu,Fri \*-\*-\* 09,12,15,18:00:00$/m);
+  assert.match(fs.readFileSync(path.join(unitDir, `${unit}.service`), 'utf8'), /^ExecStart="\/usr\/bin\/node" ".*run\.mjs" review$/m);
+  calls.length = 0;
+  assert.equal(list({ platform: 'linux', systemctl, unitDir })[0].runner, path.join(r, '.claude', 'crons', 'run.mjs'));
+  assert.equal(act({ action: 'run-now', repo: r, name: 'review', platform: 'linux', systemctl, unitDir }).task, unit);
+  assert.deepEqual(calls.slice(-1), [`start --no-block ${unit}.service`]);
+});
+
+test('linux: a job whose schedule cannot be mapped writes no unit and calls no systemctl', T, (t) => {
+  const r = repo(); t.after(() => fs.rmSync(r, { recursive: true, force: true }));
+  install({ repo: r, git: () => ({ status: 0, stdout: path.join(r, '.git') }) });
+  fs.writeFileSync(path.join(r, '.claude', 'crons', 'slow.json'), JSON.stringify(job({ every: '48h' })));
+  const unitDir = scratch(t);
+  const systemctl = () => assert.fail('systemctl called');
+  assert.throws(() => sync({ repo: r, name: 'slow', platform: 'linux', systemctl, unitDir, env: {}, tasks: () => [] }), /cannot map every "48h"/);
+  assert.deepEqual(fs.readdirSync(unitDir), []);
+});
+
+test('macOS: sync writes the agent and bootstraps it in the owner\'s gui domain, enabled', T, (t) => {
+  const r = repo(); t.after(() => fs.rmSync(r, { recursive: true, force: true }));
+  install({ repo: r, git: () => ({ status: 0, stdout: path.join(r, '.git') }) });
+  fs.writeFileSync(path.join(r, '.claude', 'crons', 'review.json'), JSON.stringify(job({ days: 'daily' })));
+  const agentDir = scratch(t);
+  const calls = [];
+  const launchctl = (args) => { calls.push(args.join(' ')); return args[0] === 'print' ? { status: 113, stdout: '', stderr: 'Could not find service' } : { status: 0, stdout: '' }; };
+  const label = `com.engineering-os.cron.${path.basename(r)}.review`;
+  const out = sync({ repo: r, name: 'review', platform: 'darwin', launchctl, agentDir, uid: 501, env: {}, node: '/opt/node', tasks: () => [] });
+  assert.equal(out.task, label);
+  const file = path.join(agentDir, `${label}.plist`);
+  assert.deepEqual(calls, [`print gui/501/${label}`, `enable gui/501/${label}`, `bootstrap gui/501 ${file}`]);
+  assert.match(fs.readFileSync(file, 'utf8'), /<dict><key>Hour<\/key><integer>9<\/integer><key>Minute<\/key><integer>0<\/integer><\/dict>/);
 });

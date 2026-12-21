@@ -1,7 +1,7 @@
 // cron runner v1 (Engineering OS plan 021). Installed by Core's tools/cron/cron.mjs as <repo>/.claude/crons/run.mjs.
 // Self-contained on purpose: Node standard library only and no import from Core, so a project's jobs keep running
 // without Engineering OS. Usage: node run.mjs <job> [--check-only]
-// A start (from the Task Scheduler) re-checks the job's window, takes the machine-wide lock, fast-forwards the job's
+// A start (from the machine's scheduler) re-checks the job's window, takes the machine-wide lock, fast-forwards the job's
 // worktree, triages the open PRs of Bitbucket or GitHub (T1-T7) and runs `claude -p` hidden for each PR to review, one
 // at a time. With nothing to review it starts no Claude. Every start writes runs/<job>/<started>.json.
 // The source `tracker-intake` (plan 058 4a) only reads a project's _tracker.yaml and records, per task, whether an
@@ -67,7 +67,8 @@ const isList = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string');
 const hhmm = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s));
 export const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 export const everyMin = (s) => { const m = /^(\d+)(m|h)$/.exec(String(s)); return m ? Number(m[1]) * (m[2] === 'h' ? 60 : 1) : null; };
-/** The Task Scheduler stops a start after TASK_LIMIT_MIN (cron.mjs ExecutionTimeLimit); the runner keeps a margin. */
+/** The scheduler stops a start after TASK_LIMIT_MIN (cron.mjs ExecutionTimeLimit, systemd.mjs TimeoutStartSec=; launchd
+ *  has no limit, so the budget below is the only one there); the runner keeps a margin. */
 export const TASK_LIMIT_MIN = 120;
 const RUN_BUDGET_MIN = 110;
 const MODES = ['default', 'acceptEdits', 'plan', 'dontAsk'];
@@ -627,7 +628,7 @@ export async function runJob({ jobDir, name, now = () => new Date(), http, gh = 
     if (!items.length) { rec.outcome = 'idle'; return finish(); }
     const timeout = (job.timeoutMin ?? 30) * 60000;
     for (const item of items) {
-      // An item that could still be running when the Task Scheduler stops the start is left for the next window.
+      // An item that could still be running when the scheduler stops the start is left for the next window.
       if (now().getTime() - started.getTime() + timeout > RUN_BUDGET_MIN * 60000) { rec.reason = `stopped before #${item.id}: it could outrun the task limit`; break; }
       const itemStart = now();
       // GitHub's scan lists no comments, so what is mine is read once before the run, for the breach check after it.

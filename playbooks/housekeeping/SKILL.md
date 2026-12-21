@@ -40,6 +40,7 @@ metadata:
 - The retention is never under `LIMITS.tokenDays` (`tools/cockpit/limits.mjs`): the cockpit reads transcripts for that many days to chart token use. (plan 022)
 - The digest check reads `<Vault>/local/run-log-cursor.json`, keyed by the path as `cursorKey` in `tools/run-log/log.mjs` normalizes it (absolute, lower-cased where the file system ignores case); a file is digested when its mark is at least its mtime. (plan 022)
 - Compressing what is then deleted gains nothing: scan prune's classes before compress's and apply compress last. (plan 039)
+- C7 needs Windows' file compression: on Linux and macOS `compress.mjs scan` says so in one line and writes an empty map, so the sheet has no C7 item and `apply` changes nothing. (Linux and macOS port)
 - After a run closes, only the next run of its ticket and the audits read it, and none reads raw output, which is why C8 to C10 may take a closed run's leftovers. (plan 039)
 
 ## Stops

@@ -171,10 +171,12 @@ function pushVerdict(g, name, map) {
   return OK;
 }
 
-/** Git Bash paths and a leading ~ become paths Node can resolve; a ~ inside a path is a Windows short name. */
-function nativePath(token) {
-  if (/^\/[a-z]\//i.test(token)) return `${token[1]}:/${token.slice(3)}`;
+/** A leading ~ becomes the home folder; on Windows, Git Bash paths (/c/..., /tmp/...) become paths Node can resolve.
+ *  Elsewhere /c/ and /tmp/ are real folders and stay as they are. A ~ inside a path is a Windows short name. */
+function nativePath(token, platform = process.platform) {
   if (/^~[/\\]/.test(token)) return path.join(os.homedir(), token.slice(2));
+  if (platform !== 'win32') return token;
+  if (/^\/[a-z]\//i.test(token)) return `${token[1]}:/${token.slice(3)}`;
   if (/^\/tmp\//.test(token)) return path.join(os.tmpdir(), token.slice(5));
   return token;
 }

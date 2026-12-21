@@ -15,6 +15,15 @@ test('plan 063 S2b: Orca is found from its own variable, else its Windows instal
   assert.equal(findOrca({ env: {}, exists, platform: 'linux' }), null);
 });
 
+test('Linux and macOS: Orca\'s CLI on the PATH; on Linux never a bare orca, the GNOME screen reader', T, () => {
+  const on = (...files) => (p) => files.includes(p);
+  const env = { PATH: '/usr/local/bin:/usr/bin:/home/user/.local/bin' };
+  assert.equal(findOrca({ env, exists: on('/usr/bin/orca', '/home/user/.local/bin/orca-ide'), platform: 'linux' }), '/home/user/.local/bin/orca-ide');
+  assert.equal(findOrca({ env, exists: on('/usr/bin/orca'), platform: 'linux' }), null, 'the screen reader is never run');
+  assert.equal(findOrca({ env, exists: on('/usr/local/bin/orca'), platform: 'darwin' }), '/usr/local/bin/orca');
+  assert.equal(findOrca({ env: { ...env, ORCA_CLI_COMMAND: '/opt/orca/bin/orca' }, exists: on('/opt/orca/bin/orca', '/home/user/.local/bin/orca-ide'), platform: 'linux' }), '/opt/orca/bin/orca', 'the one Orca exports wins');
+});
+
 test('plan 063 S2b: the tab opens in the session\'s workspace, hidden, titled, running the follower', T, async () => {
   const calls = [];
   const execFile = (exe, args, opts, cb) => { calls.push({ exe, args, opts }); cb(null, JSON.stringify({ ok: true, result: { terminal: { handle: 'term_1' } } })); };

@@ -35,3 +35,16 @@ test('the proposal has the gate, one restore command, the before/after table and
   assert.match(core, /\*\*not git-ignored/, 'a project whose local settings file is not ignored is flagged');
   assert.match(core, /\| A \| 1,000 \| /);
 });
+
+test('the paths and the backup snippet are the owner\'s shell: PowerShell on Windows, bash with ~ elsewhere', { timeout: 15000 }, () => {
+  const win = renderProposal(ctx, { platform: 'win32' });
+  assert.ok(win.includes('`%USERPROFILE%\\.claude\\settings.json`') && win.includes('```powershell\n$d = Get-Date -Format yyyy-MM-dd;'));
+  assert.match(win, /`node <Core>\\tools\\diet\\backup\.mjs restore --dir \$b`/);
+  for (const platform of ['linux', 'darwin']) {
+    const nix = renderProposal(ctx, { platform });
+    assert.ok(nix.includes('`~/.claude/settings.json`') && nix.includes('`~/.claude.json`') && nix.includes('```bash\nd=$(date +%F); b="$HOME/.claude/backups/0.7-$d"'));
+    assert.match(nix, /node <Core>\/tools\/diet\/backup\.mjs backup --dir "\$b" --files "\$HOME\/\.claude\/settings\.json;<A main checkout>\/\.claude\/settings\.local\.json;/);
+    assert.match(nix, /then `mv` each agent/);
+    assert.ok(!/%USERPROFILE%|\$env:|Move-Item|powershell/.test(nix), platform);
+  }
+});

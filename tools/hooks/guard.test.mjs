@@ -325,3 +325,15 @@ test('keeps the block when an option, a comment, an earlier segment or a transpo
     assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: `git -C ${cwd.replace(/\\/g, '/')} push --force origin main` }, cwd: tmp() }).block, false, 'git -C into the listed repository');
   });
 });
+
+test('cd ~/<dir> resolves from the home folder and is judged like a literal path; ~user and a ~ inside a path stay blocked', T, () => {
+  const { main, wt } = mainAndWorktree();
+  const v = (cmd) => verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: main }).block;
+  const key = process.platform === 'win32' ? 'USERPROFILE' : 'HOME';
+  withEnv({ [key]: path.dirname(wt) }, () => {
+    assert.equal(v('cd ~/wt && git reset --hard'), false, 'a linked worktree reached through ~/ is free');
+    assert.equal(v(`cd ~/${path.relative(path.dirname(wt), main).split(path.sep).join('/')} && git reset --hard`), true, 'the main checkout through ~/ stays blocked');
+    assert.equal(v('cd ~ && git reset --hard'), true, 'the home folder is no worktree');
+    assert.equal(v('cd ~other/wt && git reset --hard'), true, '~user stays unresolved');
+  });
+});

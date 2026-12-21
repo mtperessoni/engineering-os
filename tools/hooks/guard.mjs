@@ -76,11 +76,19 @@ const lower = (s) => s.toLowerCase();
  *  hook's environment (plan 103 S6). In PowerShell (`vars.ps`) only `$env:NAME` and `${env:NAME}` resolve, never a bare `$X`.
  *  Null when anything stays unresolved: an unset, empty or touched variable, a command substitution, a `${VAR:-x}`
  *  expansion, a `%VAR%`, a backtick. */
+/** `$env:NAME` by its spelling, else by a case-blind match: process.env ignores case on Windows only, and the names
+ *  scanCommand records are lower-cased. Several keys that differ only in case, possible outside Windows, resolve nothing. */
+function envNoCase(name) {
+  if (process.env[name] !== undefined) return process.env[name];
+  const keys = Object.keys(process.env).filter((k) => k.toLowerCase() === name.toLowerCase());
+  return keys.length === 1 ? process.env[keys[0]] : undefined;
+}
+
 export function expandVars(token, vars = new Map()) {
   let ok = !/[`%]|\$\(/.test(token);
   const out = token.replace(vars.ps ? /\$(?:env:(\w+)|\{env:(\w+)\})/gi : /\$(?:(\w+)|\{(\w+)\})/g, (_, a, b) => {
     const name = vars.ps ? (a ?? b).toLowerCase() : a ?? b;
-    const v = vars.has(name) ? vars.get(name) : vars.hideEnv ? undefined : process.env[name];
+    const v = vars.has(name) ? vars.get(name) : vars.hideEnv ? undefined : vars.ps ? envNoCase(a ?? b) : process.env[name];
     if (!v || /[$%`]/.test(v)) { ok = false; return ''; }
     return v;
   });
@@ -322,7 +330,9 @@ export function verdict(input) {
     while (tokens.length > 1 && (WRAPPERS.has(lower(tokens[0])) || /^(?:then|do|else|\{)$/i.test(tokens[0]))) tokens = tokens.slice(1);
     if (CD.has(lower(tokens[0]))) {
       const p = tokens.slice(1).find((t) => !t.startsWith('-'));
-      const x = p === undefined ? undefined : /^~/.test(p) ? null : expandVars(p, vars); // ~ inside a path is a Windows short name
+      // A leading ~ or ~/ is the home folder (bash and Git Bash alike); ~user and a ~ inside a path (a Windows short name) stay unresolved.
+      const home = p !== undefined && /^~(?:[/\\]|$)/.test(p) ? expandVars(path.join(os.homedir(), p.slice(2)), vars) : undefined;
+      const x = p === undefined ? undefined : home !== undefined ? home : /^~/.test(p) ? null : expandVars(p, vars);
       dir = p === undefined ? dir : x === null || /%/.test(x) ? null : path.resolve(dir ?? '.', x);
       prev = tokens; continue;
     }

@@ -4,7 +4,12 @@ Read when: a job's `check` reads a PR host, or the owner asks where a job's task
 
 ## Scheduler
 
-`<cron> install` and `<cron> sync` register each job as a Windows Task Scheduler task that starts the runner `<cron> install` copied into the project; `remove` deletes that task.
+`<cron> install` and `<cron> sync` register each job with the machine's scheduler, as a task that starts the runner `<cron> install` copied into the project; `pause` and `resume` disable and enable that task, `run-now` starts it at once and `remove` deletes it.
+
+- Windows: a Task Scheduler task `\Claude Crons\<project>\<job>`, hidden through `conhost --headless`, only while the owner is logged on.
+- Linux: a systemd user timer and service `eos-cron-<project>.<job>` in `~/.config/systemd/user/`, driven with `systemctl --user`; the job's days and starts become `OnCalendar=` lines. It runs while the owner is logged out only with lingering on (`loginctl enable-linger`).
+- macOS: a launchd agent `com.engineering-os.cron.<project>.<job>` in `~/Library/LaunchAgents/`, loaded in `gui/<uid>` with `launchctl`, one `StartCalendarInterval` entry per start. `sync`, `pause` and `remove` wait while a start runs, because unloading the agent stops it.
+- On Linux and macOS `sync` refuses a schedule no calendar holds (an `every` longer than a day), and the task gets only the `PATH` of the shell that ran `sync`: keep credential values in the Engineering OS secrets file, which the runner reads.
 
 ## Bitbucket
 

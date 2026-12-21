@@ -17,6 +17,18 @@ import { fileURLToPath } from 'node:url';
 
 const fail = (msg) => { console.error(`kit-retro-clone: ${msg}`); return 1; };
 
+/** Outside Windows the link is a symlink, which a `node_modules/` ignore line (directories only) does not match, so a
+ *  `git add .` would commit it. The repository's own exclude file keeps it out, for kits made before the template's fix. */
+function excludeLink(dir) {
+  const r = spawnSync('git', ['-C', dir, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', windowsHide: true });
+  if (r.status !== 0) return;
+  const file = path.join(r.stdout.trim(), 'info', 'exclude');
+  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  if (text.split(/\r?\n/).includes('/node_modules')) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, `${text && !text.endsWith('\n') ? '\n' : ''}/node_modules\n`);
+}
+
 export function open(kit, clone) {
   const mods = path.join(kit, 'node_modules');
   if (!fs.existsSync(mods)) return fail(`${mods} not found: install the kit first (build)`);
@@ -24,6 +36,7 @@ export function open(kit, clone) {
   const r = spawnSync('git', ['clone', '-q', kit, clone], { encoding: 'utf8', windowsHide: true });
   if (r.status !== 0) return fail(`git clone failed: ${(r.stderr || '').trim()}`);
   fs.symlinkSync(path.resolve(mods), path.join(clone, 'node_modules'), 'junction');
+  excludeLink(clone);
   console.log(`clone ${clone}; node_modules linked to ${mods}`);
   return 0;
 }
@@ -54,6 +67,7 @@ export function openWorktree(kit, wt, branch) {
   const r = git(kit, 'worktree', 'add', '-q', wt, '-b', branch);
   if (r.status !== 0) return fail(`git worktree add failed: ${gitErr(r)}`);
   fs.symlinkSync(path.resolve(mods), path.join(wt, 'node_modules'), 'junction');
+  excludeLink(wt);
   console.log(`worktree ${wt} on ${branch}; node_modules linked to ${mods}`);
   return 0;
 }

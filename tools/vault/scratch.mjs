@@ -67,6 +67,7 @@ export function scratchVault({ push = true } = {}) {
   write(path.join(m1, '.gitleaks.toml'), read(path.join(CORE, '.gitleaks.toml')));
   write(path.join(m1, 'hooks', 'pre-commit'), read(path.join(CORE, 'tools', 'hooks', 'vault-pre-commit-lc23')));
   write(path.join(m1, 'hooks', 'pre-push'), read(path.join(CORE, 'tools', 'hooks', 'vault-pre-push')));
+  for (const h of ['pre-commit', 'pre-push']) fs.chmodSync(path.join(m1, 'hooks', h), 0o755); // git skips a hook without +x outside Windows
   for (const [id, o] of Object.entries(FIXTURES)) write(path.join(m1, 'projects', id, 'project.yaml'), project(id, o));
   write(path.join(m1, 'projects', 'a', 'learnings', 'alp-entry-one.md'), '# Entry\nfixture lesson\n');
   write(path.join(m1, 'projects', 'a', 'log.jsonl'), '{"n":0}\n');

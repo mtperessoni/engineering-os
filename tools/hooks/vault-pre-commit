@@ -6,11 +6,11 @@
 root=$(git rev-parse --show-toplevel) || exit 1
 core=$(tr -d '\r\n' < "$root/local/core.path" 2>/dev/null)
 if [ -z "$core" ] || [ ! -f "$core/tools/hooks/term-check.mjs" ]; then
-  echo "pre-commit: cannot find Core's scripts. Write Core's folder (for example C:/Projects/engineering-os) in local/core.path." >&2
+  echo "pre-commit: cannot find Core's scripts. Write Core's folder as an absolute path (for example /home/you/engineering-os or C:/Projects/engineering-os) in local/core.path." >&2
   exit 1
 fi
 if ! command -v gitleaks >/dev/null 2>&1; then
-  echo "pre-commit: gitleaks is not on the PATH. Install it with: winget install Gitleaks.Gitleaks (then open a new shell)" >&2
+  echo "pre-commit: gitleaks is not on the PATH. Install it (https://github.com/gitleaks/gitleaks#installing): mise use -g gitleaks, brew install gitleaks, or winget install Gitleaks.Gitleaks; then open a new shell" >&2
   exit 1
 fi
 if ! command -v node >/dev/null 2>&1; then
