@@ -928,7 +928,10 @@ test('a file block refuses a ~<digit> short-name segment, and a tool-owned file 
   }
   const run = batchRun();
   fs.symlinkSync(run, path.join(run, 'self'), 'junction'); // a junction back to the run: self/ledger.jsonl is the ledger
-  for (const rel of ['self/ledger.jsonl', 'self/State.yaml']) {
+  // State.yaml is state.yaml only on a case-blind volume (Windows, macOS by default); on a case-sensitive one it is
+  // another file, so nothing can be clobbered through it.
+  const caseBlind = fs.existsSync(path.join(run, 'STATE.YAML'));
+  for (const rel of ['self/ledger.jsonl', ...(caseBlind ? ['self/State.yaml'] : [])]) {
     assert.equal(batchCall(run, `file ${rel} <<<END\nclobbered\nEND\nstep {"step":"S1","result":"r"}\n`).status, 2, rel);
     assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8'), S0_LINE, rel);
     assert.equal(stateOf(run), SYNCED, rel);

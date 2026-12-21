@@ -80,8 +80,8 @@ function makeCase(name, { cwd = 'empty', graders = {} } = {}) {
   for (const [f, s] of Object.entries(graders)) w(path.join(dir, 'graders', f), s);
   return dir;
 }
-const passCode = '---\ntype: code\ncommand: node -e process.exit(0)\n---\nexits zero\n';
-const failCode = '---\ntype: code\ncommand: node -e process.exit(1)\n---\nexits one\n';
+const passCode = '---\ntype: code\ncommand: node -e \"process.exit(0)\"\n---\nexits zero\n';
+const failCode = '---\ntype: code\ncommand: node -e \"process.exit(1)\"\n---\nexits one\n';
 const llm = '---\ntype: llm\n---\nThe sheet is right.\n';
 const llmBlocking = '---\ntype: llm\nblocking: true\n---\nThe sheet is right.\n';
 
@@ -131,7 +131,7 @@ test('parseTranscript: the turn cap is a cap, not an error; a cut transcript kee
 });
 
 test('parseGrader reads type, command and blocking from the frontmatter; an llm grader is advisory by default', T, () => {
-  assert.deepEqual(parseGrader(passCode, '01-a.md'), { id: '01-a', type: 'code', command: 'node -e process.exit(0)', text: 'exits zero', blocking: true });
+  assert.deepEqual(parseGrader(passCode, '01-a.md'), { id: '01-a', type: 'code', command: 'node -e "process.exit(0)"', text: 'exits zero', blocking: true });
   assert.equal(parseGrader(llm, '02-b.md').type, 'llm');
   assert.equal(parseGrader(llm, '02-b.md').blocking, false);
   assert.equal(parseGrader(llmBlocking, '02-b.md').blocking, true);
