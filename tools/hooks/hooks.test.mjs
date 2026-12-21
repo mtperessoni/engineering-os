@@ -49,6 +49,8 @@ function setup() {
   write(path.join(vault, '.gitignore'), 'projects/*/\nlocal/\n');
   write(path.join(vault, 'local', 'core.path'), core.replace(/\\/g, '/') + '\n');
   git(vault, 'config', 'core.hooksPath', 'hooks');
+  // Git runs a hook only when it is executable outside Windows; written copies lose the bit.
+  for (const h of [path.join(core, 'hooks', 'pre-commit'), path.join(core, 'hooks', 'commit-msg'), path.join(vault, 'hooks', 'pre-commit')]) fs.chmodSync(h, 0o755);
   return { core, vault };
 }
 

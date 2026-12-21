@@ -160,6 +160,7 @@ test('an agent file this tool did not install is never touched', T, () => {
 test('the post-commit hook installs after a real commit on main, into EOS_SKILLS_DIR', T, () => {
   const r = repo(); const skills = tmp();
   for (const f of ['hooks/post-commit', 'tools/hooks/install-playbooks.mjs', 'tools/install-skill.mjs']) write(path.join(r, f), fs.readFileSync(path.join(CORE, f)));
+  fs.chmodSync(path.join(r, 'hooks', 'post-commit'), 0o755); // git runs only an executable hook outside Windows
   git(r, 'add', '-A'); git(r, 'commit', '-q', '-m', 'tools');
   write(path.join(r, 'playbooks', 'demo', 'SKILL.md'), SKILL('Second commit.'));
   const out = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=hooks', 'commit', '-q', '-am', 'edit'], { cwd: r, encoding: 'utf8', env: { ...process.env, EOS_SKILLS_DIR: skills } });
