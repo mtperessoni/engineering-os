@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { parse } from '../lib/yaml-subset.mjs';
+import { locateVault } from '../lib/locate.mjs';
 
 export const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
@@ -54,8 +55,8 @@ function writeBytes(file, bytes) {
 }
 
 function defaultDir() {
-  const manifest = path.resolve(import.meta.dirname, '..', '..', 'eos.yaml');
-  const vault = parse(fs.readFileSync(manifest, 'utf8')).vault_path;
+  const { vault } = locateVault({ env: process.env, core: path.resolve(import.meta.dirname, '..', '..') });
+  if (!vault) throw new Error('no Vault: set EOS_VAULT, write local/vault.path, or pass --dir');
   return path.join(vault, 'local', 'backups', 'claude-md');
 }
 

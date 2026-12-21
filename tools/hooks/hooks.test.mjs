@@ -22,7 +22,9 @@ function gitleaksDir() {
 }
 const GL = gitleaksDir();
 const basePath = (process.env.PATH || '').split(SEP).filter((d) => d && !fs.existsSync(path.join(d, EXE))).join(SEP);
-const envWith = (gl) => ({ ...process.env, PATH: gl ? `${gl}${SEP}${basePath}` : basePath });
+// Without EOS_VAULT and EOS_CORE: a machine may set them, and the hooks must find the test's own Vault through eos.yaml.
+const { EOS_VAULT: _v, EOS_CORE: _c, ...cleanEnv } = process.env;
+const envWith = (gl) => ({ ...cleanEnv, PATH: gl ? `${gl}${SEP}${basePath}` : basePath });
 const made = [];
 after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-hooks-')); made.push(d); return d; };
@@ -37,7 +39,7 @@ function setup() {
     'id: a\nname: "Fixture"\nsensitivity: confidential\nconfidential_terms: [zorblat]\nremote: local-only\nrelated: []\nbindings:\n  tracker: { kind: jira, key: ZRB }\noverrides: {}\n');
   execFileSync(process.execPath, [path.join(CORE, 'tools', 'terms-derive.mjs'), '--vault', vault]);
   const core = tmp();
-  for (const rel of ['hooks/pre-commit', 'hooks/commit-msg', '.gitleaks.toml', 'tools/hooks/term-check.mjs', 'tools/lib/terms.mjs', 'tools/lib/yaml-subset.mjs', 'tools/terms-derive.mjs', 'tools/hooks/vault-pre-commit',
+  for (const rel of ['hooks/pre-commit', 'hooks/commit-msg', '.gitleaks.toml', 'tools/hooks/term-check.mjs', 'tools/lib/terms.mjs', 'tools/lib/yaml-subset.mjs', 'tools/lib/locate.mjs', 'tools/terms-derive.mjs', 'tools/hooks/vault-pre-commit',
     'tools/doc-audit/check.mjs', 'tools/index/build.mjs', 'tools/rules/map-check.mjs']) {
     write(path.join(core, rel), fs.readFileSync(path.join(CORE, rel)));
   }

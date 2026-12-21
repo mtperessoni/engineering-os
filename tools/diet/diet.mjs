@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from '../lib/yaml-subset.mjs';
+import { locateVault } from '../lib/locate.mjs';
 import { transcriptDirs } from '../baseline/baseline.mjs';
 import { spawnSync } from 'node:child_process';
 import { diskSkills, firstTurnMedians } from '../baseline/baseline.mjs';
@@ -19,7 +20,7 @@ import { loadTerms, findHits } from '../lib/terms.mjs';
 export const CORE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const loadEnv = (args = {}) => {
   const core = args.core || CORE; const eos = parse(fs.readFileSync(path.join(core, 'eos.yaml'), 'utf8'));
-  const vault = args.vault || eos.vault_path; const home = args.home || path.join(os.homedir(), '.claude');
+  const vault = args.vault || locateVault({ env: process.env, core }).vault; const home = args.home || path.join(os.homedir(), '.claude');
   const projects = {};
   for (const id of workProjects(vault)) projects[id] = parse(fs.readFileSync(path.join(vault, 'projects', id, 'project.yaml'), 'utf8'));
   return { core, eos, vault, home, claudeProjects: args.transcripts || path.join(home, 'projects'), claudeJson: args.claudeJson || path.join(os.homedir(), '.claude.json'), projects };

@@ -1,6 +1,6 @@
 // Writes the Vault's machine-local term list, local/terms.txt, from every projects/<id>/project.yaml
 // (plan 0.0 D4-D6). Rows: <id>\t<kind>\t<value>, kinds term | key | entry | selftest. LF, no header.
-// Usage: node tools/terms-derive.mjs [--vault <path>]   (default: vault_path in Core's eos.yaml)
+// Usage: node tools/terms-derive.mjs [--vault <path>]   (default: $EOS_VAULT, else Core's local/vault.path, else eos.yaml vault_path)
 // Fails closed on any registry it cannot read exactly. Never prints a value other than a project's own folder name,
 // which since plan 045 may be a term: its messages stay in the owner's terminal.
 import fs from 'node:fs';
@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parse } from './lib/yaml-subset.mjs';
+import { locateVault } from './lib/locate.mjs';
 import { LONG, occurs } from './lib/terms.mjs';
 
 const SENSITIVITY = ['public', 'internal', 'confidential', 'restricted'];
@@ -98,12 +99,12 @@ export function derive({ vault, write = true }) {
   return { rows, file };
 }
 
+/** The Vault of a Core checkout, found as every tool finds it (tools/lib/locate.mjs): $EOS_VAULT, <core>/local/vault.path,
+ *  then the deprecated eos.yaml vault_path. */
 export function vaultFromCore(coreDir) {
-  const f = path.join(coreDir, 'eos.yaml');
-  if (!fs.existsSync(f)) throw new Error(`no eos.yaml in ${coreDir}`);
-  const v = parse(fs.readFileSync(f, 'utf8')).vault_path;
-  if (!v) throw new Error('eos.yaml has no vault_path');
-  return v;
+  const { vault } = locateVault({ env: process.env, core: coreDir });
+  if (!vault) throw new Error(`no Vault for ${coreDir}: set EOS_VAULT or write the Vault folder to local/vault.path`);
+  return vault;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

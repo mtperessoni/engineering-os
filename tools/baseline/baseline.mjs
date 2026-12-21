@@ -11,6 +11,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { parse } from '../lib/yaml-subset.mjs';
+import { locateVault } from '../lib/locate.mjs';
 import { workProjects } from '../lib/projects.mjs';
 import { scanLines, finalize, median } from '../scan/usecases.mjs';
 
@@ -341,7 +342,7 @@ async function main() {
   const core = args.core || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
   const eos = parse(fs.readFileSync(path.join(core, 'eos.yaml'), 'utf8'));
   const claudeHome = args.home || path.join(os.homedir(), '.claude');
-  const res = await run({ vault: args.vault || eos.vault_path, core, claudeHome, claudeProjects: args.transcripts || path.join(claudeHome, 'projects'),
+  const res = await run({ vault: args.vault || locateVault({ env: process.env, core }).vault, core, claudeHome, claudeProjects: args.transcripts || path.join(claudeHome, 'projects'),
     until: args.until ? Date.parse(args.until) : Date.now(), n: Number(args.n || 10), tickets: Number(args.tickets || 10) });
   for (const [id, p] of Object.entries(res.projects)) {
     const m = p.rows[0]; const t = p.rows.find((r) => r.kind === 'ticket_meta');
