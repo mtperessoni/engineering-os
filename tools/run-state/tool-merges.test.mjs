@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseRunName } from '../lib/locate.mjs';
+import { testToolLines } from './ledger.mjs';
 
 const T = { timeout: 30000 };
 const CLI = path.join(import.meta.dirname, 'ledger.mjs');
@@ -163,6 +164,51 @@ test('new prints "median estimate: none" with no saved line of the playbook, and
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^median estimate: none$/m);
   assert.match(r.stdout, /^run: /m);
+});
+
+// The owner, 2026-12-24: the bound kit is the default for e2e, and a run learns it exists without opening project.yaml.
+const bind = (v, text) => fs.appendFileSync(path.join(v, 'projects', 'a', 'project.yaml'), text);
+
+test('new prints the bound e2e kit (folder and catalog, absolute) as the default, and each repository\'s test command', T, () => {
+  const v = registered(); const d = repoDir();
+  write(path.join(v, 'projects', 'a', 'e2e-kit', 'catalog.md'), '# Catalog\n');
+  bind(v, 'bindings:\n  e2e_kit: { dir: projects/a/e2e-kit, catalog: projects/a/e2e-kit/catalog.md }\n  test_cmd:\n    fe: "run-tests --workers=2 <path>"\n');
+  const kit = path.join(v, 'projects', 'a', 'e2e-kit').replace(/\\/g, '/');
+  const r = newRun(v, d);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.split('\n').find((x) => x.startsWith('e2e kit: '));
+  assert.ok(l?.includes(`${kit} `) && l.includes(`${kit}/catalog.md`), r.stdout);
+  assert.match(l, /default/);
+  assert.match(l, /brief/);
+  assert.match(r.stdout, /^test command \(fe\): run-tests --workers=2 <path>$/m);
+  const again = newRun(v, d);
+  assert.equal(again.status, 1, 'the open run is resumed');
+  assert.match(again.stdout, /^e2e kit: .*e2e-kit/m, 'a resumed run is told too');
+});
+
+test('new prints "e2e kit: none" and no test command when the project binds neither; a kit that is the tracked suite keeps its folder name', T, () => {
+  const v = registered(); const d = repoDir();
+  const r = newRun(v, d);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^e2e kit: none$/m);
+  assert.doesNotMatch(r.stdout, /^test command/m);
+  const w = registered();
+  bind(w, 'bindings:\n  e2e_kit: { dir: e2e }\n  test_cmd: { kind: none }\n');
+  const t = newRun(w, d);
+  assert.match(t.stdout, /^e2e kit: e2e in the repository\b/m, t.stdout);
+  assert.doesNotMatch(t.stdout, /^test command/m);
+});
+
+test('testToolLines: a Vault kit is found from an in-repo project, a missing one says so, a plain-value binding counts, a skill-bound test command is named', T, () => {
+  const v = tmp(); const file = path.join(v, 'p.yaml');
+  const lines = (yaml, vault = v) => { write(file, yaml); return testToolLines({ vault: null, project_file: file }, vault); };
+  const kit = 'bindings:\n  e2e_kit: { dir: projects/a/e2e-kit, catalog: projects/a/e2e-kit/catalog.md }\n';
+  assert.match(lines(kit)[0], /projects\/a\/e2e-kit \(missing on this machine\)/, 'never sent to look in the repository');
+  write(path.join(v, 'projects', 'a', 'e2e-kit', 'catalog.md'), '# Catalog\n');
+  assert.ok(lines(kit)[0].includes(`${v.replace(/\\/g, '/')}/projects/a/e2e-kit/catalog.md`), 'the Vault the call located is used');
+  assert.match(lines('bindings:\n  e2e_kit: projects/a/e2e-kit\n')[0], /^e2e kit: .*projects\/a\/e2e-kit /);
+  assert.deepEqual(lines('repos:\n  fe: { remote: x }\nbindings:\n  test_cmd: { skill: run-tests }\n').slice(1), ['test command (fe): bound as skill: run-tests']);
+  assert.match(testToolLines({ vault: null, project_file: path.join(v, 'none.yaml') }, v)[0], /^e2e kit: unknown/);
 });
 
 // --- the text that points at these tools (boundaries and the call, not sentences) --------------------------------------------

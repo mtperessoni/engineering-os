@@ -1,6 +1,6 @@
 # Kit retro: what this run lacked goes into the kit
 
-Read when: the owner asks for a kit retro after a run that wrote or ran a browser spec through a bound `e2e_kit`, or invokes `/e2e-kit` with it. It is opt-in: the owner asks for it and no delivery run owes one (plan 099). A retro leaves the kit a little better for the next run that chooses to use it; `/e2e-kit harvest` remains for what a retro could not do.
+Read when: the owner asks for a kit retro after a run that wrote or ran a browser spec through a bound `e2e_kit`, or invokes `/e2e-kit` with it. It is opt-in: the owner asks for it and no delivery run owes one (plan 099). A retro leaves the kit a little better for the next run; `/e2e-kit harvest` remains for what a retro could not do.
 
 ## 1. Who and how much
 

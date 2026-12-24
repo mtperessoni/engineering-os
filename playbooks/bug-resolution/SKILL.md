@@ -64,7 +64,7 @@ Beside `shared/delivery-contract.md` §1:
 
 - `shared/workspace.md §2a` before the first tree.
 - `shared/review-brief.md` when the review starts; `shared/review-standards.md` is the reviewer's.
-- **E2e:** when a step tests in a browser, `shared/browser-testing.md` holds the reproduction's goal, its limits and the optional e2e kit; how you test is yours.
+- **E2e:** when a step tests in a browser, `shared/browser-testing.md` holds the reproduction's goal, its limits and the project's e2e kit, the default when one is bound; how you test is yours.
 - `shared/outward.md` and `shared/host-<pr_host>.md` before the first push, PR or comment; `shared/watch.md` after a push.
 - `shared/hyper.md` §3 when the request asks for `--hyper` and the run reaches a push.
 

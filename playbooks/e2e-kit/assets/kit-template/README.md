@@ -1,6 +1,6 @@
 # e2e kit: {project}
 
-A Playwright kit built by `/e2e-kit`, an optional speed-up a run of this project uses when it helps. It gives:
+A Playwright kit built by `/e2e-kit`, the default for every e2e of this project. It gives:
 - one install;
 - one saved login per identity;
 - ready capabilities: sign in, tenant, navigate, records, lookup, API;

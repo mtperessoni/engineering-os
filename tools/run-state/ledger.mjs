@@ -51,7 +51,7 @@ import { resolveFor, locateCheckouts } from '../which-lite.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, LAYOUT_VERSION, layoutErrors } from './layout.mjs';
 import { refutedCitations, uncitedEvidence, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { appendNote, short } from '../run-log/log.mjs'; // plan 103 S5: `close` writes the run note; log.mjs imports CREDENTIAL back, used only inside functions
-import { runDefaults } from './defaults.mjs';
+import { runDefaults, resolveCmd } from './defaults.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
 import { EVIDENCE_KINDS, expandLine, isSnapshotGate } from './expand.mjs';
 import { playbookFile } from '../lib/skills.mjs';
@@ -1289,7 +1289,7 @@ export function newRun({ playbook, subject, cwd = process.cwd(), hint, vault, no
     if (me && typeof st.actor === 'string' && st.actor && st.actor !== me) continue;
     if (CLOSED.includes(st.status)) continue;
     const stale = staleReason(path.join(runs, n), st, now); // plan 104 S1: a stale open run is closed, never a reason to stop
-    if (!stale) return { open: path.join(runs, n).replace(/\\/g, '/'), name: n };
+    if (!stale) return { open: path.join(runs, n).replace(/\\/g, '/'), name: n, project: res };
     // In-repo with no derivable actor, a run someone signed is not ours to close: it stays as data.
     if (res.mode === 'in-repo' && !me && typeof st.actor === 'string' && st.actor) continue;
     abandonStale(path.join(runs, n), stale, now);
@@ -1306,7 +1306,32 @@ export function newRun({ playbook, subject, cwd = process.cwd(), hint, vault, no
   const dir = path.join(runs, name);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, STATE), text, { flag: 'wx' });
-  return { run: dir.replace(/\\/g, '/'), name, previous, id: res.id, mode: res.mode, abandoned };
+  return { run: dir.replace(/\\/g, '/'), name, previous, id: res.id, mode: res.mode, abandoned, project: res };
+}
+
+/** What `new` prints of the project's test tools: the bound e2e kit, the default for e2e (`shared/browser-testing.md` §3), and each
+ *  repository's test command. The owner, 2026-12-24: field runs that never opened project.yaml built their own harness beside a
+ *  bound kit. A kit folder is Vault-relative, or a folder of the repository when the kit is its tracked suite (workspace.md §2b).
+ *  Never a failure of `new`. */
+export function testToolLines(res, vault = res.vault) {
+  let p;
+  try { p = parse(fs.readFileSync(res.project_file, 'utf8')); } catch { return ['e2e kit: unknown (the project file could not be read)']; }
+  const at = (rel) => {
+    if (!/^projects\//.test(rel)) return `${rel} in the repository`;
+    const abs = vault ? path.join(vault, rel).replace(/\\/g, '/') : rel;
+    return vault && fs.existsSync(abs) ? abs : `${abs} (missing on this machine)`;
+  };
+  const bound = p.bindings?.e2e_kit;
+  const kit = typeof bound === 'string' && bound ? { dir: bound } : bound;
+  const lines = [typeof kit?.dir === 'string'
+    ? `e2e kit: ${at(kit.dir)} ${typeof kit.catalog === 'string' ? `(catalog ${at(kit.catalog)}) ` : ''}- the default for any e2e of this run; name it in the brief of a subagent that runs one (shared/browser-testing.md §3)`
+    : 'e2e kit: none'];
+  for (const repo of Object.keys(p.repos ?? {})) {
+    const { cmd, notRun } = resolveCmd(p.bindings, 'test_cmd', repo);
+    const other = /bound as (?:skill|recipe): [^;]+/.exec(notRun ?? '')?.[0];
+    if (cmd ?? other) lines.push(`test command (${repo}): ${cmd ?? other}`);
+  }
+  return lines;
 }
 
 // Plan 081 F3: the main-checkout record of a bug-resolution run (p0-start step 5), written by the tool. The first call is
@@ -1487,7 +1512,7 @@ function helpTables() {
 
 const USAGE = [
   'usage: ledger.mjs <command> ... (exit 0 done; 1 a main checkout changed (snapshot), nothing found (has), a ledger that fails validate, a failed render check, an open run (new); 2 a refused append or a usage error)',
-  '  new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>]   (prints run, previous, project, mode and `median estimate:`, the median active minutes of this playbook\'s runs of the project in the last 30 days, or none)',
+  '  new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>]   (prints run, previous, project, mode and `median estimate:`, the median active minutes of this playbook\'s runs of the project in the last 30 days, or none; then `e2e kit:`, the bound kit or none, and each repository\'s `test command`)',
   '  close <run> <done|partial|abandoned> --final <file> [--candidate <text>] [--left <text>]   (plan 101: ends the run in one call: final-message.md from <file>, report.md from it when the run has none, the closing step with next END, then validate; plan 103: and the run note, <subject>/logs/notes.yaml, and the metrics line; --candidate and --left go to the note)',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" new bug-resolution ABC-123',
   '  append <run> <kind> <json|@file|->  |  append <run> --batch <@file|-> [--batch <@file|->]... [--check <file>]...   (one "<kind> <json>" per line; every source validated and written as one batch, in order; at most one "-")',
@@ -1510,7 +1535,7 @@ const USAGE = [
   ...helpTables(),
 ].join(String.fromCharCode(10));
 
-/** `new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>] [--now <ISO>]`: prints `run:`, `previous:`, `project:`, `mode:`; exit 1 with `open: <run>` when one is open. */
+/** `new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>] [--now <ISO>]`: prints `run:`, `previous:`, `project:`, `mode:`, the median and testToolLines; exit 1 with `open: <run>` when one is open. */
 function mainNew(playbook, subject, rest) {
   const opt = (name) => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] : undefined; };
   if (!playbook || !subject) { console.error(USAGE); return 2; }
@@ -1518,12 +1543,14 @@ function mainNew(playbook, subject, rest) {
   let vault = opt('--vault');
   if (!vault) vault = locateVault({ env: process.env, core: path.resolve(import.meta.dirname, '..', '..') }).vault;
   const r = newRun({ playbook, subject, cwd, hint: opt('--hint'), vault: vault ? path.resolve(vault) : undefined, now: opt('--now') ? new Date(opt('--now')) : new Date() });
-  if (r.open) { console.log(`open: ${r.open}`); console.log(`a live open run of this playbook and subject exists (active in the last ${STALE_DAYS} days, current contract): resume it (shared/resume.md), never start a second`); return 1; }
+  const tools = testToolLines(r.project, vault ? path.resolve(vault) : undefined).join('\n');
+  if (r.open) { console.log(`open: ${r.open}\n${tools}`); console.log(`a live open run of this playbook and subject exists (active in the last ${STALE_DAYS} days, current contract): resume it (shared/resume.md), never start a second`); return 1; }
   for (const a of r.abandoned ?? []) console.log(`abandoned: ${a}`);
   console.log(`run: ${r.run}\nprevious: ${r.previous ?? '~'}\nproject: ${r.id}\nmode: ${r.mode}`);
   // plan 103 S5: the field median the estimate starts from (shared/estimating.md §2), so no separate scan; offline, never a failure
   let med = null; try { med = medianEstimate(r.run, playbook); } catch { /* no data: none */ }
   console.log(med ? `median estimate: ${med.median} min (${med.n} run${med.n === 1 ? '' : 's'} of ${playbook}, 30 days)` : 'median estimate: none');
+  console.log(tools);
   return 0;
 }
 

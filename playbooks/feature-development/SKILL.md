@@ -61,7 +61,7 @@ When the owner asks for more in the same session after the run closed, open a ne
 - `shared/workspace.md §2a` before the first tree.
 - `shared/design-parity.md` when a design source is bound.
 - `shared/review-brief.md` when the review starts.
-- **E2e:** when a step tests in a browser: goal, limits and the optional e2e kit for each user-visible criterion: `shared/browser-testing.md`.
+- **E2e:** when a step tests in a browser: goal, limits and the project's e2e kit (the default when one is bound) for each user-visible criterion: `shared/browser-testing.md`.
 - Before the first push, PR or comment: `shared/outward.md` and the `pr_host` file; after a push: `shared/watch.md`.
 - `shared/hyper.md` §3 when the request asked for `--hyper` and the run reaches its push.
 

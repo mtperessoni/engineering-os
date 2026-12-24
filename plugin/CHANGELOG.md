@@ -4,6 +4,7 @@ Versions follow the rule in [README.md](README.md#versions-and-the-changelog). E
 
 ## 0.1.0 (unreleased)
 
+- The project's e2e kit is the default for e2e when one is bound (it was an optional speed-up), with when to leave it stated in `_shared/browser-testing.md` §3; `ledger.mjs new` prints the kit's folder and catalog and each repository's test command, so a run and its subagents' briefs know them.
 - MIT License: Core has a `LICENSE`, the plugin ships it (the repository install at `.eos/core/LICENSE`) and `plugin.json` declares `license: MIT`.
 - First build from Core (plan 070 slice 6): 12 playbooks as skills (the owner-only `alert-resolution`, `housekeeping` and `cron` stay out), three agent types dispatched as `eos:<name>`, the runtime tools, the `team` rules and the two hooks (SessionStart rules, SessionEnd run-log digest). Not published: publishing needs the owner's separate yes.
 - Installable in a repository (plan 091): `tools/install/` (`pack.mjs` builds the repository layout from the same plugin build, `install.mjs` installs and updates it, `session-start.mjs` is its SessionStart hook; `init --skills repo`). Tools that read a playbook file (`ledger.mjs new`, `brief.mjs`, `checks.mjs brief`) now find it in the plugin and repository layouts too (`tools/lib/skills.mjs`): before, `ledger.mjs new` looked for `playbooks/_shared/state.yaml`, which neither layout holds. `tools/cockpit/sources/legacy-steps.json` ships, which `run-log/log.mjs brief` reads. No skill text changed, so no two-arm eval was run for this entry.

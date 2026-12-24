@@ -1,6 +1,6 @@
 # Writing a spec in this kit
 
-Read when: a spec is written in this kit. Using the kit is optional and how the spec is written, ordered or explored is the author's choice (Core's `playbooks/_shared/browser-testing.md`); this lists what the kit has and what it refuses.
+Read when: a spec is written in this kit. The kit is the default for an e2e of this project, and how the spec is written, ordered or explored is the author's choice (Core's `playbooks/_shared/browser-testing.md` §3, which also says when to leave the kit); this lists what the kit has and what it refuses.
 
 ## What the kit has
 

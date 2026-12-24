@@ -54,7 +54,7 @@ A run writes no lessons. A session that committed, opened a PR or posted on a ti
 
 Read when: a step checks a screen or runs an e2e test. ID: R-TEST-05.
 
-Validate with an e2e test of the real flow; how to write, explore and run it is the agent's. What not to do while testing is [browser-testing.md](../../playbooks/_shared/browser-testing.md) §2 (plan 099: prescribed procedures cost more than the e2e itself).
+Validate with an e2e test of the real flow; how to write, explore and run it is the agent's. When the project binds an e2e kit (`e2e_kit` in its `project.yaml`), start from it (§3 of the file below). What not to do while testing is [browser-testing.md](../../playbooks/_shared/browser-testing.md) §2 (plan 099: prescribed procedures cost more than the e2e itself).
 
 ## 7. Editing and one source
 

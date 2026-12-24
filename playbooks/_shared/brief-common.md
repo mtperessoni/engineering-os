@@ -6,7 +6,7 @@ Read when: first, by every subagent whose brief says so, before its own brief's 
 
 **Settled inputs.** The brief's Settled inputs are decided: do not re-ask any of them. Identity env-var names are a checked set whose values you never read. A file a Read item names at a step is read when that step starts, not before.
 
-**The e2e kit.** When the project binds one (`e2e_kit`), it is an optional speed-up: `shared/browser-testing.md` §3.
+**The e2e kit.** When the project binds one (`e2e_kit`; the brief carries its `e2e kit:` line), it is the default for any e2e you run, before a harness or a login of your own; when to leave it: `shared/browser-testing.md` §3.
 
 **Test loops.** Your spec and check loops end where `shared/delivery-contract.md` §3 ends them (a repeated failure, attempts that differ with no progress), because a loop that does not converge costs more than the gap. A pass that failed before at the same state is flaky, never confirmed.
 

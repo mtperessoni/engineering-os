@@ -2,7 +2,7 @@
 
 Read when: a step validates something in a browser or with an e2e test: a reproduction, a criterion, a re-test, a PR fix, or a plain request to test a screen.
 
-How to write, order, explore or run the test is yours to choose. This file holds only the goal, the limits and what there is to use (plan 099: prescribed procedures cost more than the e2e itself).
+How to write, order, explore or run the test is yours to choose. This file holds only the goal, the limits and what there is to use, the project's e2e kit first when it has one (plan 099: prescribed procedures cost more than the e2e itself).
 
 ## 1. Goal
 
@@ -22,7 +22,11 @@ Validate with an e2e test of the real flow: the test fails for the reason that m
 
 ## 3. What there is to use
 
-- **The project's e2e kit** (`e2e_kit` binding), when bound: logins, navigation helpers, data recipes, traps and earlier specs. Use it when it has what you need; it is a speed-up, not a duty. Improving the kit is the `/e2e-kit` skill's, on the owner's request.
+- **The project's e2e kit, first** (`e2e_kit` binding; `ledger.mjs new` prints its folder and catalog). When a project binds one, it is the default for every e2e: use its logins, navigation helpers, data recipes, traps and earlier specs before you build a harness, a login or test data of your own.
+  - **When to leave it:** it does not cover the screen, the identity or the data the test needs, or it gets in the test's way. Keep the parts that still serve (usually the login), do the rest your way, and say in one line of the final message what it lacked.
+  - **A brief that hands over an e2e carries the `e2e kit:` line** `ledger.mjs new` printed, because a subagent knows only its brief.
+  - **Nothing else is owed to it:** no reading list, no record, no retro. Improving the kit is the `/e2e-kit` skill's, on the owner's request.
+  - **Why:** on the same six tickets, runs with the kit took a median of 4.1 minutes against 11.7 and, in total over the six, 5 failed runs against 16 and 5 fresh logins against 22; tokens and correctness did not differ clearly, and it did not help where the area was unmapped (2026-12-02, one trial each: probable). In the four field runs of 2026-12-18 to 2026-12-21 that built their own harness, the brief never named the kit.
 - **The browser tool** (`tools/browser/mcp-server.mjs`): a pinned, isolated, headless browser that refuses storage reads.
 - **The project's maps** (environment, identities, areas) from their `INDEX.md`.
 
