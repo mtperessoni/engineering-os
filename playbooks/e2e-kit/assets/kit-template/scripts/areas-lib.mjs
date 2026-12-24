@@ -43,10 +43,14 @@ export function parseProof(line) {
   return null;
 }
 
-/** The area tags of a kit: the files of `areas/`, without their extension. */
+/** An area tag: one word, or words joined by a slash (`jobs/board` is `areas/jobs/board.md`). Each part starts with a letter or a
+ * digit, so a tag never leaves `areas/`. */
+export const TAG = /^[A-Za-z0-9][\w.-]*(\/[A-Za-z0-9][\w.-]*)*$/;
+
+/** The area tags of a kit: the files under `areas/`, without their extension. */
 export function areaTags(kit) {
   const dir = path.join(kit, 'areas');
-  return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)).sort() : [];
+  return fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.md') && fs.statSync(path.join(dir, f)).isFile()).map((f) => f.slice(0, -3).replace(/\\/g, '/')).sort() : [];
 }
 
 const isHeading = (line) => /^##\s+\S/.test(line);

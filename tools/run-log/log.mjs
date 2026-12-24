@@ -996,7 +996,7 @@ function main(argv) {
     const text = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
     const files = run ? ['work/kit-card.md', 'report.md', 'state.yaml'].map((f) => ({ file: f, text: text(path.join(run, f)) })).filter((f) => f.text !== null) : null;
     const ledger = run ? (text(path.join(run, 'ledger.jsonl')) ?? '').split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }) : [];
-    const kit = kitDir && isDir(path.join(kitDir, 'areas')) ? fs.readdirSync(path.join(kitDir, 'areas')).filter((f) => f.endsWith('.md')).map((f) => text(path.join(kitDir, 'areas', f)) ?? '') : null;
+    const kit = kitDir && isDir(path.join(kitDir, 'areas')) ? fs.readdirSync(path.join(kitDir, 'areas'), { recursive: true }).filter((f) => f.endsWith('.md')).map((f) => text(path.join(kitDir, 'areas', f)) ?? '') : null;
     // A proof batch's specs come from the run's proof-batches records (paired by time); its list file (--e2e, --specs), read under the run folder first, is the fallback.
     const readFile = (p) => (run ? text(path.join(run, p)) : null) ?? text(p);
     const batches = run ? batchesOf(text(path.join(run, 'evidence', 'proof-batches.jsonl'))) : [];

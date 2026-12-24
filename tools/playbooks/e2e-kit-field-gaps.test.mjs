@@ -44,6 +44,8 @@ test('the target defaults to the one the build sets, and the documented commands
   assert.match(tmpl('support/env.ts'), /BASE_URL = process\.env\.E2E_BASE_URL \?\? DEFAULT_TARGET/);
   const pkg = JSON.parse(tmpl('package.json'));
   for (const s of ['smoke', 'area', 'run']) assert.match(pkg.scripts[s], /^node scripts\/run\.mjs/, `npm run ${s} goes through the runner`);
+  // Playwright loads every spec file a run does not filter by path: one ticket spec that throws while loading leaves 0 tests.
+  for (const [s, at] of [['smoke', 'specs/smoke.spec.ts'], ['area', 'specs/regression']]) assert.ok(pkg.scripts[s].split(' ').includes(at), `npm run ${s} names ${at}, so no ticket spec is loaded`);
   assert.match(pkg.scripts.brief, /node scripts\/brief\.mjs/);
   const run = tmpl('scripts/run.mjs');
   assert.match(run, /'utf8'/, 'the console log is UTF-8');
@@ -216,6 +218,8 @@ test('the scrub finds every usual password variable name and the JSON-escaped fo
   const env = { E2E_PASS: 1, E2E_PASSWORD: 1, E2E_PASS_ADMIN: 1, QA_ADMIN_PWD: 1, E2E_PASSTHROUGH: 1, E2E_USER: 1, COMPASS_URL: 1 };
   assert.deepEqual(scrub.passwordEnvs(env).sort(), ['E2E_PASS', 'E2E_PASSWORD', 'E2E_PASS_ADMIN', 'QA_ADMIN_PWD']);
   // A flag or a number under such a name is no password: redacting it would break results.json.
+  assert.deepEqual(scrub.passwordEnvs({ PWD: 'C:/kit', OLDPWD: 'C:/', DB_PWD: 'x' }), ['DB_PWD'], 'the shell\'s working directory is not a password');
+  assert.deepEqual(scrub.secretsOf({ A_PASS: '12345678' }, ['A_PASS']), ['12345678'], 'a password of digits only is redacted');
   assert.deepEqual(scrub.secretsOf({ A_PASS: 'true', B_PASS: 'False', C_PASS: '12345', D_PASS: 's3cret!x' }, ['A_PASS', 'B_PASS', 'C_PASS', 'D_PASS']), ['s3cret!x']);
   assert.match(tmpl('docs/login-and-identities.md'), /PASS.*PWD|PWD.*PASS/, 'the naming rule the scrub relies on is documented');
   const dir = tmpKit('eos-scrub-json-');

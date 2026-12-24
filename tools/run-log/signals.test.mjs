@@ -1,6 +1,10 @@
 // Tests for tools/run-log/signals.mjs (plan 079 slice 4). Offline: small synthetic transcripts, no client data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { specReruns, probeSpecs, stackLoginWork, firstReads, earlyUnitRuns, testsPhaseReviews, unlandedFacts, kitFacts, testsSignals, formatSignals, agentsFromStream, batchesOf } from './signals.mjs';
 import { digestLines } from './log.mjs';
 
@@ -554,4 +558,18 @@ test('verificationSignals and formatVerification: what only verify.mjs records g
   assert.match(s.note, /not available for runs after plan 099/);
   assert.match(formatVerification(s).join('\n'), /not available for runs after plan 099/);
   assert.equal(verificationSignals({ ledger: [], batches: [] }), null, 'no data still gives null');
+});
+
+test('signals --kit reads the area files of a nested area too', T, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'signals-kit-'));
+  try {
+    const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
+    put('t.jsonl', `${JSON.stringify(bash(1, E2E('list.spec.ts')))}\n`);
+    put('run/work/kit-card.md', '# Kit card\n- Traps: the BFF needs REDIS_HOST as process env or it will not start.\n');
+    put('kit/areas/jobs/board.md', '# Area: jobs/board\n\n## Traps\n- the BFF needs REDIS_HOST as process env or it will not start\n  proved: 2026-12-10 run-1 by stack.mjs\n');
+    const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'log.mjs'), 'signals', path.join(dir, 't.jsonl'), '--run', path.join(dir, 'run'), '--kit', path.join(dir, 'kit')], { encoding: 'utf8', windowsHide: true });
+    assert.match(r.stdout, /no proven kit line: 0 of 1/, r.stdout + r.stderr);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -10,7 +10,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 export const SESSION_KEYS = (process.env.E2E_SESSION_KEYS ?? '').split(',').map((k) => k.trim()).filter(Boolean);
 
 /** localStorage flags the app reads to skip a banner or warning a spec is not about (a cookie consent, a dismissed
- * tip). Adapt per project from the catalog's Locator traps; values are flags, never credentials. */
+ * tip). Adapt per project from the areas' Traps; values are flags, never credentials. */
 export const LOCAL_STORAGE_PRESETS: Record<string, string> = {};
 
 /** Overlays a local dev server draws over the app when it has a warning; they intercept clicks. */

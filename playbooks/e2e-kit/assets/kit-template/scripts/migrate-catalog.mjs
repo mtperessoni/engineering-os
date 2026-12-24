@@ -17,7 +17,7 @@
 // Template placeholder lines (`- {a widget ...}`) are not facts and are dropped.
 import fs from 'node:fs';
 import path from 'node:path';
-import { generateCatalog, parseArea, tableCells, ticks } from './areas-lib.mjs';
+import { TAG, generateCatalog, parseArea, tableCells, ticks } from './areas-lib.mjs';
 
 const KIT = path.resolve(import.meta.dirname, '..');
 const argv = process.argv.slice(2);
@@ -96,7 +96,7 @@ for (const line of fs.readFileSync(catalogFile, 'utf8').split(/\r?\n/)) {
 }
 if (cannot.length) fail(`cannot place ${cannot.length} line(s), so nothing was written; move them into a file by hand or delete them, then run it again:\n${cannot.join('\n')}`);
 if (unplaced.length) fail(`${unplaced.length} Areas row(s) have no area tag, so they cannot be placed; nothing was written:\n${unplaced.join('\n')}`);
-for (const tag of plan.keys()) if (!/^[A-Za-z0-9][\w.-]*$/.test(tag)) fail(`"${tag}" is not a usable area tag; nothing was written`);
+for (const tag of plan.keys()) if (!TAG.test(tag)) fail(`"${tag}" is not a usable area tag; nothing was written`);
 // An area file that holds no fact (the template's empty areas/all.md, which an upgrade copies) is filled; one that holds facts never is.
 const holdsFacts = (t) => {
   const f = path.join(KIT, 'areas', `${t}.md`);
@@ -134,7 +134,10 @@ function verify(texts) {
 let bad = verify(files);
 if (bad.length) fail(`${bad.length} source line(s) did not land in exactly one file; nothing was written:\n${bad.join('\n')}`);
 fs.mkdirSync(path.join(KIT, 'areas'), { recursive: true });
-for (const [tag, text] of files) fs.writeFileSync(path.join(KIT, 'areas', `${tag}.md`), text);
+for (const [tag, text] of files) {
+  fs.mkdirSync(path.dirname(path.join(KIT, 'areas', `${tag}.md`)), { recursive: true });
+  fs.writeFileSync(path.join(KIT, 'areas', `${tag}.md`), text);
+}
 const written = new Map([...files.keys()].map((t) => [t, fs.readFileSync(path.join(KIT, 'areas', `${t}.md`), 'utf8')]));
 bad = verify(written);
 if (bad.length) fail(`after writing, ${bad.length} source line(s) are missing from the files:\n${bad.join('\n')}`);

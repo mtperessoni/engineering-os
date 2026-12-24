@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
 const T = { timeout: 60000 };
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
@@ -178,8 +179,47 @@ test('brief stays within 3000 characters by whole lines, however many facts the 
     const r = brief(kit, 'billing');
     assert.equal(r.status, 0, r.stderr);
     assert.ok(r.stdout.length <= 3000, `${r.stdout.length}`);
-    assert.match(r.stdout, /\(\d+ line\(s\) cut; more in areas\/billing\.md\)/);
+    assert.match(r.stdout, /\(\d+ line\(s\) cut; more in areas\/billing\.md and areas\/all\.md\)/);
     for (const l of r.stdout.split('\n').filter((x) => /trap \d+:/.test(x))) assert.match(l, /end \d+\. \[proved 1d\]$/, 'no line is cut');
+  } finally {
+    rm(kit);
+  }
+});
+
+test('an area\'s own traps come before the shared facts, and one long line does not hide the lines after it', T, () => {
+  const kit = areaKit();
+  try {
+    const shared = Array.from({ length: 6 }, (_, i) => `- shared data ${i} ${'x'.repeat(600)}\n  proved: 2026-12-09 run by a command\n`).join('');
+    put(kit, 'areas/all.md', `# Area: all\n\n## Data\n${shared}\n## Traps\n- shared trap: dialogs are portals\n  proved: 2026-12-09 run by a command\n`);
+    fs.appendFileSync(path.join(kit, 'areas', 'billing.md'), `\n## Traps\n- huge trap ${'y'.repeat(2900)}\n  proved: 2026-12-09 run by a command\n- own trap: the total loads late\n  proved: 2026-12-09 run by a command\n`);
+    const out = brief(kit, 'billing').stdout;
+    assert.ok(out.length <= 3000, `${out.length}`);
+    assert.match(out, /own trap: the total loads late/);
+    assert.ok(out.indexOf('own trap') < out.indexOf('shared trap'), 'the area first, then what every area shares');
+    assert.match(out, /line\(s\) cut; more in areas\/billing\.md and areas\/all\.md\)/);
+  } finally {
+    rm(kit);
+  }
+});
+
+test('a folder whose name ends in .md is not read as an area', T, async () => {
+  const kit = areaKit();
+  try {
+    put(kit, 'areas/x.md/y.md', '# Area: x.md/y\n');
+    const { areaTags } = await import(pathToFileURL(path.join(TEMPLATE, 'scripts', 'areas-lib.mjs')).href);
+    assert.ok(!areaTags(kit).includes('x') && areaTags(kit).includes('x.md/y'));
+  } finally {
+    rm(kit);
+  }
+});
+
+test('two runs that add facts to one area file merge without a conflict, in a nested area too', T, () => {
+  const kit = areaKit();
+  try {
+    put(kit, '.gitattributes', fs.readFileSync(path.join(TEMPLATE, '.gitattributes'), 'utf8'));
+    spawnSync('git', ['-C', kit, 'init', '-q'], { windowsHide: true });
+    const r = spawnSync('git', ['-C', kit, 'check-attr', 'merge', 'areas/all.md', 'areas/jobs/board.md'], { encoding: 'utf8', windowsHide: true });
+    assert.deepEqual(r.stdout.trim().split(/\r?\n/), ['areas/all.md: merge: union', 'areas/jobs/board.md: merge: union']);
   } finally {
     rm(kit);
   }
@@ -303,6 +343,29 @@ test('migrate-catalog moves every row and trap line unchanged into its area file
     // It never overwrites an area file.
     const again = run(kit, 'migrate-catalog.mjs');
     assert.equal(again.status, 1);
+  } finally {
+    rm(kit);
+  }
+});
+
+// The first field kit's tags have a slash (`jobs/board`, 2026-12-24): its upgrade stopped at "not a usable area tag".
+test('an area tag may have a slash: migrate, brief (by its last segment too), catalog and learn use areas/<group>/<area>.md', T, () => {
+  const kit = legacyKit(LEGACY.replaceAll('`jobs`', '`work/jobs`').replaceAll('`@jobs`', '`@work/jobs`'));
+  try {
+    for (const f of ['brief.mjs', 'catalog.mjs', 'learn.mjs']) put(kit, `scripts/${f}`, fs.readFileSync(path.join(TEMPLATE, 'scripts', f), 'utf8'));
+    put(kit, 'areas/work/jobs-archive.md', '# Area: work/jobs-archive\n');
+    const r = run(kit, 'migrate-catalog.mjs', '--today', NOW);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.readFileSync(path.join(kit, 'areas', 'work', 'jobs.md'), 'utf8').startsWith('# Area: work/jobs\n'));
+    assert.match(fs.readFileSync(path.join(kit, 'catalog.md'), 'utf8'), /- `work\/jobs` \(areas\/work\/jobs\.md\)/);
+    const b = run(kit, 'brief.mjs', 'jobs', '--today', NOW);
+    assert.equal(b.status, 0, b.stdout + b.stderr);
+    assert.match(b.stdout, /^# work\/jobs$/m, 'the last segment names the area, not every tag that contains it');
+    for (const a of [['init', '-q'], ['config', 'user.email', 'a@example.org'], ['config', 'user.name', 'a'], ['add', '-A'], ['commit', '-q', '-m', 'x']]) spawnSync('git', ['-C', kit, ...a], { windowsHide: true });
+    const l = run(kit, 'learn.mjs', '--area', 'work/jobs', '--fact', 'a fact', '--proof', 'observed: 2026-12-10 run-1');
+    assert.equal(l.status, 0, l.stderr);
+    assert.match(fs.readFileSync(path.join(kit, 'areas', 'work', 'jobs.md'), 'utf8'), /- a fact\n {2}observed: 2026-12-10 run-1/);
+    assert.equal(run(kit, 'learn.mjs', '--area', '../work/jobs', '--fact', 'x', '--proof', 'observed: 2026-12-10 r').status, 1, 'a tag never leaves areas/');
   } finally {
     rm(kit);
   }

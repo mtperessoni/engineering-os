@@ -119,23 +119,24 @@ function brief({ tag, area }) {
     O(`  ${r}: ${(goal ?? '(no such file)').slice(0, 140)}`);
   }
   O('Data (user.lookup.find or user.records.create; never a pinned id):');
-  const rows = [...entriesOf(area, 'Data').map((e) => ({ e, a: area })), ...(shared ? entriesOf(shared, 'Data').map((e) => ({ e, a: shared })) : [])];
+  const rows = entriesOf(area, 'Data');
   if (!rows.length) O(`  no data row for this area in areas/${tag}.md`);
-  for (const { e, a } of rows) O(`  ${dataLine(a, e)}${mark(e)}`);
+  for (const e of rows) O(`  ${dataLine(area, e)}${mark(e)}`);
   const proofs = [...entriesOf(area, 'Traps'), ...entriesOf(area, 'Data'), ...entriesOf(area, 'Routes')].map((e) => e.proof?.date).filter(Boolean).sort();
   O(`Proved: ${proofs.length ? `latest ${proofs[proofs.length - 1]}` : 'nothing yet'}`, 'Traps:');
-  const traps = [...entriesOf(area, 'Traps'), ...(shared ? entriesOf(shared, 'Traps') : [])];
-  for (const e of traps) O(`  ${untag(e.text)}${mark(e)}`);
-  // Whole lines, in order, while they fit with the notice; the first line that does not fit and every later one are cut, and
-  // the notice always says so. A cut line of the head (routes to product map) is `overflow`: `brief -- all` fails on it.
-  const notice = (n) => `\n  (${n} line(s) cut; more in areas/${tag}.md)`;
+  for (const e of entriesOf(area, 'Traps')) O(`  ${untag(e.text)}${mark(e)}`);
+  // What every area shares comes last, so it never takes the room of the area's own facts.
+  if (shared) O('Every area (areas/all.md):', ...entriesOf(shared, 'Traps').map((e) => `  ${untag(e.text)}${mark(e)}`), ...entriesOf(shared, 'Data').map((e) => `  data: ${dataLine(shared, e)}${mark(e)}`));
+  // Whole lines, in order; a line that does not fit is cut and a later, shorter one may still fit, and the notice always says
+  // so. A cut line of the head (routes to product map) is `overflow`: `brief -- all` fails on it.
+  const notice = (n) => `\n  (${n} line(s) cut; more in areas/${tag}.md${shared ? ' and areas/all.md' : ''})`;
   const reserve = notice(L.length).length;
   let text = '';
   let cut = 0;
   let overflow = false;
   for (const [i, l] of L.entries()) {
     const line = i ? `\n${l.t}` : l.t;
-    if (!cut && text.length + line.length + (i < L.length - 1 ? reserve : 0) <= LIMIT) {
+    if (text.length + line.length + (cut || i < L.length - 1 ? reserve : 0) <= LIMIT) {
       text += line;
       continue;
     }
@@ -232,7 +233,9 @@ if (arg === 'all') {
   process.exit(over ? 1 : 0);
 }
 const names = own.map((a) => a.tag);
-const partial = arg ? names.filter((n) => n.includes(arg)) : [];
+// The exact tag, else the one tag whose last segment it is (`board` for `jobs/board`), else the one tag that contains it.
+const last = arg ? names.filter((n) => n.endsWith(`/${arg}`)) : [];
+const partial = last.length ? last : arg ? names.filter((n) => n.includes(arg)) : [];
 const name = arg && (names.includes(arg) ? arg : partial.length === 1 ? partial[0] : undefined);
 if (!name) {
   const legacy = !names.length && fs.existsSync(path.join(KIT, 'catalog.md')) && /\|\s*Area tag\s*\|/.test(fs.readFileSync(path.join(KIT, 'catalog.md'), 'utf8'));

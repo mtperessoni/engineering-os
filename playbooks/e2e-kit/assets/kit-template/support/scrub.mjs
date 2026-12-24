@@ -9,13 +9,14 @@ export const MARK = '[redacted by e2e-kit]';
 const TEXT = /\.(md|json|txt|log|html|xml)$/i;
 
 /** Every env var that names a password (`PASS`, `PASSWORD` or `PWD` as a whole `_`-separated word:
- * `E2E_PASS`, `E2E_PASS_ADMIN`, `QA_ADMIN_PWD`), so a new identity is covered without touching this file. */
-export const passwordEnvs = (env) => Object.keys(env).filter((k) => /(^|_)(PASS(WORD)?|PWD)(_|$)/i.test(k));
+ * `E2E_PASS`, `E2E_PASS_ADMIN`, `QA_ADMIN_PWD`), so a new identity is covered without touching this file.
+ * `PWD` alone is the shell's working directory. */
+export const passwordEnvs = (env) => Object.keys(env).filter((k) => k !== 'PWD' && /(^|_)(PASS(WORD)?|PWD)(_|$)/i.test(k));
 
 /** The secrets worth redacting: the values of the given env-var names. Shorter than 4 characters, a boolean word or a
- * plain number is skipped, so a flag under such a name never turns a whole file (or results.json) into marks. */
+ * number of up to 5 digits is skipped, so a flag under such a name never turns a whole file (or results.json) into marks. */
 export function secretsOf(env, names) {
-  const secret = (v) => typeof v === 'string' && v.length >= 4 && !/^(true|false|\d+)$/i.test(v);
+  const secret = (v) => typeof v === 'string' && v.length >= 4 && !/^(true|false|\d{1,5})$/i.test(v);
   return [...new Set(names.map((n) => env[n]).filter(secret))];
 }
 

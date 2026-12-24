@@ -21,7 +21,7 @@ export function lookupFor(api: APIRequestContext, records: RecordsCapability): L
   return {
     async find(kind, where) {
       const found = await finder(kind)(api, where);
-      if (!found) throw new Error(`DATA_MISSING: no ${kind} where ${JSON.stringify(where)}: make one with user.records.create, or see catalog.md, Test data`);
+      if (!found) throw new Error(`DATA_MISSING: no ${kind} where ${JSON.stringify(where)}: make one with user.records.create, or see the Data lines of npm run brief -- <area>`);
       return found;
     },
     async findOrCreate(kind, where, fields = where) {

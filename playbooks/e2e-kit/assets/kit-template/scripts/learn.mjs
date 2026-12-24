@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { KINDS, addFact, areaTags, generateCatalog, parseProof } from './areas-lib.mjs';
+import { KINDS, TAG, addFact, areaTags, generateCatalog, parseProof } from './areas-lib.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
@@ -22,7 +22,7 @@ const fail = (message) => {
 
 const tag = (flag('--area') ?? '').replace(/^@/, '');
 const tags = areaTags(KIT);
-if (!/^[A-Za-z0-9][\w.-]*$/.test(tag) || !tags.includes(tag)) fail(`unknown area "${tag}"; areas: ${tags.join(', ') || 'none'}`);
+if (!TAG.test(tag) || !tags.includes(tag)) fail(`unknown area "${tag}"; areas: ${tags.join(', ') || 'none'}`);
 const kind = flag('--kind') ?? 'trap';
 if (!Object.hasOwn(KINDS, kind)) fail(`unknown kind "${kind}"; kinds: ${Object.keys(KINDS).join(', ')}`);
 const fact = flag('--fact') ?? '';
