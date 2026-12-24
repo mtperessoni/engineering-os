@@ -2,7 +2,7 @@
 name: eos-investigator
 description: Runs one phase a playbook hands over that reasons from ambiguity and writes (a diagnosis with its checks, a plan draft from a map, a fix whose cause is still open), from a brief, writes its records to files and returns at most 15 lines. Named by a playbook step; not for general work.
 tools: Read, Grep, Glob, Bash, PowerShell, Write, Edit, Monitor, ToolSearch, Skill, mcp__browser__*
-model: claude-opus-5-5
+model: claude-opus-5-6
 mcpServers:
   - browser:
       type: stdio

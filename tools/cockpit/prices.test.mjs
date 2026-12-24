@@ -26,6 +26,13 @@ test('price: Fable 5.2 and Mythos 5.2 have their own row, and Sonnet 5.5 its own
   assert.ok(PRICES_AS_OF >= '2026-11-03');
 });
 
+// The `opus` and `sonnet` aliases open the 5.6 models; without a row, their messages had no cost.
+test('price: Opus 5.6 and Sonnet 5.6 have their own row', T, () => {
+  close(messageCost('claude-opus-5-6', { input_tokens: M, output_tokens: M, cache_read_input_tokens: M }), 24.2);
+  close(messageCost('claude-sonnet-5-6', { input_tokens: M, output_tokens: M, cache_read_input_tokens: M }), 12.1);
+  assert.ok(PRICES_AS_OF >= '2026-12-24');
+});
+
 test('price: a cache write costs 1.25x on the 5-minute TTL and 2x on the 1-hour one', T, () => {
   close(messageCost('claude-opus-5-5', { cache_creation_input_tokens: M, cache_creation: { ephemeral_5m_input_tokens: M, ephemeral_1h_input_tokens: 0 } }), 5);
   close(messageCost('claude-opus-5-5', { cache_creation_input_tokens: M, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: M } }), 8);

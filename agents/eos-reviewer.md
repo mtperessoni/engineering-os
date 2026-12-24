@@ -2,7 +2,7 @@
 name: eos-reviewer
 description: Reviews a diff read-only from a brief, independently of its author, and returns findings. Named by a playbook's review step; not for writing fixes.
 tools: Read, Grep, Glob, Bash
-model: claude-opus-5-5
+model: claude-opus-5-6
 maxTurns: 80
 eos-version: "0.2.0"
 ---
