@@ -80,7 +80,7 @@ A comment that holds but whose suggested fix breaks the standards is a `fix` don
 
 ## 3. Fix and prove
 
-New commits on the PR's branch, one per fix or group, thread ids in the body, in the repository's `git log` format, each proved as Done when says. Each touched flow is validated with an e2e test of the real flow (goal and limits: `shared/browser-testing.md`). Review rounds count within this request; a new request starts at round 1.
+New commits on the PR's branch, one per fix or group, thread ids in the body, in the repository's `git log` format, each proved as Done when 2 says; lint, the type check and the formatter run once, at the head to push (working-defaults §8, T-B10). Each touched flow is validated with an e2e test of the real flow (goal and limits: `shared/browser-testing.md`). Review rounds count within this request; a new request starts at round 1.
 
 ## 4. Ship
 

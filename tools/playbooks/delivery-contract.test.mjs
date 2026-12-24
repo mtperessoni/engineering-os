@@ -32,6 +32,13 @@ test('the loop brake caps review at 2 rounds and sends a new-vector High to the 
   assert.match(brake, /\*\*new vector\*\*[\s\S]*goes to the owner as a scope question/);
 });
 
+test('lint, types and format run once before the commit that ships: stated in T-B10, pointed to elsewhere', () => {
+  const at = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+  assert.match(at('docs', 'standards', 'working-defaults.md'), /\*\*T-B10\. Lint, the type check and the formatter run once, before the commit that ships\.\*\*/);
+  for (const p of [['playbooks', '_shared', 'delivery-contract.md'], ['agents', 'eos-executor.md'], ['agents', 'eos-investigator.md'],
+    ['playbooks', 'product', 'assets', 'task-brief.md']]) assert.match(at(...p), /T-B10/, p.join('/'));
+});
+
 test('each delivery playbook stands on the contract', () => {
   for (const name of PLAYBOOKS) {
     const s = read(name, 'SKILL.md');

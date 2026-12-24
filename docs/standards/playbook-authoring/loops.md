@@ -28,7 +28,7 @@ Every loop states all five, where the playbook describes it (its contract, a got
 ## 3. When a loop pays
 
 It pays when:
-- the goal is measurable and the signal is cheap (a unit test, a typecheck, a host read);
+- the goal is measurable and the signal is cheap (a unit test, a host read);
 - the run otherwise waits on external state (CI, a review comment, a deploy);
 - the work recurs and is well defined (PR review, ticket triage up to the first human gate).
 

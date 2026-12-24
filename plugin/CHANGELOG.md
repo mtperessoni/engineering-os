@@ -4,6 +4,7 @@ Versions follow the rule in [README.md](README.md#versions-and-the-changelog). E
 
 ## 0.1.0 (unreleased)
 
+- Lint, the type check and the formatter run once, before the commit that ships, not after each change or at each commit: `working-defaults.md` §8 gains T-B10, and the delivery contract, the two working agents and product's task brief point to it.
 - The project's e2e kit is the default for e2e when one is bound (it was an optional speed-up), with when to leave it stated in `_shared/browser-testing.md` §3; `ledger.mjs new` prints the kit's folder and catalog and each repository's test command, so a run and its subagents' briefs know them.
 - The e2e kit template: `npm run smoke` loads only the smoke spec, so a ticket spec that does not load no longer leaves it with 0 tests; area tags with a slash (`jobs/drawer`) work in the area files, `brief`, `learn`, `migrate-catalog`, the merge rule and `log.mjs signals`; the brief prints an area's own traps before the facts every area shares; a password of digits only is redacted.
 - MIT License: Core has a `LICENSE`, the plugin ships it (the repository install at `.eos/core/LICENSE`) and `plugin.json` declares `license: MIT`.

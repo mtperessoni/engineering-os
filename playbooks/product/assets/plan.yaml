@@ -11,7 +11,7 @@ tasks:
     depends_on: []
     owns: [<path or glob>]
     context: [<PRD file of the rows>, <PRD README>, <TRD area file or README#contracts>]   # at most 5 references; never a folder
-    acceptance: ["<runnable command>"]
+    acceptance: ["<runnable command>"]   # a test; lint or types only when they are the task's own proof (working-defaults §8, T-B10)
     tier: balanced
     status: pending
     evidence: null
