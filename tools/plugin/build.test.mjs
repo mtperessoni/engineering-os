@@ -138,7 +138,7 @@ test('the plugin copy of the sync step and of the project registration names no 
     if (!f.startsWith('skills/') || !/\.md$/.test(f)) continue;
     assert.doesNotMatch(read(f), /vault-sync\.mjs|terms-derive\.mjs/, f);
   }
-  const dod = read('skills/feature-development/shared/dod.md');
+  const dod = read('skills/e2e-kit/shared/dod.md');
   assert.match(dod, /`external` mode[^.]*owner's Vault/);
   assert.match(dod, /artifacts\/sync\.mjs/);
   const start = read('skills/product/references/start.md');
@@ -154,7 +154,7 @@ test('a plugin text edit whose anchor is gone from the source stops the build', 
   fs.writeFileSync(path.join(core, 'rules', 'core.md'), 'R-AAA-01: one.\n');
   fs.writeFileSync(path.join(core, 'profiles', 'team.yaml'), 'profile: team\npreamble: "p"\nrules:\n  R-AAA-01: keep\n');
   fs.copyFileSync(path.join(CORE, 'tools', 'plugin', 'print-rules.mjs'), path.join(core, 'tools', 'plugin', 'print-rules.mjs'));
-  fs.writeFileSync(path.join(core, 'playbooks', 'keep', 'SKILL.md'), '---\nname: keep\ndescription: d\n---\nbody\n');
+  fs.writeFileSync(path.join(core, 'playbooks', 'keep', 'SKILL.md'), '---\nname: keep\ndescription: d\n---\nbody: `shared/dod.md`\n');
   fs.writeFileSync(path.join(core, 'playbooks', '_shared', 'dod.md'), '# dod\n\n6. Sync the records, reworded.\n');
   assert.throws(() => build({ core, dist: fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-out-')) }), /dod\.md/);
 });
@@ -179,7 +179,7 @@ test('every playbook the profile keeps is a skill with its shared folder, disabl
     const skill = read(`skills/${name}/SKILL.md`);
     assert.match(skill.split(/\r?\n---/)[0], /^disable-model-invocation: true$/m, name);
     assert.match(skill, /eos-source-sha256/, name);
-    assert.ok(fs.existsSync(path.join(P, 'skills', name, 'shared', 'run-contract.md')) || fs.existsSync(path.join(P, 'skills', name, 'shared')), `${name} shared`);
+    assert.ok(fs.existsSync(path.join(P, 'skills', name, 'shared', 'state.yaml')), `${name} shared`);
   }
   for (const f of walk(P)) {
     if (!f.startsWith('skills/') || !/\.(md|ya?ml)$/.test(f)) continue;

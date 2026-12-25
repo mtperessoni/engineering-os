@@ -70,7 +70,7 @@ test('every relative Markdown link of an installed skill or doc resolves inside 
 
 test('the shared playbook files are installed once, in .claude/skills/_shared/, not in each skill (plan 093)', T, () => {
   const core = path.resolve(import.meta.dirname, '..', '..');
-  const coreShared = fs.readdirSync(path.join(core, 'playbooks', '_shared')).filter((f) => fs.statSync(path.join(core, 'playbooks', '_shared', f)).isFile()).sort();
+  const coreShared = fs.readdirSync(path.join(core, 'playbooks', '_shared')).filter((f) => fs.statSync(path.join(core, 'playbooks', '_shared', f)).isFile() && f !== 'INDEX.md').sort(); // Core's own index: no skill points at it (plan 105)
   assert.deepEqual(paths().filter((p) => /^\.claude\/skills\/[^/]+\/shared\//.test(p)), [], 'no per-skill shared folder');
   const once = paths().filter((p) => p.startsWith('.claude/skills/_shared/')).map((p) => p.slice('.claude/skills/_shared/'.length)).sort();
   assert.deepEqual(once, coreShared);

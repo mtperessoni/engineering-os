@@ -8,11 +8,11 @@ Read when: intake finds the ticket done, resolved or released, or the PR merged,
 - **Ticket state**: from the tracker; "done" or "released" is a claim to check, not a fact.
 - **On the base?** For each commit or merge the ticket or PR names: after a fetch, `git merge-base --is-ancestor <sha> origin/<pr_base>`. A ticket that says released with no commit on the base is a fact for the sheet.
 - Record each check as an `evidence` line (`kind: read`) and the subject's head SHA in `repos.<key>.anchor`.
-- Make no branch and no worktree for edits before the owner chooses a route (run-contract §2a). A detached worktree for a read-only verification is allowed.
+- Make no branch and no worktree for edits before the owner chooses a route (`shared/workspace.md` §2a). A detached worktree for a read-only verification is allowed.
 
 ## 2. Route per playbook
 
-The route is a go-ahead (or review) sheet whose first item is the route choice. Each option says what it does and what it costs (`shared/estimating.md`); the recommended one is marked.
+The route is a go-ahead (or review) sheet whose first item is the route choice. Each option says what it does and what it costs in minutes; the recommended one is marked.
 
 | Playbook | Subject found | Choices on the sheet |
 |---|---|---|
@@ -25,4 +25,4 @@ The route is a go-ahead (or review) sheet whose first item is the route choice. 
 
 ## 3. The sheet
 
-Written to `<run>/sheets/route.md` (kind `route`, run-contract §4), or into the playbook's own go-ahead or review sheet when it says so. Facts first: the state as read, the merge commit or release with its date, on the base yes or no (with evidence IDs), the open threads or acceptance items still unproven, and the defaults taken. Then the numbered choices above, a recommendation, and the estimate of each. Every outward item of the chosen route still needs its own answer (`shared/outward.md`).
+Written to `<run>/sheets/route.md` (kind `route`), or into the playbook's own go-ahead or review sheet when it says so. Facts first: the state as read, the merge commit or release with its date, on the base yes or no (with evidence IDs), the open threads or acceptance items still unproven, and the defaults taken. Then the numbered choices above, a recommendation, and the estimate of each. Every outward item of the chosen route still needs its own answer (`shared/outward.md`).

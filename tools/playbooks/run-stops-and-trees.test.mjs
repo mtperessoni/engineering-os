@@ -29,7 +29,7 @@ test('shared resources are never stopped or restarted by a run', T, () => {
 });
 
 test('review 1 fixes: standing PR is session-scoped, trees kept everywhere', T, () => {
-  assert.match(read('_shared', 'sheets.md'), /`sheet: go-ahead` or `plan`, `item: outward`[^\n]*It holds only in the session that recorded it/);
+  assert.match(read('_shared', 'delivery-contract.md'), /`sheet: go-ahead` or `plan`, `item: outward`[^\n]*It holds only in the session that recorded it/);
   assert.match(read('_shared', 'delivery-contract.md'), /a standing answer at the go-ahead cover the push and the PR of this run's delivery only/);
   assert.match(read('pr-review', 'assets', 'reader-brief.md'), /never remove a worktree/);
   assert.doesNotMatch(read('pr-review', 'assets', 'reader-brief.md'), /worktrees removed/);

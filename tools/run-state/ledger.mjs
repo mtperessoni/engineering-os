@@ -1544,7 +1544,7 @@ function mainNew(playbook, subject, rest) {
   if (!vault) vault = locateVault({ env: process.env, core: path.resolve(import.meta.dirname, '..', '..') }).vault;
   const r = newRun({ playbook, subject, cwd, hint: opt('--hint'), vault: vault ? path.resolve(vault) : undefined, now: opt('--now') ? new Date(opt('--now')) : new Date() });
   const tools = testToolLines(r.project, vault ? path.resolve(vault) : undefined).join('\n');
-  if (r.open) { console.log(`open: ${r.open}\n${tools}`); console.log(`a live open run of this playbook and subject exists (active in the last ${STALE_DAYS} days, current contract): resume it (shared/resume.md), never start a second`); return 1; }
+  if (r.open) { console.log(`open: ${r.open}\n${tools}`); console.log(`a live open run of this playbook and subject exists (active in the last ${STALE_DAYS} days, current contract): resume it as ${(playbookFile('_shared/resume.md') ?? 'the resume file of the shared playbook files').replace(/\\/g, '/')} says, never start a second`); return 1; }
   for (const a of r.abandoned ?? []) console.log(`abandoned: ${a}`);
   console.log(`run: ${r.run}\nprevious: ${r.previous ?? '~'}\nproject: ${r.id}\nmode: ${r.mode}`);
   // plan 103 S5: the field median the estimate starts from (shared/estimating.md §2), so no separate scan; offline, never a failure

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { transformSkill, frontmatterKeys, HARNESS_KEYS } from './install-skill.mjs';
+import { transformSkill, frontmatterKeys, expected, HARNESS_KEYS } from './install-skill.mjs';
 
 const T = { timeout: 30000 };
 const SCRIPT = path.join(import.meta.dirname, 'install-skill.mjs');
@@ -95,7 +95,7 @@ test('install never copies a stray debug.log, and removes one an earlier install
   write(path.join(src, 'SKILL.md'), SKILL);
   write(path.join(src, 'assets', 'sheet.md'), 'sheet\n');
   for (const where of [path.join(src, 'assets'), path.join(src, 'references'), path.join(root, '_shared')]) write(path.join(where, 'debug.log'), '[1:1:ERROR] headless browser output\n');
-  write(path.join(src, 'references', 'method.md'), 'method\n');
+  write(path.join(src, 'references', 'method.md'), 'method: `shared/run-contract.md`\n');
   write(path.join(root, '_shared', 'run-contract.md'), 'contract\n');
   const r1 = run(src, target);
   assert.equal(r1.status, 0, r1.stderr);
@@ -106,9 +106,34 @@ test('install never copies a stray debug.log, and removes one an earlier install
   assert.equal(fs.existsSync(path.join(target, 'assets', 'debug.log')), false, 'a stale debug.log in the managed folders is pruned');
 });
 
-test('install copies the sibling _shared folder into shared/, idempotently, and follows its changes', T, () => {
+// Plan 105: a run lists its shared/ folder and opens what it sees, so the folder holds what the skill reaches and nothing else.
+test('install copies only the shared files the skill reaches, through other shared files and placeholders too', T, () => {
   const root = tmp(); const src = path.join(root, 'demo'); const target = tmp();
-  write(path.join(src, 'SKILL.md'), SKILL);
+  write(path.join(src, 'SKILL.md'), SKILL + 'Read `shared/a.md §2a`.\n');
+  write(path.join(src, 'references', 'r.md'), 'Before a push: {skill}/shared/host-<pr_host>.md.\n');
+  write(path.join(root, '_shared', 'a.md'), 'then `shared/b.md`\n');
+  for (const f of ['b.md', 'host-one.md', 'host-two.md', 'c.md', 'INDEX.md', 'hosted.md']) write(path.join(root, '_shared', f), `${f}\n`);
+  write(path.join(root, '_shared', 'state.yaml'), '# see shared/c.md\n');
+  const r = run(src, target);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(fs.readdirSync(path.join(target, 'shared')).sort(), ['a.md', 'b.md', 'host-one.md', 'host-two.md', 'state.yaml']);
+  write(path.join(src, 'SKILL.md'), SKILL + 'Read `shared/b.md`.\n');
+  assert.match(run(src, target).stdout, /removed 1 file\(s\): shared\/a\.md/, 'a file no longer reached is pruned');
+});
+
+test('the three delivery skills install no file of the old run contract (plan 105)', T, () => {
+  const root = path.resolve(import.meta.dirname, '..', 'playbooks');
+  const old = ['run-contract.md', 'run-records.md', 'run-setup.md', 'run-clock.md', 'sheets.md', 'dod.md', 'gates.md', 'exceptions.md', 'subagents.md', 'resume.md', 'knowledge.md', 'final-message.md', 'closer-brief.md', 'brief-common.md', 'review-contract.md', 'INDEX.md'];
+  for (const name of ['bug-resolution', 'feature-development', 'ticket-tester']) {
+    const files = [...expected(path.join(root, name)).keys()].filter((f) => f.startsWith('shared/')).map((f) => f.slice(7));
+    assert.deepEqual(files.filter((f) => old.includes(f)), [], `${name}: points at a file plan 099 replaced`);
+    for (const f of ['delivery-contract.md', 'browser-testing.md', 'workspace.md', 'outward.md', 'hyper.md']) assert.ok(files.includes(f), `${name}: ${f}`);
+  }
+});
+
+test('install copies the reached _shared files into shared/, idempotently, and follows their changes', T, () => {
+  const root = tmp(); const src = path.join(root, 'demo'); const target = tmp();
+  write(path.join(src, 'SKILL.md'), SKILL + 'Read `shared/run-contract.md`.\n');
   write(path.join(root, '_shared', 'run-contract.md'), 'contract\n');
   write(path.join(root, '_shared', 'state.yaml'), 'status: active\n');
   const r1 = run(src, target);
@@ -218,7 +243,10 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
     // `checks.mjs outward` and `ledger.mjs validate` (an outward side_effect needs the owner's answer).
     const target = tmp();
     assert.equal(run(src, target).status, 0, `${name}: install`);
-    assert.ok(fs.existsSync(path.join(target, 'shared', 'run-contract.md')), `${name}: installed with shared/run-contract.md`);
+    // Plan 105: every shared file an installed file names is there (a tool path under _shared/ is Core's own).
+    const have = fs.readdirSync(path.join(target, 'shared'));
+    for (const rel of Object.keys(snapshot(target)).filter((f) => /\.(md|yaml)$/.test(f)))
+      for (const [, f] of fs.readFileSync(path.join(target, rel), 'utf8').matchAll(/(?<![\w.-])shared\/([\w-]+\.md)/g)) assert.ok(have.includes(f), `${name}: ${rel} names shared/${f}, not installed`);
     const again = run(src, target);
     assert.equal(again.status, 0); assert.match(again.stdout, /unchanged/, `${name}: second install changes nothing`);
   }
@@ -228,7 +256,7 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
 test('install removes files the source no longer has, only inside the folders it manages', T, () => {
   const root = tmp(); const src = path.join(root, 'demo'); const target = tmp();
   write(path.join(src, 'SKILL.md'), SKILL);
-  write(path.join(src, 'assets', 'keep.md'), 'keep\n');
+  write(path.join(src, 'assets', 'keep.md'), 'see shared/state.md\n');
   write(path.join(src, 'references', 'old.md'), 'old\n');
   write(path.join(root, '_shared', 'state.md'), 'old state\n');
   assert.equal(run(src, target).status, 0);
@@ -299,7 +327,7 @@ test('drift lists missing, changed and stale files of an installed playbook, and
   const { drift } = await import('./install-skill.mjs');
   const root = tmp(); const src = path.join(root, 'demo'); const target = tmp();
   write(path.join(src, 'SKILL.md'), SKILL);
-  write(path.join(src, 'references', 'a.md'), 'a\n');
+  write(path.join(src, 'references', 'a.md'), 'a: `shared/run-contract.md`\n');
   write(path.join(root, '_shared', 'run-contract.md'), 'c1\n');
   assert.deepEqual(drift(src, target).missing, ['SKILL.md', 'references/a.md', 'shared/run-contract.md'], 'nothing installed yet');
   run(src, target);

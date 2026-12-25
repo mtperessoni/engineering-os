@@ -71,5 +71,3 @@ Beside `shared/delivery-contract.md` §1:
 ## Example
 
 A reproduction red at the base with `expected "Paid" but received "Pending"` on the status the ticket names counts. A red with `locator('#status') not found` or `Timeout 30000ms exceeded waiting for login` does not: the test is broken, and the next attempt fixes the test, not the product.
-
-[R-OUT-01]: ../../rules/core.md

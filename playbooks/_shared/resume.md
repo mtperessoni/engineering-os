@@ -35,13 +35,13 @@ It hands over its record, never its authority: read its `handoff` and, when it w
 
 - **What it looks at**: `<artifacts>/<subject>/runs/<playbook>-*/state.yaml`, old `-r<N>` and new ids alike. Status `active`, `waiting-human`, `waiting-review` (the environment forced a hand-back while a reviewer was running) or `blocked` is open; `done`, `partial` and `abandoned` are closed. An open run is resumed only while it is live; one idle more than 7 days, or written under an older run layout, is closed `abandoned` by `new` with a line that says why, and a fresh run starts (plan 104; its `side_effect` lines still count through `previous:`).
 - **Old run names**: runs of the old form `<playbook>-r<N>` (with `run: r<N>`) stay readable everywhere; nothing renames them.
-- **Evaluation override**: when the opening request names the run folder for an evaluation, that folder is `<run>` (its name need not follow the contract's pattern; `state.yaml` still carries `playbook`, `subject` and `run`), and the run writes no Vault file outside it (contract §10, `shared/dod.md` §4). The standing answers of such a request are `shared/sheets.md` §5a's.
+- **Evaluation override**: when the opening request names the run folder for an evaluation, that folder is `<run>` (its name need not follow the contract's pattern; `state.yaml` still carries `playbook`, `subject` and `run`), and the run writes no Vault file outside it (contract §10, `shared/dod.md` §4). The standing answers of such a request are `shared/delivery-contract.md` §5's.
 
 ## 6. Ship and Finish on a resume
 
 Read when: a new session resumes a run whose `next` is its Ship or Finish phase. Context size never forces a new session (working-defaults §4); a fresh session is the owner's choice, and the phases read records, never the conversation, so they run as well from one.
 
-Every push, PR and comment still runs on the main thread, on its own answer ([R-OUT-01]); no subagent takes one. A standing answer for the push and the PR holds only in the session that recorded it (`shared/sheets.md` §5a), so a fresh session asks for each outward item again on its ship sheet.
+Every push, PR and comment still runs on the main thread, on its own answer ([R-OUT-01]); no subagent takes one. A standing answer for the push and the PR holds only in the session that recorded it (`shared/delivery-contract.md` §5), so a fresh session asks for each outward item again on its ship sheet.
 
 What Ship and Finish read, each by range:
 - `state.yaml`: `repos.<key>` (`branch`, `base`, `worktree`, `anchor`), `estimate_min`, `elapsed_min` and `handoff`.

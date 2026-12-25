@@ -29,6 +29,3 @@ Validate with an e2e test of the real flow: the test fails for the reason that m
   - **Why:** on the same six tickets, runs with the kit took a median of 4.1 minutes against 11.7 and, in total over the six, 5 failed runs against 16 and 5 fresh logins against 22; new tokens were 0.82M against 0.91M in total, though higher in four of the six (its guides add about 12k a ticket), and 9.2M against 15.2M with cached re-reads; correctness did not differ, and it did not help where the area was unmapped (2026-12-02, one trial each: probable). In the four field runs of 2026-12-18 to 2026-12-21 that built their own harness, the brief never named the kit.
 - **The browser tool** (`tools/browser/mcp-server.mjs`): a pinned, isolated, headless browser that refuses storage reads.
 - **The project's maps** (environment, identities, areas) from their `INDEX.md`.
-
-[R-OPS-03]: ../../rules/core.md
-[R-TEST-03]: ../../rules/delivery.md

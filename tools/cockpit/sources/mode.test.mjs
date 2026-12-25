@@ -31,7 +31,7 @@ test('a standing answer reads as the mode only while the mode is on; otherwise i
   assert.equal(answerLabel(a({ sheet: 'go-ahead', item: 2, standing: true }), true), 'hyper: go-ahead item 2');
   assert.equal(answerLabel(a({ sheet: 'plan', item: 3, standing: true, assumed: true, option: 'B' }), true), 'hyper: plan item 3, assumed B');
   assert.equal(answerLabel(a({ sheet: 'go-ahead', item: 'outward', standing: true }), false), 'your answer: go-ahead item outward',
-    'the PR the owner asked for at the go-ahead (sheets.md §5a) is the owner\'s words');
+    'the PR the owner asked for at the go-ahead (delivery-contract.md §5) is the owner\'s words');
 });
 
 /** A run folder with a state file and these ledger lines. */

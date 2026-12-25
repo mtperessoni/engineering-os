@@ -16,7 +16,7 @@ const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-ipb-'))
 const write = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-const SKILL = (body) => `---\nname: demo\ndescription: "Use when demoing."\nmetadata:\n  eos-kind: "playbook"\n---\n\n# Demo\n\n${body}\n`;
+const SKILL = (body) => `---\nname: demo\ndescription: "Use when demoing."\nmetadata:\n  eos-kind: "playbook"\n---\n\n# Demo\n\nRead \`shared/run-contract.md\`.\n\n${body}\n`;
 
 /** A repository on main with playbooks/demo and playbooks/_shared committed. */
 function repo() {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// install-skill: copy a Core playbook (SKILL.md, assets/, references/ and the shared playbooks/_shared/ as shared/) to a target skill folder, adding the
+// install-skill: copy a Core playbook (SKILL.md, assets/, references/ and, as shared/, the files of playbooks/_shared/ the skill reaches) to a target skill folder, adding the
 // install-time frontmatter keys (design README "Install and frontmatter"): `metadata.eos-source-sha256` always, and
 // `disable-model-invocation: true` unless `eos-maturity` is experimental, validated or stable (OD-6: a draft is reached
 // by its command only). When the target's SKILL.md was installed by this script (it carries eos-source-sha256), files
@@ -75,8 +75,20 @@ const MANAGED = ['assets', 'references', 'shared'];
 const STRAY = new Set(['debug.log']);
 const slash = (p) => p.replace(/\\/g, '/');
 
+/** The names in `names` a text points at as `shared/<name>`; a placeholder (`shared/host-<pr_host>.md`) matches each file it can stand for. */
+function pointedAt(text, names) {
+  const out = new Set();
+  for (const [, ptr] of text.matchAll(/(?<![\w.-])shared\/((?:[\w.-]|<[^<>\s]+>)*(?:\w|>))/g)) {
+    const re = new RegExp(`^${ptr.split(/<[^<>]+>/).map((s) => s.replace(/[.\\]/g, '\\$&')).join('[\\w-]+')}$`);
+    for (const n of names) if (re.test(n)) out.add(n);
+  }
+  return out;
+}
+
 /** The installed form of a playbook: a Map of target-relative path (forward slashes) to bytes.
- *  The playbooks' sibling `_shared/` folder (the run contract) is copied byte for byte into `shared/`. */
+ *  From the playbooks' sibling `_shared/` folder, `shared/` gets byte for byte the Markdown files the skill reaches: those its own
+ *  files name as `shared/<file>`, and those the files so reached name. A run lists the folder and opens what it sees, so a file the
+ *  skill never points at costs tokens (plan 105). A file that is not Markdown (`state.yaml`) is data a tool finds there: always copied. */
 export function expected(src) {
   const skill = path.join(src, 'SKILL.md');
   if (!fs.existsSync(skill)) throw new Error(`no SKILL.md in ${src}`);
@@ -86,7 +98,12 @@ export function expected(src) {
     for (const rel of walk(src, folder)) if (!STRAY.has(path.basename(rel))) files.set(slash(rel), fs.readFileSync(path.join(src, rel)));
   }
   const shared = path.join(src, '..', '_shared');
-  if (fs.existsSync(shared)) for (const rel of walk(shared)) if (!STRAY.has(path.basename(rel))) files.set(slash(path.join('shared', rel)), fs.readFileSync(path.join(shared, rel)));
+  if (!fs.existsSync(shared)) return files;
+  const all = new Map([...walk(shared)].filter((rel) => !STRAY.has(path.basename(rel))).map((rel) => [slash(rel), fs.readFileSync(path.join(shared, rel))]));
+  const reached = new Set([...all.keys()].filter((n) => !n.endsWith('.md')));
+  const queue = [...files.values()];
+  while (queue.length) for (const n of pointedAt(queue.pop().toString('utf8'), [...all.keys()])) if (!reached.has(n)) { reached.add(n); queue.push(all.get(n)); }
+  for (const [n, buf] of all) if (reached.has(n)) files.set(`shared/${n}`, buf);
   return files;
 }
 

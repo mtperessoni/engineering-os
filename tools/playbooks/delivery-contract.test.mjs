@@ -62,3 +62,14 @@ test('records go in one batch per owner stop and the run closes in one call (pla
   assert.match(decide, /at each owner stop[^\n]*one `node "\$EOS_CORE\/tools\/run-state\/ledger\.mjs" append <run> --batch` call/);
   assert.match(decide, /ledger\.mjs" close <run> done --final <file>`/);
 });
+
+test('a general "ok" never takes a write to a deployed environment, and the rule is stated once (plan 105)', () => {
+  const c = read('_shared', 'delivery-contract.md');
+  assert.match(c.slice(c.indexOf('## 5. Stops and sheets')), /\*\*An answer that names no item\*\*[^\n]*except these[^\n]*a write to a deployed environment/);
+  // Review of plan 105: `--hyper` names no item either, so it has the same exceptions.
+  assert.match(c, /`--hyper`: both sheets[^\n]*the same exceptions as an answer that names no item/);
+  assert.match(read('_shared', 'hyper.md'), /None of the three writes to a deployed environment in this mode/);
+  const sheets = read('_shared', 'sheets.md').split(/\r?\n/).find((l) => l.startsWith('- **An answer that names no item**')) ?? '';
+  assert.match(sheets, /`shared\/delivery-contract\.md` §5/);
+  assert.doesNotMatch(sheets, /takes each item's recommended option/);
+});
