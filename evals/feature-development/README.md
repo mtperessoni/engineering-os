@@ -2,7 +2,7 @@
 
 Read when: you change how feature-development (or ticket-tester's layout step) reads a design, plans, or routes a request, and want to compare the new text with the previous one. Results: [RESULTS.md](RESULTS.md).
 
-**Plan 099:** the playbook's references and assets these cases name were removed; the cases grade the old text until plan 100 reworks them against the lean `SKILL.md`.
+**Which cases fit the lean text (plan 099).** `plan-decisions/` was run on it by plan 105 ([RESULTS.md](RESULTS.md)). `plan-scope/` and `ship-verdict/` grade outcomes and still apply. `design-parity/` prompts name files the playbook no longer has (`assets/map-brief.md`, `references/tests.md`): rewrite them before a run.
 
 These are phase evals, cheaper than a whole run under `tools/eval/runner.mjs`: each case gives one phase's inputs to a subagent of the same type the playbook uses, and the two arms differ only in the playbook text the subagent reads. Fixtures are synthetic and hold no client data. Every `key.md` is for the grader only and never reaches an executor.
 

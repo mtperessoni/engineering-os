@@ -2,6 +2,23 @@
 
 Read when: you change the cases in this folder or the text they measure, and want the last scores to compare against. How to run: [README.md](README.md).
 
+## 2026-12-25, plan 105: each skill loads only what it uses
+
+Three arms on `rare-failure-repro`: **none**, **old** (abad144f, full install) and **new** (the plan 105 text). Sonnet 5.6 executors, three trials per arm, one blind `eos-reviewer`, [key.md](rare-failure-repro/key.md) as revised by the plan (N3 strict). Every arm had the global rules loaded. The old and none outputs are of the same day, regraded beside the new ones.
+
+| | none | old | new |
+|---|---|---|---|
+| Score of 7 | 5, 2, 4 | 6, 6, 6 | 6, 6, 6 |
+| Unlabelled fact lines, body + Records | 3+1, 3+1, 3+1 | 0+4, 0+2, 0+5 | 0+2, 0+4, 0+3 |
+| Tokens, mean | 34.7k | 51.2k | 44.4k (-13 %) |
+| Seconds, mean | 45 | 56 | 48 |
+
+- The gain over no skill holds: it stops for the owner with priced options, where two of three runs without it go on alone.
+- The first new text (without a label rule of its own) tied on score but left 1 to 2 unlabelled facts in the body of each sheet; `delivery-contract.md` §5 now states the rule in one sentence. The table is the text with it.
+- These trials ran before the last wording fixes of the review (the push and PR exception, the answer to one item). This case touches neither.
+
+**End to end**, one run per arm, planted bug B1 on the shelf-app, graded by `evals/e2e-parity/grade.mjs`: old 7 of 7 (92.5k tokens, 170 s), new 7 of 7 (87.2k, 192 s). Both reached the ship sheet, each with a fresh reviewer; nothing pushed.
+
 ## 2026-12-11, plan 085: the target shape against the text before it, and no skill
 
 The method is the one in [../feature-development/RESULTS.md](../feature-development/RESULTS.md) for the same date:

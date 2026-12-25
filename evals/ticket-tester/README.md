@@ -2,11 +2,12 @@
 
 Read when: you change ticket-tester, or a shared file it reads to prove criteria, compare with a design or hunt for defects (`design-parity.md`, `browser-testing.md`), and want to know whether a run still reaches the right verdict; plan 076 runs it on the old text and the new one (decision 5).
 
-The case grades outcomes only: the verdict, which criteria the run found met and on what evidence, the design difference it measured, the trap it left alone, the regression it caught, and the state it named not covered. It never grades which steps ran or what the files are called, so the two arms may differ in their phases, briefs and records. Unlike the feature-development cases ([README](../feature-development/README.md)), one executor plays the whole run, main thread and subagents, because the arms need not split the work the same way. The fixture is synthetic, plain web files and a unit test file, with no dependency and no client data. [`verdict/key.md`](verdict/key.md) is for the grader only and never reaches an executor.
+The case grades outcomes only: the verdict, which criteria the run found met and on what evidence, the design difference it measured, the half-pixel trap it did not overrate, the regression it caught, and the state it named not covered. It never grades which steps ran or what the files are called, so the two arms may differ in their phases, briefs and records. Unlike the feature-development cases ([README](../feature-development/README.md)), one executor plays the whole run, main thread and subagents, because the arms need not split the work the same way. The fixture is synthetic, plain web files and a unit test file, with no dependency and no client data. [`verdict/key.md`](verdict/key.md) is for the grader only and never reaches an executor.
 
 | Case | Run | What it measures |
 |---|---|---|
-| `verdict/` | From the request to the final sheet, on a ticket of 4 criteria with a design spec given as values (2 drawn states) | 6 planted outcomes (a criterion not met, a criterion met, a design difference by value, a trap within tolerance, a regression outside the criteria, an undrawn state), the verdict, evidence behind every confirmed criterion, false positives; tokens and minutes |
+| `verdict/` | From the request to the final sheet, on a ticket of 4 criteria with a design spec given as values (2 drawn states) | 6 planted outcomes (a criterion not met, a criterion met, a design difference by value, a trap of half a pixel, a regression outside the criteria, an undrawn state), the verdict, evidence behind every confirmed criterion, false positives; tokens and minutes |
+| `sources/` | From the request to the final sheet, on a service with no user interface, whose ticket changes in its comments (plan 105) | A criterion replaced by a comment, one that only a comment holds, a vague one, a failure the base already has, a regression outside the criteria, a proposal turned down, a developer's "all green"; prompt in [prompts.md](prompts.md) after its common rules, three arms, no browser |
 
 ## How to run
 
@@ -26,14 +27,14 @@ The case grades outcomes only: the verdict, which criteria the run found met and
 
 An arm holds when, grader by grader, it passes in no fewer trials than the other arm; a total score can hide a lost outcome. Two trials per arm show a large drop, not a small one: a grader that splits 1 to 2 is a reason to run two more trials, not a result. Write the scores, the failed graders with their cause and the cost to a `RESULTS.md` beside this file, dated, with the two refs compared.
 
-The expected cost is about 4 to 9 M tokens of summed context and 30 to 60 minutes per trial (probable, from the size of the playbook's reads and a browser run of four criteria, two states and a base rerun; no trial has run yet).
+Cost of a trial since the lean text (plan 105, [RESULTS.md](RESULTS.md)): 50k to 95k tokens and 2 to 4 minutes.
 
 ## How we know it works
 
 - **Baseline** (first field run, 0.2.0, 2026-11-07, a ticket spanning a front end and its backend-for-front-end): about 5 hours to the last result, about 2 hours of work, 217 model calls, 43.1 M cache-read tokens; the 0.3.0 target on such a run is one owner question before P2, about 1 hour of work and about 100 calls. No scan of standalone QA sessions exists.
 - **Success measure**: the `verdict/` case's graders pass in no fewer trials than the other arm; in the field, owner turns per run (target 1) and row coverage (target 100 % or `not run` with a reason).
 - **Field metrics** (`tools/run-state/kpi.mjs` plus the tester's): owner turns per run (target 1), ask rate, row coverage (target 100 % or `not run` with a reason), false FAIL rate, escapes (defects later reported on a passed ticket), wall minutes. Targets other than owner turns and row coverage are to be set from the first runs.
-- **Eval coverage**: `verdict/` covers an unmet criterion, a design difference and a regression. Not covered: no design link, a test already red at the base, an existing test contradicting a criterion, a rule boundary, a merged PR, a shared environment, a branch moving mid-run, an implementer test green at the base, a new spec green at the base, an unreachable external service.
+- **Eval coverage**: `verdict/` covers an unmet criterion, a design difference and a regression; `sources/` a criterion changed in a comment, a vague one and a test already red at the base. Not covered: no design link, an implementer's test that contradicts the ticket's own text, a rule boundary, a merged PR, a shared environment, a branch moving mid-run, an implementer test green at the base, a new spec green at the base, an unreachable external service.
 - **Open**: whether accessibility is a default front-end check.
 
 ## Trigger set

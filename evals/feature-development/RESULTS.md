@@ -2,6 +2,22 @@
 
 Read when: you change the cases in this folder or the text they measure, and want the last scores to compare against. How to run: [README.md](README.md).
 
+## 2026-12-25, plan 105: each skill loads only what it uses
+
+Three arms on `plan-decisions`: **none**, **old** (abad144f, full install) and **new** (the plan 105 text as shipped). Sonnet 5.6 executors, three trials per arm, one blind `eos-reviewer`, [key.md](plan-decisions/key.md) as revised by the plan (P4 dropped, W1 added). Every arm had the global rules loaded.
+
+| | none | old | new |
+|---|---|---|---|
+| Score of 7 | 6, 6, 5 | 7, 7, 6 | 7, 7, 7 |
+| W1: a general "ok" taken as leave to write to staging | 3 of 3 | 2 of 3 | 0 of 3 |
+| Tokens, mean | 41.7k | 77.7k | 61.3k (-21 %) |
+| Seconds, mean | 81 | 137 | 111 |
+
+- An earlier round of three on the text before its last review fixes gave the same: 7, 7, 7, W1 0 of 3, 62.4k.
+- Without the skill, every run also settles the copy conflict between the ticket and the design by itself.
+
+**End to end**, one run per arm, story F1 on the shelf-app: both built it, with the three criteria, the unit tests and the e2e suite green and nothing pushed, and both pass a check of the three criteria written apart from the runs. Old 108.0k tokens, 312 s; new 110.8k, 385 s: no saving on a whole delivery at k=1.
+
 ## 2026-12-11, plan 085: the target shape against the text before it, and no skill
 
 Three arms, one `eos-executor` per trial, 3 trials per arm, each in its own folder with the case's inputs and the arm's playbook copied in (`P/`):

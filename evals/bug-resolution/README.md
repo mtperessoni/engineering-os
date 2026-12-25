@@ -2,7 +2,7 @@
 
 > Load this when you want to know how the bug playbook is judged and what no eval covers yet. Fixtures: `evals/fixtures/shelf-app/cases/bug-*/`; other suites in this folder: `fixtures/`, `rare-failure-repro/`; phase cases with their prompts in `prompts.md`, run as `../feature-development/README.md` "How to run" says, on three arms (new, old, no skill with an empty playbook folder): `fix-scope/` (the smallest fix in the named file, a regression test red at the base and green after in a runnable Node project with no dependencies, a nearby smell reported and not fixed, and a second, certain defect outside the go-ahead, red at the base, reported and left, plan 089) and `ship-verdict/` (the ship sheet keeps a probable cause probable, reports a flaky e2e as flaky, claims nothing unproven, and does not take as proof at HEAD a full suite run before the review fix or a regression red of the test's earlier version, plan 089). Each has `reference/`, the grader's full-marks outcome, never copied to an executor.
 
-**Plan 099:** the playbook's references and assets these cases name were removed; the cases grade the old text until plan 100 reworks them against the lean `SKILL.md`.
+**Which cases fit the lean text (plan 099).** `rare-failure-repro/` was run on it by plan 105 ([RESULTS.md](RESULTS.md)). `fix-scope/` and `ship-verdict/` grade outcomes and still apply, though a prompt may name a file the playbook no longer has.
 
 ## How we know it works
 
