@@ -104,7 +104,7 @@ A test bench misses what a maintainer would refuse: in one study, maintainers' y
 
 ## 7. What the tools do not do yet
 
-`tools/eval/three-arm.mjs` runs the three arms on past tickets, grades them and compares them case by case. Not built: a rerun of a case after a veto, a reader for unreported defects, and ticket-tester cases. Its first audit ended with no answer on quality (`changes/106-three-arm-audit/plan.md`, "Outcome"): before a full round, pilot a case on which a skill does stop for the owner.
+`tools/eval/three-arm.mjs` runs the three arms on past tickets, grades them and compares them case by case. Not built: a rerun of a case after a veto, a reader for unreported defects, and ticket-tester cases. Before a full round, pilot a case on which a skill does stop for the owner: a stop taken for the end of a trial makes the round worthless.
 
 ## Sources
 
