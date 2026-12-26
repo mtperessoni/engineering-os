@@ -2,7 +2,7 @@
 // branch `eos-artifacts` of the repository, one per repository, checked out once per clone at <git common dir>/eos-artifacts/
 // (a linked worktree every worktree of the clone shares, so the project's own tree never sees it).
 // `sync` is the branch's one writer: it stages only the run's folder and its subject's logs/, leaves binaries and text over
-// 100 KB on the machine, refuses a secret (gitleaks when on PATH, plus the redaction shapes of run contract §4a), commits
+// 100 KB on the machine, refuses a secret (gitleaks when on PATH, plus the shapes of playbooks/_shared/redaction.md), commits
 // through a message file, `git pull --no-rebase`, and pushes ONLY with --push. A conflict stops and is reported.
 // Usage: node sync.mjs init [--cwd <dir>]
 //        node sync.mjs sync <run folder> [--push [--push-all]] [--remote origin]   (--push-all: also the other runs committed here without a push)
@@ -101,7 +101,7 @@ export function init({ cwd = process.cwd(), remote = 'origin' } = {}) {
   return { worktree, created: true, fromRemote };
 }
 
-// --- redaction (run contract §4a, Secrets) ------------------------------------------------------------------------------
+// --- redaction ------------------------------------------------------------------------------
 const NAMED = /\b[\w.-]*(?:token|secret|passw(?:or)?d|passwd|pwd|api[_-]?key|key)[\w.-]*["']?\s*[:=]\s*["']?([^\s"',;<>{}()[\]]{8,})/gi;
 const SHAPES = [
   ['private-key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
@@ -250,7 +250,7 @@ export function sync({ run, push = false, pushAll = false, remote = 'origin', gi
     if (files.length) found.push(...gitleaks(files));
     if (found.length) {
       const shown = found.slice(0, 8).map((h) => `${h.file}:${h.line} ${h.kind}`).join('; ');
-      throw new SyncStop(`refused: ${found.length} possible secret(s) in ${new Set(found.map((h) => h.file)).size} file(s), nothing staged (${shown}${found.length > 8 ? '; ...' : ''}). Redact them (run contract §4a), then sync again.`);
+      throw new SyncStop(`refused: ${found.length} possible secret(s) in ${new Set(found.map((h) => h.file)).size} file(s), nothing staged (${shown}${found.length > 8 ? '; ...' : ''}). Redact them, then sync again.`);
     }
 
     let committed = false;

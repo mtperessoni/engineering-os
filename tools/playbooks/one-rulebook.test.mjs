@@ -3,7 +3,7 @@
 // 1. M-13 (`tools/doc-audit/check.mjs`, `dup-sentence`): no normalised sentence of 60+ characters in two files of the scope.
 // 2. RULES: a rule restated in other words, found by a fingerprint of its wording, outside its canonical file (its
 //    wording test went in plan 076 slice 7; the list still names the rule ids a KEEP entry may cite).
-// An ID citation (`[R-AGT-02]`, `contract §4b`) matches neither. A restatement kept on purpose is in KEEP, with its reason.
+// An ID citation (`[R-AGT-02]`, `working-defaults §3`) matches neither. A restatement kept on purpose is in KEEP, with its reason.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,8 +27,8 @@ export const SCOPE = [
 
 // Each rule restated in other words: its fingerprint, and the file or files it lives in.
 export const RULES = [
-  { id: 'ceiling', rule: 'subagent ceiling, as a count ([R-AGT-02], contract §4b)', re: /\b60 calls by (?:your|its) (?:own )?count\b|\breach 60 calls\b/i,
-    canonical: ['docs/standards/working-defaults.md', 'playbooks/_shared/run-contract.md'] },
+  { id: 'ceiling', rule: 'subagent ceiling, as a count ([R-AGT-02])', re: /\b60 calls by (?:your|its) (?:own )?count\b|\breach 60 calls\b/i,
+    canonical: ['docs/standards/working-defaults.md'] },
   { id: 'no-new-red', rule: 'a changed regression test needs no new red only when no executed line changes', re: /changes? no executed line/i,
     canonical: ['playbooks/bug-resolution/assets/fix-brief.md'] },
   { id: 'main-checkout-recheck', rule: 'main checkouts snapshot (E-S5) and its recheck at each hand-back', re: /main checkouts?[^.]{0,40}\b(?:as (?:recorded )?in|against) E-S5|recheck(?:ed)? (?:each|the) main checkouts?/i,

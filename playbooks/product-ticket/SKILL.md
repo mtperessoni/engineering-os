@@ -17,7 +17,7 @@ metadata:
 
 # product-ticket
 
-**Goal.** One ticket, published in the bound tracker on the owner's yes or handed back as a draft, that `feature-development`, `bug-resolution` and `ticket-tester` act on without exploring: its sections under the headings they read, its pointers verified at the commit it is stamped with. Short and exact rather than complete-looking, because every invented fact becomes a wrong lead someone must undo.
+**Goal.** One ticket, published in the bound tracker on the owner's yes or handed back as a draft, that `feature-development`, `bug-resolution` and `ticket-tester` act on without exploring: fixed sections, its pointers verified at the commit it is stamped with. Short and exact rather than complete-looking, because every invented fact becomes a wrong lead someone must undo.
 
 ## Done when
 
@@ -35,7 +35,6 @@ metadata:
 
 - Counted by eye, the body ran over its word budget: count with `check.mjs words`. (plan 054)
 - A suspected cause looks certain from the code, but nothing was reproduced: it goes under `## Hypotheses (unverified)`. A file the ticket asks to create reads as a broken pointer unless it says `(new, to create)`. (plan 054)
-- `ticket-tester` parses the `AC-n` grammar literally, so a reworded line is lost to it. (plan 054)
 - A tracker connector can lose Markdown on create or create a label it does not know: the read-back catches the first; use existing labels for the second. (plan 054)
 - A translated error message no longer matches the logs: verbatim error text and observed values keep their language, in quotes. (plan 054)
 - A consumer reading through a connector cannot open media: every evidence link keeps its one-line caption, nothing that belongs in the body goes in a comment, and nothing is attached unless the owner gave the file. (plan 054)
@@ -49,7 +48,7 @@ It ignores `--hyper` (`shared/hyper.md` §1).
 
 ## Order
 
-Verify before you draft, and publish only after the quality gate and the owner's yes: Dedup, Recon and Clarify come before the Draft because every consumer acts on what the draft states, and the gate and the yes come before Publish because a published ticket reaches other people.
+Dedup, Recon and Clarify come before the Draft, because every consumer acts on what it states; the quality gate comes before the sheet.
 - The tracker is the `tracker` binding (in `<project_file>`, which `node "$EOS_CORE/tools/which-lite.mjs"` prints). None bound, or "no tracker": draft only, no Dedup and no Publish, and the sheet is the hand-back.
 - Publish with the context's own account ([R-ACCT-01]): one Markdown body with the fixed H2 sections plus the native fields the tracker reference maps; then the run note, with the new ticket key as subject: `node "$EOS_CORE/tools/run-log/log.mjs" note --result ok --subject <ticket key> --title "<ticket title>"`.
 

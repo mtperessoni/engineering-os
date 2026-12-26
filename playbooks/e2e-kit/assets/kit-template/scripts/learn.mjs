@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// `npm run learn -- --area <tag> --kind <kind> --fact "<text>" --proof "<proof line>"`: the first time a run learns a fact
-// of the environment, it is written here, before the fact is used again (plan 079 B5). It appends one fact line and its
-// proof line to `areas/<tag>.md` of the kit tree this script lives in (a run's kit worktree) and commits that one file.
+// `npm run learn -- --area <tag> --kind <kind> --fact "<text>" --proof "<proof line>"`: a harvest, or a kit retro
+// the owner asked for, writes one fact of the environment here (plan 079 B5). It appends one fact line and its
+// proof line to `areas/<tag>.md` of the kit tree this script lives in (its own kit worktree) and commits that one file.
 //  - It refuses a fact with no proof line (`proved: <date> <run|harvest> by <spec or command>` or `observed: <date> <run>`),
 //    an area that has no file, an unknown kind, or a fact that is not one line.
 //  - It never rewrites a line that exists: the fact goes in at the end of its section.

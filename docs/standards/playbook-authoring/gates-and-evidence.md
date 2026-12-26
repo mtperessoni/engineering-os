@@ -1,6 +1,6 @@
 # Gates and evidence
 
-> Load this when you place a gate, choose its type, decide what evidence proves it and what enforces it, or word a claim in a report. What a playbook states at all is [outcome-contract.md](outcome-contract.md); what happens after a failed gate is in [branching-and-exceptions.md](branching-and-exceptions.md). At run time the run contract and its tools execute gates: [`playbooks/_shared/run-contract.md`](../../../playbooks/_shared/run-contract.md), `tools/run-state/ledger.mjs` (the record schema, canonical) and `checks.mjs` (the record checks). The delivery playbooks keep no tool gate (plan 099).
+> Load this when you place a gate, choose its type, decide what evidence proves it and what enforces it, or word a claim in a report. What a playbook states at all is [outcome-contract.md](outcome-contract.md); what happens after a failed gate is in [branching-and-exceptions.md](branching-and-exceptions.md). At run time the run's contract ([delivery](../../../playbooks/_shared/delivery-contract.md), [review](../../../playbooks/_shared/review-contract.md)) and its tools execute gates: `tools/run-state/ledger.mjs` (the record schema, canonical) and `checks.mjs` (the record checks). The delivery playbooks keep no tool gate (plan 099).
 
 ## Contents
 
@@ -8,7 +8,7 @@
 
 ## 1. Gates
 
-A **gate** is a transition something later depends on: an owner decision, or an outcome a tool can check. Anything else is the model's own check and is not recorded as a gate. A playbook names each gate once, in its contract (Done when or Stops), with its type, what passes it and what refuses it; a reference writes it in the form `playbooks/_shared/gates.md` §5 states (the outcome, the check that grades it, what a fail does). Gate IDs: `G<n>` or `G-<NAME>` for playbook gates; `G-SCOPE`, `G-SLICE`, `G-DOD` for the standard gates (§3).
+A **gate** is a transition something later depends on: an owner decision, or an outcome a tool can check. Anything else is the model's own check and is not recorded as a gate. A playbook names each gate once, in its contract (Done when or Stops), with its type, what passes it and what refuses it; a reference states the outcome, the check that grades it and what a fail does. Gate IDs: `G<n>` or `G-<NAME>` for playbook gates; `G-SCOPE`, `G-SLICE`, `G-DOD` for the standard gates (§3).
 
 ## 2. Gate types
 
@@ -31,10 +31,10 @@ A **gate** is a transition something later depends on: an owner decision, or an 
 | Gate | Type | Where | Pass when |
 |---|---|---|---|
 | `G-SCOPE` | human | Before the first repository edit or subagent dispatch; a read-only investigation the request asked for does not count ([R-SCOPE-01]). When investigation comes first and edits nothing, its items join the go-ahead sheet (GP-06). Omitted only by a playbook that never edits or dispatches | The owner approved: goal, out of scope, the depth proposed and why, estimate, every outward action planned (each still passes only in its acting session, GT-03), and any default proposed for a missing input |
-| `G-SLICE` | human | End of each slice, when there is more than one | The owner said to continue or re-scoped, after the progress line ([R-PROG-01], [run-contract §6](../../../playbooks/_shared/run-contract.md#6-progress-line)) |
-| `G-DOD` | evidence | Optional at Finish (older runs carry it); no longer required | Every Done when item of the playbook has its evidence, and the run-hygiene items of [`playbooks/_shared/dod.md` §2](../../../playbooks/_shared/dod.md#2-done-and-hygiene) hold |
+| `G-SLICE` | human | End of each slice, when there is more than one | The owner said to continue or re-scoped, after the progress line ([R-PROG-01], [working-defaults §1](../working-defaults.md#1-sizes-slices-and-progress)) |
+| `G-DOD` | evidence | Optional at Finish (older runs carry it); no longer required | Every Done when item of the playbook has its evidence, and the run-hygiene rows H-1 to H-5 that `ledger.mjs validate` prints hold |
 
-A Finish needs no `G-DOD` or `G-LEARN` gate line: [`playbooks/_shared/dod.md`](../../../playbooks/_shared/dod.md) holds the Finish and `ledger.mjs close` writes the closing line and validates; the run note's candidate ([R-LEARN-01]) is written after it, and a run writes no lesson.
+A Finish needs no `G-DOD` or `G-LEARN` gate line: `ledger.mjs close` writes the final message, the closing line and the run note with its candidate ([R-LEARN-01]), and validates; a run writes no lesson.
 
 ## 4. Where to place gates
 
@@ -49,7 +49,7 @@ A Finish needs no `G-DOD` or `G-LEARN` gate line: [`playbooks/_shared/dod.md`](.
 
 ## 5. Evidence
 
-The record schema is `ledger.mjs`'s; the artifact sits under the run folder's `evidence/` or `verification/` ([run contract §4](../../../playbooks/_shared/run-contract.md#4-run-state)).
+The record schema is `ledger.mjs`'s; the artifact sits under the run folder's `evidence/` or `verification/` (`tools/run-state/layout.mjs`).
 
 | ID | Rule |
 |---|---|

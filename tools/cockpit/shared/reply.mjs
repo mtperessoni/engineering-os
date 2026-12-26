@@ -57,8 +57,8 @@ export function gateRunOf(s, runs = []) {
     .filter(Boolean).sort((a, b) => (Date.parse(b.waiting.since ?? '') || 0) - (Date.parse(a.waiting.since ?? '') || 0))[0] ?? null;
 }
 
-/** The decisions to pick from (plan 023 slice 6): a linked run's structured ask at its waiting gate first (run
- *  contract §4), else the session's numbered prose. runs: the snapshot's runs. */
+/** The decisions to pick from (plan 023 slice 6): a linked run's structured ask at its waiting gate first,
+ *  else the session's numbered prose. runs: the snapshot's runs. */
 export function decisionsOf(s, runs = []) {
   const items = gateRunOf(s, runs)?.waiting.ask?.items;
   if (!items?.length) return sheetChoices(s?.ask);

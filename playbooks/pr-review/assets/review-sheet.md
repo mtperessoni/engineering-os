@@ -35,15 +35,15 @@ Drafted bodies (English; each rendered to ship/ and passed the render check)
 - Summary (ship/summary.md): {full text, with findings outside the diff and the questions; it cites, never repeats, a point an open thread holds, and gives the corrected cause when the thread's is wrong; with base drift, the update request as its own line}
 - Verdict body (ship/verdict.md): {full text; for request changes | none}
 - {Only with item 3a} Dismissal message (ship/withdraw.md): {full text}
-- Ticket comment (ship/ticket-comment.md): {at most 10 lines | none}
+- {Only when the project's conventions say the team comments} Ticket comment (ship/ticket-comment.md): {at most 10 lines}
 
 Choices (A yes, B yes with your edits, C no; recommended answer marked with one line of why)
 1.{n} Post inline comment C{n} as drafted. Recommended: {A | C}, because {one clause}.
 1.* Group line: 1.1 to 1.{n} A as drafted.
 2. Post the summary comment as drafted. Recommended: {A | C}, because {one clause}.
 3. Submit the verdict: {approve | request changes, with ship/verdict.md}. | {Your earlier review differs} 3a Withdraw your earlier {approval | request}{, with ship/withdraw.md}. 3b Submit the verdict; runs only after 3a ran and its read-back matched. | {Held by a declared stub} 3.1 Comment only: the summary asks the blocking question about {the outside dependency}. Recommended: A. 3.2 Request changes. Recommended: C. | Not offered: {post-merge | comment only | you are the author | already {state}}.
-4. {Only with a tracker bound and something the ticket needs} Comment on the ticket as drafted.
+4. {Only with a tracker bound and something the ticket needs} Comment on the ticket: {what it would say, in one line}. An A shows you the full body before it posts.
 5. {Only with base drift} Ask the author to update the branch from {pr_base} before merge: A keep the update line in the summary, C drop it.
 6. Next (not outward): {post-merge: 1 open a follow-up for {id}, 2 nothing more | follow-up: 1 review again when the author pushes | close the run without posting}. Recommended: {number}.
 
-Answer like "1.* A 2A 3C 6.1" (with 3a and 3b, answer each: "3a A 3b A"), with these item numbers; the summary to the owner keeps them. A B re-renders that body, shows it again and waits for a new yes. A C is not posted and goes to the report's Not done. An unanswered item blocks only itself. Nothing outward runs before your answer to each item; a stated condition only pre-fills it.
+Answer like "1.* A 2A 3C 6.1" (with 3a and 3b, answer each: "3a A 3b A"), with these item numbers; the summary to the owner keeps them. A B re-renders that body, shows it again and waits for a new yes. A C is not posted and goes to Next. An unanswered item blocks only itself. Nothing outward runs before your answer to each item; a stated condition only pre-fills it.

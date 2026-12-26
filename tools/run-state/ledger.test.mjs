@@ -1,4 +1,4 @@
-// Offline tests for tools/run-state/ledger.mjs (run contract §4): append, has, validate, and the real state.yaml template.
+// Offline tests for tools/run-state/ledger.mjs: append, has, validate, and the real state.yaml template.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -478,7 +478,7 @@ test('plan 073: validate warns on evidence ids nothing cites once the final mess
   assert.equal(r.status, 0, 'a warning never fails validate');
   assert.match(r.stdout, /uncited evidence: E-S2\b/);
   assert.doesNotMatch(r.stdout, /E-S1\b/);
-  // the append that closes the run prints it too: no separate validate follows an append (run contract §4)
+  // the append that closes the run prints it too: no separate validate follows an append
   append(run, 'evidence', { id: 'E-S10', claim: 'c', status: 'confirmed', artifact: 'digest: z' });
   r = cli('append', run, 'step', JSON.stringify({ step: 'END', result: 'done' }));
   assert.equal(r.status, 0);
@@ -1004,7 +1004,7 @@ test('append without a state.yaml writes no state, and a state.yaml it cannot pa
   assert.equal(lines(run).length, 1);
 });
 
-// Complete and current artifacts (run contract §4): a 2026-11-07 run passed validate while evidence/final.md cited a
+// Complete and current artifacts: a 2026-11-07 run passed validate while evidence/final.md cited a
 // verification/ac-matrix.md that was never written, and its state and handoff lagged the ledger by an hour.
 const write = (run, rel, text) => { fs.mkdirSync(path.dirname(path.join(run, rel)), { recursive: true }); fs.writeFileSync(path.join(run, rel), text); };
 

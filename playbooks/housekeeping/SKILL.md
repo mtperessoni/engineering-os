@@ -28,9 +28,9 @@ metadata:
 ## Hard limits
 
 - Nothing under [Protected](#protected-never-a-candidate) is deleted or moved, because it is the record of work, a backup, a repository or a live session's state (prose only; prune.mjs and compress.mjs select only their classes).
-- Nothing is deleted without the owner's yes on its item, and no item is widened after the answer, because a deletion cannot be undone ([R-SCOPE-01]; prose only: the apply tools act on a map the model wrote).
+- Nothing is deleted without the owner's yes on its item, and no item is widened after the answer, because a deletion cannot be undone ([R-SCOPE-01]; prose only: the apply tools cannot see the owner's answer).
 - No deletion before a snapshot newer than the map, because this run is the Vault's only backup: no hook or schedule makes one, by the owner's choice. `prune.mjs apply` refuses (exit 1) without it, for C4, C6 and C8 to C10; the hand deletes of C2 hold it by prose only. The snapshot leaves out the temp folder and regenerable output (C4, C6, C10), so their deletion has no copy, by design.
-- Each entry is deleted from the saved map, never from a fresh glob, because the owner answered what the sheet showed; `prune.mjs apply --classes <the classes the owner answered yes to>` acts only on the named classes of the saved map (the C4 and C6 classes scratchpad, mcp and evaldir are acted on only when named). `prune.mjs apply` (C4, C6, C8 to C10) rechecks each entry against a fresh scan taken just before the deletions (the scratchpad liveness check included) and `compress.mjs apply` (C7) rechecks its classes: an entry that changed since the scan is skipped; C2 by prose only.
+- Each entry is deleted from the saved map, never from a fresh glob, because the owner answered what the sheet showed; `prune.mjs apply --classes <the classes the owner answered yes to>` and `compress.mjs apply` recheck each entry and skip one that changed since the scan; C2 by prose only.
 - No backup or Vault file is copied, uploaded or pushed off this machine, a synced folder included, because the Vault holds client records ([R-OUT-01]; prose only).
 - A file something holds is skipped and reported, never freed by stopping its holder (the canonical line is alert-resolution's Hard limits; [R-OPS-01]).
 
@@ -39,7 +39,6 @@ metadata:
 - A transcript with no digest is not a candidate: the digest is the work's only record once the transcript goes. The sheet proposes `node "$EOS_CORE/tools/run-log/log.mjs" backfill`, and the transcript becomes a candidate on the next run. (plan 022)
 - The retention is never under `LIMITS.tokenDays` (`tools/cockpit/limits.mjs`): the cockpit reads transcripts for that many days to chart token use. (plan 022)
 - The digest check reads `<Vault>/local/run-log-cursor.json`, keyed by the path as `cursorKey` in `tools/run-log/log.mjs` normalizes it (absolute, lower-cased where the file system ignores case); a file is digested when its mark is at least its mtime. (plan 022)
-- Compressing what is then deleted gains nothing: scan prune's classes before compress's and apply compress last. (plan 039)
 - After a run closes, only the next run of its ticket and the audits read it, and none reads raw output, which is why C8 to C10 may take a closed run's leftovers. (plan 039)
 
 ## Stops
@@ -54,14 +53,13 @@ It keeps no run folder: the maps live in the session scratchpad and the sheet in
 The order carries the proof, so it holds:
 
 1. **Map (read-only).** For C2 list the folders whose working directory no longer exists, with count, size and oldest date, into `<scratchpad>/housekeeping-map.json`. Run `prune.mjs scan --out <scratchpad>/prune-map.json` (it lists C4, C6 and C8 to C10), then `compress.mjs scan --out <scratchpad>/compress-map.json`. Scans write to files ([R-OPS-02]).
-2. **Snapshot and health.** `backup.mjs run`, after the maps. Report the snapshot (files, size, destination, how many kept), whether the destination shares the Vault's disk, the size of the Vault and `projects/`, and the last lines of `local/run-log-errors.log`: information, not a cleanup item.
+2. **Snapshot and health.** `backup.mjs run`, after the maps. The sheet says where the snapshot is and whether that is the Vault's own disk.
 3. **Sheet.** One numbered item per class that has anything (what, count, size, oldest, the proof, what is lost), the retention (C5) as its own item, **Inside the Vault** (C6, one folder per line), **Other**, then **Protected (not touched)** with the Vault's health. The sheet says deletion is permanent.
-4. **Clean** the answered items: C2 by hand from the saved map, each folder rechecked against its class just before; C5 edits only `cleanupPeriodDays`; C4, C6 and C8 to C10 with `prune.mjs apply --map <scratchpad>/prune-map.json --classes <the classes the owner answered yes to>` (C4 scratchpad and mcp, C6 evaldir and tmp, C8 raw and scratch, C9 merged, C10 evals), the saved map left as scanned; C7 last, with `compress.mjs apply --map <scratchpad>/compress-map.json`.
+4. **Clean** the answered items: C2 by hand from the saved map, each folder rechecked against its class just before; C5 edits only `cleanupPeriodDays`; C4, C6 and C8 to C10 with `prune.mjs apply --map <scratchpad>/prune-map.json --classes <the classes the owner answered yes to>` (C4 scratchpad and mcp, C6 evaldir and tmp, C8 raw and scratch, C9 merged, C10 evals), the saved map left as scanned; C7 last, because compressing what is then deleted gains nothing (plan 039), with `compress.mjs apply --map <scratchpad>/compress-map.json`.
 5. **Report** as Done when says.
 
 ## Know-how
 
-- A class is deleted only after the owner answers its sheet item in this session ([R-OUT-01](../../rules/core.md) for anything outward); no gate file is read.
 - The tools' headers hold their classes, thresholds and undo: read `tools/housekeeping/prune.mjs` or `tools/housekeeping/compress.mjs` when a class's condition is in question.
 
 ## Protected: never a candidate
@@ -80,11 +78,9 @@ Compressing in place (C7) is not a deletion, so the record of work and the backu
 
 | # | Candidate | Safe only when | What the owner loses |
 |---|---|---|---|
-| C1 | Dropped (plan 104): session transcripts are left to the harness's own retention, C5 | | |
 | C2 | Folders in `~/.claude/projects/` whose working directory no longer exists, only those | every transcript in it is digested and not live; age does not matter | nothing the cockpit reads |
-| C3 | Dropped (plan 104): rewind checkpoints are left to C5 | | |
 | C4 | Old session scratchpads under the temp folder's `claude/`, and the browser tool's output folders `<temp>/eos/mcp/<pid>/` (snapshots of signed-in pages and request lists) | older than 7 days (an `eos/mcp` folder: older than 1 day and its PID not alive), and no live process uses them: prune.mjs's `scratchpad` and `mcp` classes | nothing |
-| C5 | The harness's own retention, `cleanupPeriodDays` in `~/.claude/settings.json` | proposed as a setting change, never a deletion: the value is at least the retention above | `/resume` of a session older than the retention, from then on, automatically |
+| C5 | The harness's own retention, `cleanupPeriodDays` in `~/.claude/settings.json` | proposed as a setting change, never a deletion: the value is never under `LIMITS.tokenDays` | `/resume` of a session older than the retention, from then on, automatically |
 | C6 | Vault leftovers that serve no record: eval workspaces and snapshots under `metrics/evals/<suite>/<folder>/`, and `*.tmp` files left by a dead process | a folder: older than 30 days **and** cited by nothing (a search of Core's `changes/`, `docs/`, `playbooks/` and of the Vault for its path or name finds no hit): prune.mjs's `evaldir` class; a `.tmp`: its `tmp` class | the raw eval output; the plan's own write-up keeps the result |
 | C7 | Cold files compressed in place by the file system: transcripts, file history, closed run folders, `metrics/evals/`, backup snapshots | `compress.mjs scan` chooses them; never a run's `state.yaml` or `ledger.jsonl`; the tool proves each file's sha256 unchanged | nothing: same bytes for every reader, `/resume` included |
 | C8 | A closed run's raw output and scratch under `evidence/` and `work/` | prune.mjs's `raw` and `scratch` classes (a cited raw output is reduced in place, so the citation resolves) | the raw output; the run's records, reasoning and proofs stay |

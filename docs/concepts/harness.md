@@ -29,7 +29,7 @@ An agent that reads everything before it starts wastes context and gets worse at
 | L3 | A playbook's reference files | Only when a step names them |
 | L4 | Knowledge entries, decisions, research | Only when a step asks a question they answer |
 
-L4 is reached by plain-text search of an index, never by browsing folders, and a few entries are opened per question. The budgets and the selection protocol are in [context-loading](../architecture/context-loading.md). Run state is written to disk, so a long run survives a compaction or a new session ([run contract §4](../../playbooks/_shared/run-contract.md)).
+L4 is reached by plain-text search of an index, never by browsing folders, and a few entries are opened per question. The budgets and the selection protocol are in [context-loading](../architecture/context-loading.md). Run state is written to disk, so a long run survives a compaction or a new session ([resume](../../playbooks/_shared/resume.md)).
 
 ## Guards that make rules mechanical
 

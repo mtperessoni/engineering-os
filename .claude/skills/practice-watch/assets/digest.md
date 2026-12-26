@@ -12,9 +12,9 @@ Period: {date of the previous digest, or "first digest"} to {today}. Sources rea
 
 ### Anthropic
 
-| Finding | Source (URL, date) | Label | Model or product | Against our standards |
-|---|---|---|---|---|
-| {what is recommended} | {primary URL}, {yyyy-mm-dd} | confirmed | {model or harness version} | {agrees / new / contradicts}: {file §} |
+| ID | Finding | Source (URL, date) | Label | Model or product | Against our standards |
+|---|---|---|---|---|---|
+| {A1} | {what is recommended} | {primary URL}, {yyyy-mm-dd} | confirmed | {model or harness version} | {agrees / new / contradicts}: {file §} |
 
 ### OpenAI
 

@@ -81,7 +81,6 @@ test('e2e-kit: the G-KIT sheet comes before any write, and the Kit retro keeps i
   const modes = fs.readFileSync(path.join(CORE, 'playbooks', 'e2e-kit', 'references', 'modes.md'), 'utf8');
   assert.ok(modes.indexOf('**G-KIT sheet**') >= 0 && modes.indexOf('**G-KIT sheet**') < modes.indexOf('**Scaffold**'));
   assert.ok(fs.existsSync(path.join(CORE, 'playbooks', 'e2e-kit', 'references', 'retro.md')));
-  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'dod.md'), 'utf8'), /e2e-kit\/references\/retro\.md/);
 });
 
 test('product-ticket: the gate has a reader that is not the author, and the redraft loop has a cap', T, () => {

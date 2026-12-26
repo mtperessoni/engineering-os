@@ -80,7 +80,6 @@ export const CHECKS = [
   { id: 'pointer', audit: 'skill bundle', severity: 'error', pass: 'every references/, assets/ and _shared/ file is named by a pointer, every pointer names a file, and a reference is pointed to from SKILL.md' },
   { id: 'read-when', audit: 'skill bundle', severity: 'warn', pass: 'every reference and shared .md says when to read it in its first lines, and every SKILL.md line that points to a reference says when (warnings: wording; the pointer check holds that each file is named, plan 076)' },
   { id: 's0-load', audit: 'LC-03', severity: 'info', pass: 'the start load (SKILL.md, the Know-how reads whose condition names a start, a `## S0` section\'s paths) is reported in words with its bytes/4 token estimate, and the reads a tool or step triggers as a separate figure (tools/playbooks/start-reads.json); for every playbook, info, warns when the estimate is above the cap (default 6,000 tokens, context-loading §1); a size, never a failure' },
-  { id: 'contract-ref', audit: 'LC-14', severity: 'error', pass: 'every run-contract section cited as "contract §n" (or a bare §n inside the contract) is a heading of run-contract.md or of a shared file whose "Part of the run contract:" line declares it' },
   { id: 'dup-sentence', audit: 'M-13', severity: 'warn', pass: 'no normalised sentence of 60+ characters appears in two files, unless one occurrence links the other (R-SSOT-01)' },
   { id: 'adr-status', audit: 'M-16', severity: 'error', pass: 'every ADR has a valid Status line and an index row; no index row calls a proposed ADR canonical, accepted or decided (warn)' },
   { id: 'stale-enforced', audit: 'M-15', severity: 'warn', pass: 'an "enforced now" section names no `eos <command>` while Core has no eos tool' },
@@ -440,53 +439,6 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
       const fr = rel(root, path.join(sd, f));
       if (f !== 'INDEX.md' && !ptrs.some((ptr) => pointerRe(ptr.p).test(f) && path.resolve(ptr.from) !== path.join(sd, f))) add('pointer', fr, 1, 'error', 'orphan: no playbook or shared file names it');
       if (f.endsWith('.md') && !readWhen(path.join(sd, f))) add('read-when', fr, 1, 'warn', 'no "Read when ..." line in the first lines');
-    }
-  }
-
-  // Run-contract sections: the core plus the shared files that declare "Part of the run contract: §n, ...".
-  for (const sd of sharedDirs) {
-    const core = path.join(sd, 'run-contract.md');
-    if (!exists(core)) continue;
-    const read = (abs) => fs.readFileSync(abs, 'utf8').replace(/\r\n/g, '\n');
-    const heads = (text) => new Set([...text.matchAll(/^#{2,3} (\d+[a-z]?)\. /gm)].map((m) => m[1]));
-    const coreHeads = heads(read(core));
-    const sections = new Map([...coreHeads].map((n) => [n, 'run-contract.md']));
-    const contractFiles = new Set([core]);
-    for (const f of fs.readdirSync(sd).filter((x) => x.endsWith('.md') && x !== 'run-contract.md')) {
-      const text = read(path.join(sd, f));
-      const lines = text.split('\n');
-      const i = lines.slice(0, 8).findIndex((l) => /^Part of the run contract:/.test(l));
-      if (i < 0) continue;
-      contractFiles.add(path.join(sd, f));
-      const h = heads(text);
-      for (const m of lines[i].replace(/^Part of the run contract:/, '').split(/\.(?:\s|$)/)[0].matchAll(/§(\d+[a-z]?)/g)) {
-        if (coreHeads.has(m[1])) add('contract-ref', rel(root, path.join(sd, f)), i + 1, 'error', `§${m[1]} is declared here and is also a heading of run-contract.md; a section lives in one file`);
-        else if (h.has(m[1])) sections.set(m[1], f);
-        else add('contract-ref', rel(root, path.join(sd, f)), i + 1, 'error', `§${m[1]} is declared but has no "## ${m[1]}." or "### ${m[1]}." heading here`);
-      }
-    }
-    const playbookDirs = fs.readdirSync(path.dirname(sd)).map((x) => path.join(path.dirname(sd), x)).filter((x) => exists(path.join(x, 'SKILL.md')));
-    const mdFiles = [];
-    const collect = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) collect(p); else if (/\.(?:md|ya?ml)$/.test(e.name)) mdFiles.push(p); } };
-    for (const d of [...playbookDirs, sd]) collect(d);
-    for (const abs of mdFiles.sort()) {
-      const inContract = contractFiles.has(abs);
-      let fence = false;
-      read(abs).split('\n').forEach((line, i) => {
-        if (/^\s*(```|~~~)/.test(line)) { fence = !fence; return; }
-        if (fence || /^Part of the run contract:/.test(line)) return;
-        const cited = [];
-        for (const m of line.matchAll(/(?:\b[Cc]ontract|run-contract(?:\.md)?`?)\s+((?:§\d+[a-z]?(?:\s*,\s*|\s+and\s+|\s+or\s+)?)+)/g)) for (const n of m[1].matchAll(/§(\d+[a-z]?)/g)) cited.push(n[1]);
-        if (inContract) {
-          for (const m of line.matchAll(/§(\d+[a-z]?)/g)) {
-            const before = line.slice(0, m.index);
-            if (/(?:\.md`?|\.md\]\([^)]*\)|[\w-]+-[\w-]+|\b[A-Za-z][\w-]*\.(?:mjs|yaml))\s*$/.test(before) && !/(?:[Cc]ontract|run-contract(?:\.md)?`?)\s*$/.test(before)) continue;
-            if (/\b(?:dod|outward|exceptions|ac-verify|merged-subject|estimating|final-message|review-brief)(?:\.md)?`?\s*$/.test(before)) continue;
-            cited.push(m[1]);
-          }
-        }
-        for (const n of new Set(cited)) if (!sections.has(n)) add('contract-ref', rel(root, abs), i + 1, 'error', `contract §${n} is neither a heading of run-contract.md nor of a shared file that declares it ("Part of the run contract: §${n}")`);
-      });
     }
   }
 

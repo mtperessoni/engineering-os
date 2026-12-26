@@ -1,6 +1,6 @@
 # Idle sessions
 
-Read when the Idle sessions phase starts.
+Read when the scan prints the idle-sessions route.
 
 Tabs that finished their turn longer ago than the scan's threshold (`IDLE_MIN` in `tools/alerts/scan.mjs`), wait for nobody and have no background job running. Each holds a Claude process and its MCP servers in memory, and its context alert means nothing while it is parked: there is no slice to hand off.
 

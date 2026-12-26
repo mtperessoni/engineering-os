@@ -128,8 +128,8 @@ test('every real brief template renders once each slot has a value, and its slot
     const dir = path.join(CORE, 'playbooks', d, 'assets');
     for (const n of fs.readdirSync(dir)) if (/brief\.md$/.test(n)) names.push(path.join(dir, n));
   }
-  for (const n of ['closer-brief.md', 'review-brief.md']) names.push(path.join(CORE, 'playbooks', '_shared', n));
-  assert.ok(names.length >= 4);
+  names.push(path.join(CORE, 'playbooks', '_shared', 'review-brief.md'));
+  assert.ok(names.length >= 3);
   for (const file of names) {
     const text = fs.readFileSync(file, 'utf8');
     const values = new Map(slotsOf(text).map((s) => [s, 'VALUE']));

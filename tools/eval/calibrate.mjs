@@ -28,7 +28,7 @@ export const TARGETS = { tpr: 0.85, tnr: 0.9, minEach: 10 };
 
 /** The judge rubric's version (playbooks/run-audit/references/judge-rubric.md, the `rubric` field of each verdict). A verdict
  *  of another version graded other criteria and is not counted. */
-export const RUBRIC = 3;
+export const RUBRIC = 4;
 
 /** The stable split of one (run, criterion) pair. It never moves, so no label used for tuning ever enters a test set. */
 export function splitOf(run, criterion) {

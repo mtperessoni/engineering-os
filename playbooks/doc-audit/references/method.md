@@ -27,9 +27,9 @@ Read when: a Know-how line of `SKILL.md` names one of these sections. Each secti
 
 ## 3. Judgment pass
 
-- **Which documents:** every document with a `true` finding, every document that defines a process (ordered steps, a gate or a cadence: each SKILL.md, a standard's procedure, a governance flow) and every document the owner named. The rest are listed on the sheet as "mechanical only". Over about 40 documents, the process documents and those with error findings first; the rest go under Not checked.
-- **Read and judge** each chosen document in full against `references/judgment-checklist.md`. Each failed check is one line in `work/judgment.jsonl` (`check` the J-ID, plus `file`, `line`, `severity`, `message`), quoting the `file:line` that proves it; a document with no failure gets one `clean` line. A claim that depends on another document names both locations.
-- **Reading at scale.** A large scope may go to read-only readers with the checklist, by default `eos-reviewer`, returning JSONL lines only. A finding from a reader, or one its author graded, stays `probable` until you check its quoted line.
+- **Which documents:** every document with a `true` finding, every document that defines a process (ordered steps, a gate or a cadence: a standard's procedure, a governance flow), every SKILL.md and every document the owner named. The rest are listed on the sheet as "mechanical only". Over about 40 documents, the process documents and those with error findings first; the rest go under Not checked.
+- **Read and judge** each chosen document in full against `references/judgment-checklist.md`. Each failed check is one line in `work/judgment.jsonl` (`check` the J-ID, plus `file`, `line`, `severity`, `message`), quoting the `file:line` that proves it. A claim that depends on another document names both locations.
+- **Reading at scale.** A large scope may go to read-only readers with the checklist, by default `eos-reviewer`, returning JSONL lines only.
 - **Second reader.** Before the sheet, each failure of severity `error` goes to a reader that is not its author, by default one `eos-reviewer` in a fresh context, given only those failures, their quoted lines and the checklist. A refuted one is dropped; an undecided one stays `probable`.
 
 ## 4. Findings sheet
@@ -43,13 +43,13 @@ The sheet stands alone: each item says what is wrong, where, the fix and what it
 ## 5. Fixes and recheck
 
 - **Fixes**, in sheet order, each the smallest change that closes its item; B uses the owner's wording; D adds the allowlist row (check, file, message text, tab-separated) to `tools/doc-audit/allow.tsv` of the audited tree; C changes nothing. A new problem found while fixing goes to a follow-up sheet.
-- **Before the first fix:** the paths of the items answered A, B or D (and `allow.tsv` for a D) go to `<run>/work/approved-files.txt`, `git -C <tree root> rev-parse HEAD` to `<run>/work/head-before.txt`, and the paths already changed then (`git -C <tree root> diff --relative --name-only HEAD` plus `git -C <tree root> ls-files --others --exclude-standard`) to `<run>/work/dirty-before.txt`, so another session's change is not taken for a fix.
-- **Scope check** before each commit and at the end: `node "$EOS_CORE/tools/run-state/checks.mjs" files --approved <run>/work/approved-files.txt --repo <tree root> --base <the SHA in head-before.txt> --dirty-before <run>/work/dirty-before.txt` exits 0. A path outside the list that another session changed is named in the report as such. A fix that touches a script or its tests also gets the proof of `SKILL.md` Done when 4 first.
+- **Before the first fix:** the paths of the items answered A, B or D (and `allow.tsv` for a D) go to `<run>/approved-files.txt`, `git -C <tree root> rev-parse HEAD` to `<run>/work/head-before.txt`, and the paths already changed then (`git -C <tree root> diff --relative --name-only HEAD` plus `git -C <tree root> ls-files --others --exclude-standard`) to `<run>/work/dirty-before.txt`, so another session's change is not taken for a fix.
+- **Scope check** before each commit and at the end: `node "$EOS_CORE/tools/run-state/checks.mjs" files --approved <run>/approved-files.txt --repo <tree root> --base <the SHA in head-before.txt> --dirty-before <run>/work/dirty-before.txt` exits 0. A path outside the list that another session changed is named in the closing message as such. A fix that touches a script or its tests also gets the proof of `SKILL.md` Done when 4 first.
 - **Recheck:** the checker with the same scope into `work/p5.jsonl`, compared with `p1.jsonl` by check, file and message; each fixed judgment item is rechecked on its changed lines. G5.1 passes when no fixed item's findings remain and no touched file has a new error finding; a fix that fails again twice stops at `X-REPEAT`.
 
 ## 6. Close
 
-`report.md` (counts by check before and after, items fixed, left open, answered C or allowlisted, the No-fix rows, the per-document scores, what was not checked) and the final message from `shared/final-message.md`: each count as the sheet or the recheck states it, pointing to the sheet for the defaults taken and ending on the numbered choices with the sheet's item numbers, a commit choice among them while fixes are uncommitted. With `report.md` written in the run folder, the run closes with `node "$EOS_CORE/tools/run-state/ledger.mjs" close <run> done --final <file>` (`shared/review-contract.md` §2), and the records sync it prints.
+The final message (`shared/final-message.md`) gives the counts by check before and after, the items fixed, left open, answered C or allowlisted, the No-fix rows and what was not checked, each count as the sheet or the recheck states it, points to the sheet for the defaults taken and ends on the numbered choices with the sheet's item numbers, a commit choice among them while fixes are uncommitted.
 
 [R-PROJ-01]: ../../../rules/core.md
 [R-SAFE-01]: ../../../rules/core.md

@@ -4,10 +4,6 @@
 
 Documents exist to **guide** work, never to be updated for its own sake. One rule governs the rest: **the unit of change is the requirement row**, and most changes touch no document at all (§4).
 
-## v0 — judged at review
-
-No check runs today: the readiness gates, caps and `INDEX.md` entries are judged by the model (a check built on Core's parser of these documents is proposed). [R-DEL-06] covers changes to this standard. At review: every document names its readiness gate; no fact is written in two documents ([R-SSOT-01]); the skills cite this standard and restate none of it.
-
 ## 1. The chain
 
 | Artifact | Answers | Owns | Lifetime | Cap (proposed) |
@@ -19,7 +15,7 @@ No check runs today: the readiness gates, caps and `INDEX.md` entries are judged
 | `ADR-NNN` | One hard-to-reverse decision | Context, decision, consequences | Immutable; superseded, never edited | 2 pages |
 | `PLAN-NNN.yaml` | Who does what, in what order, in parallel | Tasks, dependencies, owned paths, model tier, status, evidence | Disposable; replanned after the first slice | 1 per TRD |
 
-Caps are limits where a document is split by capability, not targets. Past a cap, split; never trim the evidence a reader needs. (probable: proposed from Cursor's 500-line rule limit and Reforge's 5-6 page PRD, not measured here)
+Caps are limits where a document is split by capability, not targets. Past a cap, split; never trim the evidence a reader needs.
 
 Every PRD and TRD is a folder whose `README.md` is the entry, so a split never moves a link. The split saves an executor about a third of a PRD read and more of a TRD; design and approval read the whole folder, so small documents stay a README alone.
 
@@ -37,7 +33,7 @@ docs/product/                   in the target repository
   plans/PLAN-NNN.yaml
 ```
 
-- Every file opens with an H1 and one `> Load this when …` line. Find a document by plain-text search of `INDEX.md`, open at most three, read the rest by range (the bootstrap's Loading rule).
+- Every file opens with an H1 and one `> Load this when …` line.
 - `INDEX.md` lists `README.md` files only; a step or area file is part of its document's entry and does not count toward the three opens.
 - Find a requirement by searching `| REQ-003.12 |` in the PRD folder; no `REQ` range index is kept anywhere.
 - Once a document is approved its file set is fixed: a new step adds the next `NN`, never a rename. A single-file PRD or TRD from before is read as it is and becomes a folder only when it first needs a second file.
@@ -52,7 +48,7 @@ docs/product/                   in the target repository
 
 | The change | Document work |
 |---|---|
-| Bug fix, refactor, test, performance inside its target, dependency bump | None. Failing test and commit body ([R-DEL-03]) |
+| Bug fix, refactor, test, performance inside its target, dependency bump | None. Failing test and commit body ([R-SCOPE-03]) |
 | A requirement's behavior or acceptance check changes | Edit that `REQ` row in the same commit as the code (the rule diff) |
 | A new capability inside an existing context | New `REQ` rows in the step file their trigger names (or README "Across steps"); a new step is a new file and one context-map row; a mini-TRD only if the how is unclear |
 | A new context, actor or flow with its own cadence | New PRD, then TRD if the gate in [trd-and-adr](trd-and-adr.md#2-when-a-trd-is-worth-writing) says so |
@@ -78,7 +74,3 @@ The documents carry the state, so any session finds the stage from them. Read st
 | The skeleton plan finished | built: new narration is an addition (§4); a `next` phase starts design again for it |
 
 A request that names a later stage than this table allows runs the stage the table gives and says what is missing.
-
-## Evidence
-
-Sources read in the 2026-11-16 research (confirmed unless marked): Cagan "Discovery vs. Documentation" (svpg.com, 2021); Reforge, "Evolving PRDs" (2022); Google design docs (Ubl, 2020); Nygard ADRs (2011); Spotify ADR practice (2020); Rust RFC and Kubernetes KEP processes; Böckeler on spec-driven development (martinfowler.com, 2025); Gloaguen et al., arXiv 2602.11988 (context files); Anthropic engineering posts on context engineering, multi-agent systems and long-running harnesses; Cognition and Factory on single-threaded writes and serial execution with targeted parallelism; Spec Kit's `[P]` marker and blocking foundation phase (the attributions behind `orchestration.md` and `trd-and-adr.md` §4). The research notes themselves are not stored in this repository.

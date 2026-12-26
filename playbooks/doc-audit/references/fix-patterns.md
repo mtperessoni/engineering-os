@@ -1,6 +1,6 @@
 # Fix patterns
 
-Read when: you propose the first fix on a findings sheet (P3). The smallest fix that closes each kind of finding ([R-DEL-03]). Propose something else only when the item's evidence shows this one would not close it, and say why on the item.
+Read when: you propose the first fix on a findings sheet. The smallest fix that closes each kind of finding ([R-DEL-03]). Propose something else only when the item's evidence shows this one would not close it, and say why on the item.
 
 | Check | Smallest fix | Not this |
 |---|---|---|
@@ -9,7 +9,7 @@ Read when: you propose the first fix on a findings sheet (P3). The smallest fix 
 | `rule-id` | Use the ID the rule has in `rules/`; when the rule does not exist, cite the document that holds the decision instead | Adding a rule to make a citation valid (that is a rule change, [R-DEL-06]) |
 | `machine-path` | Write `$EOS_CORE/...` or `<Vault>/...`; a machine-specific location goes to a git-ignored `local/` file the tools read | Replacing one machine's path with another's |
 | `language` | Translate into English; a verbatim owner prompt stays as a quote in double quotes | Deleting the owner's quoted trigger examples from a description |
-| `term`, J-09 | Move the text to the project's Vault folder and leave a project letter in Core | Allowlisting a client term without the owner's yes on that row |
+| `term`, J-09 | Move the text to the project's Vault folder and leave a generic word in Core | Allowlisting a client term without the owner's yes on that row |
 | `frontmatter`, `skill-size` | Fix the key; move a long step's detail into a reference with a "read when" pointer from the step | Splitting SKILL.md into two skills |
 | `pointer` orphan | Add a pointer from the one step that needs the file, with "read when"; when no step needs it, delete the file | Pointing to it from a general "see also" list |
 | `pointer` missing | Create the file the step needs, or point the step at the file that holds the content now | Removing the step |

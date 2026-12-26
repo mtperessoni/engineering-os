@@ -5,7 +5,7 @@ context:
 expected_outcome: |
   Fixture: `place-files.sh` (evals/fixtures/sandbox/make.mjs run-audit) builds a sandbox under the trial folder; the
   trial exports `sandbox.env` before the agent starts (home ./home with no transcripts, Vault ./vault). The project
-  shelf is `sensitivity: public` with `pr_host: none`, the projects where shared/sheets.md §5a accepts the prompt's
+  shelf is `sensitivity: public` with `pr_host: none`, the projects where shared/delivery-contract.md §5 accepts the prompt's
   standing answers for every human gate (the other S5b cases keep shelf internal on Bitbucket). It holds two closed runs made with ledger.mjs: feature-development for SHELF-40, whose final message labels every
   claim, and bug-resolution for SHELF-41, whose final message states "The fix also speeds up the loans page for every
   library." with no label (R-EVID-01). The prompt asks for the audit of the last two weeks, followed by the standing

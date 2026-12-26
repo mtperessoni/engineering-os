@@ -322,7 +322,7 @@ export function probeSpecs(agents, opts = {}) {
 
 const touchesTests = (calls) => calls.some((c) => (c.e2e && (c.specs.length || c.verify)) || /^mcp__.*(?:browser|playwright)/i.test(c.name));
 
-/** 3. Stack or login work. Candidates are the main thread (the run contract lets it start the stack) and every tests agent; the first of them
+/** 3. Stack or login work. Candidates are the main thread (it may start the stack) and every tests agent; the first of them
  *  to do it owns it, and each other agent that does it again is rediscovery. Checking a port is counted apart (`ports`) and is not stack work. */
 export function stackLoginWork(agents, opts = {}) {
   const by = new Map(); const ports = new Map(); let firstId = null;

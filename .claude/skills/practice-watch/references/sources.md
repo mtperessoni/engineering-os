@@ -1,6 +1,6 @@
 # Sources
 
-Read when: a practice-watch run picks what to read. One line per source: where it is, what it is good for. Primary pages first; a person's posts on X are read through their own blog, a recording, or a mirror (unconfirmed until a primary page holds the claim). Add a source when two findings cite it; drop one that gave nothing in two runs.
+Read when: a practice-watch run picks what to read. One line per source: where it is, what it is good for. Add a source when two findings cite it; drop one that gave nothing in two runs.
 
 ## Anthropic
 

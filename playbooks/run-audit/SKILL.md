@@ -55,7 +55,7 @@ Beside `shared/review-contract.md` §1:
 2. **Collect:** `collect.mjs` over the period (every run's contract verdicts, cost and first failure), with the project's outcomes and, for a run that tested a UI, its tests-phase signals. No run in the period: the sheet says so and the run closes `done`.
 3. **Judge:** the runs to judge in `work/judged.txt` (about 5 in total, contract fails first), one independent judge per playbook version reading the rubric once for its runs, their verdict lines stored as returned.
 4. **First read and sheet (G3.1):** the first read, answered or skipped; then the analysis (labels against the taxonomy, counts by command, the scorecard, the findings) and `sheets/findings.md`, written in one batch with the waiting gate; stop. Owner checks and the calibration sample are built when the owner asks. Under `--hyper`, `shared/hyper.md` §5.
-5. **Finish:** case drafts for the findings answered A, the owner's labels, the taxonomy updated, `report.md`, the closing message and `node "$EOS_CORE/tools/run-state/ledger.mjs" close <run> done --final <file>`.
+5. **Finish:** case drafts for the findings answered A, the owner's labels, the taxonomy updated, the closing message and `node "$EOS_CORE/tools/run-state/ledger.mjs" close <run> done --final <file>`.
 
 When the code pass cannot run it is `X-DEP` (`shared/exceptions.md`) and the sheet lists the runs not judged.
 

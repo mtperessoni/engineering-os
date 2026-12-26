@@ -1,6 +1,6 @@
 # Loops in a playbook
 
-> Load this when you add or change a loop in a playbook or a scheduled job (a retry, a reproduction or diagnosis round, a review round, a fix-to-green cycle, a watch after an outward action, a recurring job), or when a run loops without converging. The limits themselves are in [`playbooks/_shared/exceptions.md` §3](../../../playbooks/_shared/exceptions.md#3-loop-limits) and their authoring format in [branching-and-exceptions.md §10](branching-and-exceptions.md#10-loop-limits); this part says how to design a loop around them. The sources, the measured runs and the per-playbook map behind it are in [plan 058's research](../../../changes/058-agent-loops/research.md).
+> Load this when you add or change a loop in a playbook or a scheduled job (a retry, a reproduction or diagnosis round, a review round, a fix-to-green cycle, a watch after an outward action, a recurring job), or when a run loops without converging. The limits themselves are in [`playbooks/_shared/delivery-contract.md` §3](../../../playbooks/_shared/delivery-contract.md#3-loop-brake) and their authoring format in [branching-and-exceptions.md §10](branching-and-exceptions.md#10-loop-limits); this part says how to design a loop around them. The sources, the measured runs and the per-playbook map behind it are in [plan 058's research](../../../changes/058-agent-loops/research.md).
 
 A loop is work that repeats until a stop condition holds. In a playbook it is a step that cycles (reproduce, diagnose, fix, review, verify), a wait on something outside the run (a background process, CI, a host), or a job that starts on a schedule. A loop earns its place only when each iteration is cheaper than the owner doing the check by hand, and when the run can tell, without judgment, that it is done.
 
@@ -20,8 +20,8 @@ Start with the simplest kind that removes a wait. Move a loop down the table onl
 Every loop states all five, where the playbook describes it (its contract, a gotcha or its know-how). A loop that misses one is a review finding.
 
 - **LP-01 Goal a command decides.** The loop ends when an exit code, a gate check (`ledger.mjs`, `checks.mjs`), a host read-back or the independent checker of LP-04 says so, never when the author judges its own work done. A goal that needs judgment ("the screen looks right") is a human gate, not a loop.
-- **LP-02 A cap.** The loop names its limit from `exceptions.md` §3 or a tighter one, and the exit it takes there (`X-REPEAT`, `X-BUDGET`, a question). A re-ask, a redraft or a round that can repeat on the owner's answer is a loop too and needs a cap.
-- **LP-03 A progress guard.** Each iteration must change something it records: a new failure signature, a later step reached, a candidate refuted, a finding count that fell. An iteration that changes nothing recorded is the repeat that `exceptions.md` §3 stops (its "same check failing the same way" and review-round rows).
+- **LP-02 A cap.** The loop names its limit from `delivery-contract.md` §3 or a tighter one, and the exit it takes there (`X-REPEAT`, `X-BUDGET`, a question). A re-ask, a redraft or a round that can repeat on the owner's answer is a loop too and needs a cap.
+- **LP-03 A progress guard.** Each iteration must change something it records: a new failure signature, a later step reached, a candidate refuted, a finding count that fell. An iteration that changes nothing recorded is the repeat that `delivery-contract.md` §3 stops (its Failure and Review items).
 - **LP-04 A checker that is not the author.** The evaluator is a command, or a reviewer in a fresh context that sees the claim and the code but not the author's reasoning (`eos-reviewer`). A self-check may filter before that checker. It closes a loop alone only where the owner chose that for cost, and the playbook says so with its threshold (pr-feedback's risk threshold is one). A checker on a stronger tier than the maker is preferred where judgment is involved.
 - **LP-05 State outside the model.** What the next iteration needs is in a file small enough to open a fresh context: `state.yaml` and its `handoff`, `attempts.md`, `hypotheses.md`, a subagent's progress file, git commits. Raw output is not stored ([EFF-33](efficiency.md)); what the transcript holds is derived, not authored (plan 056).
 
@@ -43,8 +43,8 @@ It does not pay when:
 
 | Need | Mechanism | Rules that bind it |
 |---|---|---|
-| Retry inside a step | The step itself, with its LP-01 to LP-03 | `exceptions.md` §3 |
-| Wait for a subagent, a server or a held port | A background wait that wakes the session on the event, with a fallback wake so a hang is noticed | run contract §4b, [R-OPS-01] |
+| Retry inside a step | The step itself, with its LP-01 to LP-03 | `delivery-contract.md` §3 |
+| Wait for a subagent, a server or a held port | A background wait that wakes the session on the event, with a fallback wake so a hang is noticed | `delivery-contract.md` §4 (Waiting), [R-OPS-01] |
 | Wait for CI or new comments after a push the owner asked for | A time-based watch with an interval matched to how fast the state changes, a round cap, and a stop at green with no open thread | [R-OUT-01]: a reply, a resolve or a ticket comment still needs the owner's request |
 | Recurring work with nobody watching | A `tools/cron` job: its first starts in draft mode, a budget and a timeout per start, the machine lock, a triage that starts no model when nothing qualifies | [R-SCOPE-01] (the job file is the yes), [R-ASK-01] (a blocker ends the start) |
 | Parallel exploration (hypotheses, options) | Worktrees within [R-AGT-01], with a judge that is not one of the makers | [R-AGT-01], [R-AGT-02] |
@@ -60,7 +60,7 @@ A loop that starts by bringing up an environment (stack, login, test data, a hea
 ## 6. Review checklist
 
 - [ ] LP-01 to LP-05 are stated for every loop, and every re-ask or redraft cycle has a cap.
-- [ ] The cap and its exit match `exceptions.md` §3, or are tighter and say why. A rule cited for a cap says the same number as the rule.
+- [ ] The cap and its exit match `delivery-contract.md` §3, or are tighter and say why. A rule cited for a cap says the same number as the rule.
 - [ ] No loop is closed by the author's own judgment alone.
 - [ ] Waits after an outward action are either watched by a capped loop or named as the owner's.
 - [ ] A scheduled job has its draft period, its budget and its filter; it never approves, requests changes or merges, and posts only with `publishes: true`.

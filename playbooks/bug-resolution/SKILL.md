@@ -40,19 +40,18 @@ Beside `shared/delivery-contract.md` §1:
 
 ## Gotchas
 
-- A red on a selector, a login the test cannot drive, a timeout or the environment is a broken test, not a reproduction: read the failing assertion in the runner's own output.
+- A red on a selector, a login the test cannot drive, a timeout or the environment is a broken test, not a reproduction.
 - A guessed role, tenant or record hides the defect and reads as "cannot reproduce": confirm each default before saying so, and check the environment's health before a deployed run.
 - A shortcut to the reported screen (a URL, another build, a local app instead of the reported environment) can skip where the defect sits: the test must fail for the reported reason, and the go-ahead names any shortcut taken.
 - An input copied from the ticket's own capture makes the red circular: the cause stays probable until an independent check discriminates.
 - A rare or timing defect is never hunted by reloading: after a few non-red runs, offer the owner more runs or a test that forces the condition.
 - When the cause sits in a surface with no fixed end (every analytics tracker, every query parameter, every endpoint), put the list of what is in scope on the go-ahead and offer the structural option (remove or switch off the dependency) beside the narrow fix. Otherwise each review finds one more channel.
 - Before starting, check for other open runs on the same files or the same defect (the cockpit, or the active runs under the project's Vault `tickets/` folder): two runs on one surface rediscover the same findings.
-- An e2e reproduction kept only for the end finds real gaps late: in one field run the leak a unit test missed showed after four review rounds.
 
 ## Default flow
 
 1. **Start:** read the ticket and its comments, open the run (`node "$EOS_CORE/tools/run-state/ledger.mjs" new bug-resolution <key>`), and ask at once for any input only the owner can give (an identity, an environment, an unclear step).
-2. **Reproduce:** an e2e test that fails at the base for the reported reason (how is yours; `shared/browser-testing.md` holds the limits). Delegate it when it is noisy.
+2. **Reproduce:** a test that fails at the base for the reported reason.
 3. **Diagnose:** the cause, the evidence that discriminates it, and the fix options with their cost; the structural option when the surface is open. Another team's cause goes to a handoff sheet instead of a fix.
 4. **Go-ahead:** the sheet of `shared/delivery-contract.md` §5. Stop and wait, unless `--hyper`.
 5. **Fix:** a branch from `origin/<pr_base>` through the `workspace` binding, the reproduction promoted to the regression test, the smallest change, the regression test green.
@@ -64,9 +63,9 @@ Beside `shared/delivery-contract.md` §1:
 
 - `shared/workspace.md §2a` before the first tree.
 - `shared/review-brief.md` when the review starts; `shared/review-standards.md` is the reviewer's.
-- **E2e:** when a step tests in a browser, `shared/browser-testing.md` holds the reproduction's goal, its limits and the project's e2e kit, the default when one is bound; how you test is yours.
+- `shared/browser-testing.md` when a step tests in a browser.
 - `shared/outward.md` and `shared/host-<pr_host>.md` before the first push, PR or comment; `shared/watch.md` after a push.
-- `shared/hyper.md` §3 when the request asks for `--hyper` and the run reaches a push.
+- `shared/hyper.md` when the request asks for `--hyper`.
 
 ## Example
 

@@ -1,6 +1,6 @@
 # Agent memory: published practice, December 2026
 
-> Load this when you need the reason or the source behind a rule of the test memory (`playbooks/_shared/knowledge.md` §11) or the tests contract's B5 and B6 (`playbooks/_shared/qa.md`), or when you revise either.
+> Load this when you need the reason or the source behind a rule of the test memory (`playbooks/_shared/knowledge.md` §11), or when you revise it. "B5" and "B6" below are boundaries of a tests contract later replaced by `docs/standards/working-defaults.md` §8.
 
 Read on 2026-12-10 for plan 079 (its section "Memory practice this plan follows"); this note is that reading's home, so the plan is not the only place that holds the sources. Labels: [verified-source] for a page read on its publisher's site in that reading. Most sources are 2025 and 2026 preprints measured on their own benchmarks, so each one is a reason for a design choice, not a measured promise for a project's kit; the kit's own gain against a stateless baseline is not measured yet.
 

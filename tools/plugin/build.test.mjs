@@ -133,30 +133,27 @@ test('a fixture start-work loses the rows of the excluded playbooks only', T, ()
   assert.match(text, /A row with `owner-only` in prose stays\./);
 });
 
-test('the plugin copy of the sync step and of the project registration names no owner-only Vault tool and says which mode it is for', T, () => {
+test('the plugin copy of the project registration names no owner-only Vault tool and says which mode it is for', T, () => {
   for (const f of walk(P)) {
     if (!f.startsWith('skills/') || !/\.md$/.test(f)) continue;
     assert.doesNotMatch(read(f), /vault-sync\.mjs|terms-derive\.mjs/, f);
   }
-  const dod = read('skills/e2e-kit/shared/dod.md');
-  assert.match(dod, /`external` mode[^.]*owner's Vault/);
-  assert.match(dod, /artifacts\/sync\.mjs/);
   const start = read('skills/product/references/start.md');
   assert.match(start, /tools\/init\/init\.mjs/);
   // The source text keeps the owner's version: the edit is the plugin copy's alone.
-  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'dod.md'), 'utf8'), /vault-sync\.mjs/);
+  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', 'product', 'references', 'start.md'), 'utf8'), /terms-derive\.mjs/);
 });
 
 test('a plugin text edit whose anchor is gone from the source stops the build', T, () => {
   const core = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-core-'));
-  for (const d of ['plugin', 'rules', 'profiles', 'tools/plugin', 'playbooks/keep', 'playbooks/_shared']) fs.mkdirSync(path.join(core, d), { recursive: true });
+  for (const d of ['plugin', 'rules', 'profiles', 'tools/plugin', 'playbooks/product/references', 'playbooks/_shared']) fs.mkdirSync(path.join(core, d), { recursive: true });
   fs.writeFileSync(path.join(core, 'plugin', 'version.json'), '{"version":"0.0.1"}');
   fs.writeFileSync(path.join(core, 'rules', 'core.md'), 'R-AAA-01: one.\n');
   fs.writeFileSync(path.join(core, 'profiles', 'team.yaml'), 'profile: team\npreamble: "p"\nrules:\n  R-AAA-01: keep\n');
   fs.copyFileSync(path.join(CORE, 'tools', 'plugin', 'print-rules.mjs'), path.join(core, 'tools', 'plugin', 'print-rules.mjs'));
-  fs.writeFileSync(path.join(core, 'playbooks', 'keep', 'SKILL.md'), '---\nname: keep\ndescription: d\n---\nbody: `shared/dod.md`\n');
-  fs.writeFileSync(path.join(core, 'playbooks', '_shared', 'dod.md'), '# dod\n\n6. Sync the records, reworded.\n');
-  assert.throws(() => build({ core, dist: fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-out-')) }), /dod\.md/);
+  fs.writeFileSync(path.join(core, 'playbooks', 'product', 'SKILL.md'), '---\nname: product\ndescription: d\n---\nbody: `references/start.md`\n');
+  fs.writeFileSync(path.join(core, 'playbooks', 'product', 'references', 'start.md'), '# start\n\nRegister the project, reworded.\n');
+  assert.throws(() => build({ core, dist: fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-out-')) }), /start\.md/);
 });
 
 test('a holder edit applied wherever it ships stops the build when its Core file no longer holds the sentence (plan 093)', T, () => {

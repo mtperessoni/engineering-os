@@ -16,7 +16,7 @@ import { projectMeta, readRemote, subjectKind } from '../cockpit/sources/vault.m
 import { parseFlowYaml } from './flow-yaml.mjs';
 import { safe, short, slug, ticketsDir } from './log.mjs';
 
-const WIDTH = 160; // a gate's summary is at most 160 characters already (run contract §5, Story)
+const WIDTH = 160; // a gate's summary is at most 160 characters already
 const MAX_LINES = 20;
 const HAPPENED_ROWS = 4;
 const MIN_HAPPENED_LINES = 3; // a header and two rows: what the brief keeps when the rest is full
@@ -176,7 +176,7 @@ function eventsOf(runs, ownSubject, { all = false } = {}) {
       else if (e.kind === 'step' && e.milestone && e.summary) out.push({ ts: e.ts, mark, text: e.summary });
     }
     for (const g of gates.values()) {
-      // Contract §4 gives a summary only to a gate that passes or waits, and a gate that ended failed is what a reader most needs.
+      // A summary is only asked of a gate that passes or waits, and a gate that ended failed is what a reader most needs.
       if (g.result === 'fail') out.push({ ts: g.ts, mark, text: g.summary ?? `Gate ${g.id} failed` });
       else if (all) out.push({ ts: g.ts, mark, text: g.summary ?? `Gate ${g.id} ${g.result}` });
       else if (g.summary && !CEREMONY.has(g.id)) out.push({ ts: g.ts, mark, text: g.summary });

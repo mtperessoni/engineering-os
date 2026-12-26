@@ -216,7 +216,7 @@ test('a null playbook, subject or run in state.yaml cannot vouch for the folder 
   assert.ok(run.problems.some((p) => /state\.yaml has no subject/.test(p)), run.problems.join(' | '));
 });
 
-test('an evaluation run under projects/fixture/tickets/ may have any folder name and place (contract §4 evaluation override)', T, () => {
+test('an evaluation run under projects/fixture/tickets/ may have any folder name and place (shared/resume.md §5, evaluation override)', T, () => {
   const r = root();
   makeRun(r, 'eval-bug-loans-arm-with', { project: 'fixture' });
   makeRun(r, 'anything', { project: 'fixture', subject: 'x-1' });

@@ -223,7 +223,8 @@ test('outward.md §5 has three numbered steps: the pre-action call, the act, the
   assert.match(steps[0], /ledger\.mjs" outward <run> <action> <target> --answer <sheet>\/<item>/);
   assert.match(steps[1], /\*\*Act\*\*/);
   assert.match(steps[2], /`side_effect` line and read-back/);
-  assert.match(s5, /\*\*Never\*\*: merge, decline, close/);
+  assert.match(s5, /\*\*Never\*\*: merge or deploy, whatever the answer/);
+  assert.match(s5, /\*\*Only as an item the owner answered A\*\*: decline, close, change a PR.s base, delete a branch/);
 });
 
 test('workspace.md: dependencies install by default; a link only when the environment map says builds never write into the folder AND the lockfiles are byte-equal; nothing installs or generates through a link', T, () => {
@@ -234,12 +235,6 @@ test('workspace.md: dependencies install by default; a link only when the enviro
   assert.match(w, /the main checkout is never reinstalled/);
   assert.match(w, /no run, phase or subagent removes one/, 'worktrees and links are kept');
   assert.match(w, /never in the owner's checkout/, 'the reproduction boundary stays');
-});
-
-test('estimating.md reads the median from `ledger.mjs new`, no separate scan', T, () => {
-  const e = shared('estimating.md');
-  assert.match(e, /`median estimate:` line/);
-  assert.doesNotMatch(e, /collect\.mjs/);
 });
 
 // --- 4. close writes the metrics line, the title, the closer's draft; an evaluation run writes no note --------------------

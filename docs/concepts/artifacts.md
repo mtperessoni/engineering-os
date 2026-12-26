@@ -23,10 +23,10 @@ A chat transcript is a poor record: it is long, it is lost on compaction, and it
 | Artifact | What it is | Written by | Canonical description |
 |---|---|---|---|
 | **Decision sheet** | The scope the owner approves before the first edit: diagnosis, plan, goal, what is out of scope, an estimate and a "Done when" list of checkable items. The hand-back repeats each item as met or not, with its evidence. | The main thread | [R-SCOPE-01](../../rules/core.md), [sheets](../../playbooks/_shared/sheets.md) |
-| **Run folder** | One folder per playbook run holding intake, sheets, evidence, work files, the report and the final message. | The run | [run contract §4](../../playbooks/_shared/run-contract.md), [run records](../../playbooks/_shared/run-records.md) |
-| **Ledger and state** | `ledger.jsonl` is the append-only history of the run (steps, evidence, answers, gates, outward actions); `state.yaml` is its current status. Appends go through a tool that validates them and refuses credential-shaped values. | [`ledger.mjs`](../../tools/run-state/ledger.mjs) | [run contract §4](../../playbooks/_shared/run-contract.md) |
+| **Run folder** | One folder per playbook run holding intake, sheets, evidence, work files, the report and the final message. | The run | [`layout.mjs`](../../tools/run-state/layout.mjs) |
+| **Ledger and state** | `ledger.jsonl` is the append-only history of the run (steps, evidence, answers, gates, outward actions); `state.yaml` is its current status. Appends go through a tool that validates them and refuses credential-shaped values. | [`ledger.mjs`](../../tools/run-state/ledger.mjs) | [delivery contract §4](../../playbooks/_shared/delivery-contract.md#4-what-you-decide) |
 | **Evidence** | A numbered, cited record: a command's counts, a failing then passing test, a screenshot, a diff. Raw output stays out of the run; only the summary is kept. | The step that produced it | [gates and evidence](../standards/playbook-authoring/gates-and-evidence.md) |
-| **Report and final message** | What was done, against the "Done when" list, with the proof bars met or reported as not met. | A closer subagent drafts, the main thread decides | [definition of done](../../playbooks/_shared/dod.md) |
+| **Report and final message** | What was done, against the "Done when" list, with the proof bars met or reported as not met. | The main thread; `ledger.mjs close` files them | [final message](../../playbooks/_shared/final-message.md) |
 | **Run note** | A short entry per delivery: what it achieved, what remains, what went wrong, and candidates worth a later look. | [`log.mjs`](../../tools/run-log/log.mjs) | [working defaults §5](../standards/working-defaults.md) |
 | **Plan** | For work larger than one slice, a folder `changes/NNN-slug/` with the plan, a log, audits and a status. | The author of the change | [working defaults §1](../standards/working-defaults.md), [changes/](../../changes/) |
 | **Decision record (ADR)** | Why a design choice was made and what was rejected. | The author, approved by the owner | [decisions](../decisions/INDEX.md) |
@@ -44,7 +44,7 @@ The split follows who owns the file and who may see it ([stores and layout](../a
 | **Vault** (a private repository per owner) | Each project's maps, run folders, run notes, learnings and metrics | No |
 | **Project repository** | The team's own docs, ADRs and product documents | By the team |
 
-A run's records go to the project's artifacts root (the Vault, or the project's own repository in in-repo mode; [run contract §1](../../playbooks/_shared/run-contract.md)), so a project's names and data stay out of Core. A hook checks Core's commits against a registered list of terms ([harness](harness.md#guards-that-make-rules-mechanical)).
+A run's records go to the project's artifacts root (the Vault, or the project's own repository in in-repo mode), so a project's names and data stay out of Core. A hook checks Core's commits against a registered list of terms ([harness](harness.md#guards-that-make-rules-mechanical)).
 
 ## Evidence and labels
 

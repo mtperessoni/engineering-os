@@ -6,7 +6,7 @@ metadata:
   eos-kind: "skill"
   eos-version: "0.1.0"
   eos-maturity: "draft"
-  eos-origin: "Plan 076, 2026-12-09: the research behind outcome-contract.md was done by hand; the owner asked for a repeatable way to keep current, kept in this repository and never installed with Engineering OS. Gate cases: evals/practice-watch/cases.md."
+  eos-origin: "Plan 076. Kept in this repository, never installed. Gate cases: evals/practice-watch/cases.md."
   eos-owner: "owner"
   eos-review-by: "2027-06-09"
 ---
@@ -37,4 +37,4 @@ Find what model vendors, their engineers and trusted practitioners now recommend
 
 ## How
 
-[references/sources.md](references/sources.md) lists the sources by vendor, with what each is good for; add a source when a finding cites it twice. Reading is parallel and noisy: give each group of sources (one vendor's official pages, its engineers, practitioners) to its own read-only subagent that returns only dated findings with URLs, and compare them with the standards in the main session. Start from the last digest so nothing is read twice, and from its Decisions table so nothing decided is proposed again: an open or moved row is checked against its "Revisit when", a declined row comes back only with new evidence, and every open, moved or declined row is carried into the new digest's table.
+[references/sources.md](references/sources.md) lists the sources by vendor, with what each is good for. Start from the last digest so nothing is read twice, and from its Decisions table so nothing decided is proposed again: an open or moved row is checked against its "Revisit when", a declined row comes back only with new evidence, and every open, moved or declined row is carried into the new digest's table.

@@ -4,7 +4,7 @@ Read when: the run starts, before any document is read or written.
 
 ## 1. The project
 
-This playbook keeps no run folder: the product's state is its documents, and the run contract's run state does not apply. The Vault holds the project's registration and the run note; no product document is ever written there.
+The Vault holds the project's registration and the run note; no product document is ever written there.
 
 Work only in the repository the session was opened in ([R-PROJ-01]). Run `node "$EOS_CORE/tools/which-lite.mjs" --cwd <the session's folder> --locate`.
 - **It prints a project** (exit 0): go on.
@@ -23,8 +23,6 @@ Read the target repository's `docs/product/INDEX.md` by its `title:` and `topics
 | asks how to build it, or decides a technical question | P2 | TRDs, ADRs |
 | asks to build | P3 | its gate is `build.md` §1 |
 | asks "e agora?" or nothing specific | the stage §6 gives | none |
-
-Read only that stage's know-how, nothing from the other stages.
 
 [R-PROJ-01]: ../../../rules/core.md
 [R-SAFE-01]: ../../../rules/core.md

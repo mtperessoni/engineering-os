@@ -59,7 +59,7 @@ The first row whose condition holds wins; say the reason for each step down from
 ## Know-how
 
 - `shared/workspace.md §2a` before the first tree.
-- **E2e:** when grading a criterion in a browser follows `shared/browser-testing.md` (goal, limits, and the project's e2e kit first when one is bound) and nothing else.
+- `shared/browser-testing.md` when a row is proved in a browser: its limits and the project's e2e kit.
 - `shared/design-parity.md` when a row compares with a design.
 - `shared/outward.md` before the ticket comment.
-- `shared/hyper.md` §3 when the request asks for `--hyper`.
+- `shared/hyper.md` when the request asks for `--hyper`.

@@ -54,6 +54,8 @@ Facets have no fields of their own: the domain is the folder path, technology an
 **Action.** What to do about it — or a link to the rule or skill that already says so.
 **See also.** [[related-entry-id]] links; rules by ID (R-…), components by name.
 ```
+An entry is a lead, not proof: a claim that rests on one stays `probable` until the run that uses it checks it.
+
 Imperatives that must always hold do not belong here: propose a Rule instead ([../architecture/taxonomy.md](../architecture/taxonomy.md)).
 
 ## 4. Write-time consolidation (mandatory)

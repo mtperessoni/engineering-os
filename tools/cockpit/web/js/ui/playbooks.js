@@ -13,7 +13,7 @@ const PHASE_COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(-
 const CLASS = table({
   work: ['the work itself', 'var(--axis)', 'Code, commands and searches: what the task needs.'],
   references: ['references', 'var(--s2)', "The playbook's reference files."],
-  contract: ['shared contract', 'var(--s4)', 'The files every playbook shares: run contract, sheets, workspace.'],
+  contract: ['shared contract', 'var(--s4)', 'The files the playbooks share: delivery contract, review contract, workspace.'],
   skill: ['SKILL.md', 'var(--s3)', "The playbook's own instructions."],
   records: ['run records', 'var(--s1)', 'Ledger commands and the files of the run folder.'],
 });

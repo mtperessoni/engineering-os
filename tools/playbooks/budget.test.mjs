@@ -156,5 +156,5 @@ test('loads, for the record', T, (t) => {
     const over = sl.start.tokens > TARGET.start ? ` (over the ${TARGET.start}-token target: split into references)` : '';
     t.diagnostic(`${pb}: start ${figure(sl.start)}${over}, triggered reads ${sl.triggered ? figure(sl.triggered) : 'none listed'}, pre-gate ${mark(tokens(load(pb, preGateRows(rows).flatMap((r) => r.reads))), TARGET.preGate)}`);
   }
-  t.diagnostic(`run-contract.md: ${fs.statSync(path.join(PLAYBOOKS, '_shared', 'run-contract.md')).size} bytes`);
+  for (const f of ['delivery-contract.md', 'review-contract.md']) t.diagnostic(`${f}: ${fs.statSync(path.join(PLAYBOOKS, '_shared', f)).size} bytes`);
 });

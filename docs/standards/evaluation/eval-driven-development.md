@@ -148,7 +148,7 @@ The audit writes five things into its own run folder, and nothing else: the code
 The audit's steps:
 
 1. **Collect (code):** the contract graders, KPIs and costs of every run whose span overlaps the period, and the first-failure matrix. A session two runs share is costed inside each run's window, or marked and kept out of the medians.
-2. **Judge (AI):** the AI judges of §4 over every run, or over a sample when the period holds more than about 20 runs. Runs with a failed contract check or an owner correction are always included.
+2. **Judge (AI):** the AI judges of §4 over about 5 runs in total by default, the runs with a failed contract check or an owner correction first; the owner may ask for more.
 3. **Analyse (AI, the owner's check):** the owner reads three runs before any code is shown (§3, Who codes); then error analysis (§3) and the comparison with the previous audit's taxonomy and counts. A gate's `unknown` goes to the owner (§4).
 4. **Findings sheet (the owner's gate):** each finding with its count, its evidence and a proposed case and change. The owner picks which findings enter the loop.
 5. **Hand-off:** each finding picked becomes a red case (§2, step 3) and a change proposal. Nothing in a playbook changes inside the audit.

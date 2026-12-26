@@ -82,7 +82,7 @@ const secretRun = (m) => {
   return parts.map((p) => (p.length >= 32 && mixed(p) ? '<redacted:secret>' : p)).join('/');
 };
 
-/** Secrets and personal data out of a short text (run contract §4a shapes, plus the scan's redaction). */
+/** Secrets and personal data out of a short text (the shapes of playbooks/_shared/redaction.md, plus the scan's redaction). */
 export function redactText(s) {
   let t = String(s ?? '');
   for (const re of CREDENTIAL) t = t.replace(new RegExp(re.source, 'g'), '<redacted:credential>');

@@ -14,21 +14,18 @@ test('the ticket comment is offered in one line, in one place, and an unanswered
   assert.match(o, /\*\*A ticket comment\*\* \(the one place[^\n]*is offered in one line[^\n]*when the owner asks for it or the project's conventions say the team comments, and always before it posts/);
 });
 
-// Slice 8: the parts of the contract a short run never reads are read on their trigger.
-test('the contract keeps a pointer for each moved part, and the moved parts are read at their trigger', T, () => {
-  const c = shared('run-contract.md');
-  // §4a keeps the rule and a pointer; the pattern list lives in redaction.md, read at the first capture.
-  assert.match(c, /\*\*Redaction\*\* \(§4a, `shared\/redaction\.md`\): everything written[^\n]*`<redacted:kind>`/);
-  assert.doesNotMatch(c, /JWTs|private-key blocks/);
-  assert.match(shared('redaction.md'), /JWTs \(`eyJ` then two dots\)/);
-  assert.match(c, /`shared\/redaction\.md` \(§4a\) \| the first capture of external text/);
+// Slice 8: the pattern list lives in redaction.md, read at the first capture.
+test('redaction.md holds the placeholder and the pattern list', T, () => {
+  const r = shared('redaction.md');
+  assert.match(r, /everything written under `<run>`[^\n]*`<redacted:kind>`/);
+  assert.match(r, /JWTs \(`eyJ` then two dots\)/);
 });
 
 // Core tests name no vendor: the tool and vendor words come from the machine-local list (skipped when it is absent).
 test('the _shared rule files name no term of the machine-local tool list', T, (t) => {
   const terms = toolTermsOrSkip(t);
   if (!terms) return;
-  for (const f of ['workspace.md', 'delivery-contract.md', 'run-contract.md', 'dod.md', 'browser-testing.md']) {
+  for (const f of ['workspace.md', 'delivery-contract.md', 'review-contract.md', 'resume.md', 'browser-testing.md']) {
     const lines = toolTermLines(terms, `playbooks/_shared/${f}`, shared(f));
     assert.deepEqual(lines, [], `${f}: a machine-local tool term (value withheld) on line(s) ${lines.join(', ')}`);
   }

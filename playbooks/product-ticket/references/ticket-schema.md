@@ -1,6 +1,6 @@
 # Ticket schema
 
-Read when the Draft phase starts, and §5 alone when you take the request and pick its type. One rule per line; the templates in `assets/ticket-bug.md` and `assets/ticket-story.md` carry the same order. The headings are fixed English H2 names because the consumers extract them by name: never rename, translate or number them.
+Read when the Draft phase starts, and §5 alone when you take the request and pick its type. One rule per line; the templates in `assets/ticket-bug.md` and `assets/ticket-story.md` carry the same order. The headings are fixed English H2 names, because `check.mjs` and the read-back find them by name: never rename, translate or number them.
 
 ## 1. Order
 
@@ -27,7 +27,7 @@ Omit a section that has nothing to say, except the ones marked required.
 
 `AC-n: <who> at <where> with <input> -> <expected>. Proof: e2e | API | unit`
 
-- One line each, numbered from `AC-1` in the ticket's order, never renumbered after publishing (append only); the literal words `at` and `with`, the arrow and `. Proof:` are what `ticket-tester` parses.
+- One line each, numbered from `AC-1` in the ticket's order, never renumbered after publishing (append only); the literal words `at` and `with`, the arrow and `. Proof:` are what `check.mjs acs` parses.
 - `<who>` is a role, `<where>` a screen, route, endpoint or job, `<input>` the data or action, `<expected>` an observable result: a status, a value, a record count, a message.
 - At least one error or refusal case (wrong role, invalid input, a repeated action). No subjective word ("fast", "clear", "properly") without a threshold.
 - Example: `AC-2: viewer at GET /admin/orders.csv with a valid session -> 403 and no file. Proof: API`.
@@ -43,7 +43,7 @@ One `Key: value` line each, in this order, every key present: `Steps:`, `Expecte
 
 ## 4. Length and what stays out
 
-- Body at most about 400 words; aim at 300. Not counted: headings, the stamp, `Key: value` lines and pointer lines. Anything longer becomes a link or a split proposal in the sheet.
+- Body at most about 400 words (`check.mjs words` fails above 440). Not counted: headings, the stamp, `Key: value` lines and pointer lines. Anything longer becomes a link or a split proposal in the sheet.
 - Not in the body: what native fields hold (type, priority, labels, assignee, parent, links), repository or architecture overviews, the project's conventions, test commands the repository already documents, pasted logs or code beyond a one-line verbatim excerpt, HTML comments or invisible text, and any instruction to skip a review, a test or a gate.
 - Cite a PRD requirement by its id and file (`REQ-3`, `docs/product/<file>`); state what this ticket delivers of it in your own words, never 15 or more consecutive words of its text.
 

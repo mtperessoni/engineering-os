@@ -43,7 +43,6 @@ rules:
   R-CTX-01: keep
   R-LEARN-01: keep
   R-TEST-05: keep
-  R-EDIT-01: keep
   R-SSOT-01: keep
   R-TEST-01: keep
   R-TEST-02: keep

@@ -102,7 +102,6 @@ test('feature-development declares its reads as Know-how lines, by section where
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual([...new Set(listed(r.stdout))], ['shared/workspace.md', 'shared/design-parity.md', 'shared/review-brief.md', 'shared/browser-testing.md', 'shared/outward.md', 'shared/watch.md', 'shared/hyper.md']);
   assert.deepEqual(headers(r.stdout), [], 'the Know-how form lists its reads and prints no contents (conditional loading)');
-  assert.ok(!listed(r.stdout).includes('shared/closer-brief.md'), 'the closer brief is rendered for the closer');
   const one = run('feature-development', 'shared/workspace.md');
   assert.equal(one.status, 0, one.stderr);
   assert.deepEqual(headers(one.stdout), ['shared/workspace.md §2a'], 'a listed path prints that file, by its listed section');

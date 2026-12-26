@@ -1,4 +1,4 @@
-// Offline tests for `ledger.mjs defaults <run>` (plan 081): the missing-binding defaults of run contract §2d, printed from a
+// Offline tests for `ledger.mjs defaults <run>` (plan 081): the missing-binding defaults, printed from a
 // temp project binding file and a temp git checkout. Temp folders only.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,14 +33,14 @@ function run(playbook, repos = ['fe']) {
 const project = (yaml) => { const f = path.join(tmp(), 'project.yaml'); fs.writeFileSync(f, yaml); return f; };
 const defaults = (r, file, ...checkouts) => spawnSync(process.execPath, [SCRIPT, 'defaults', r, '--project', file, ...checkouts.flatMap(([k, d]) => ['--checkout', `${k}=${d}`])], { encoding: 'utf8', windowsHide: true });
 
-test('defaults: an empty bindings block prints each default of §2d with its source, pr_base from origin/HEAD', T, () => {
+test('defaults: an empty bindings block prints each default with its source, pr_base from origin/HEAD', T, () => {
   const fe = checkout('trunk');
   const r = defaults(run('bug-resolution'), project('id: demo\nbindings: {}\n'), ['fe', fe]);
   assert.equal(r.status, 0, r.stderr);
   const out = r.stdout.split('\n').filter(Boolean);
   assert.ok(out.includes('pr_base: trunk, marked as a default on every sheet that shows it, resting on git symbolic-ref refs/remotes/origin/HEAD'), r.stdout);
   assert.ok(out.some((l) => /^tracker: kind: none; the owner pastes the ticket/.test(l)), r.stdout);
-  assert.ok(out.some((l) => /^test_cmd: not run: no test_cmd bound/.test(l)), r.stdout);
+  assert.ok(out.some((l) => /^test_cmd: none bound; run the command the repository's [^;]*README names, and with none there it is not run/.test(l)), r.stdout);
   assert.ok(out.some((l) => /^pr: every PR-host write stops at its sheet as X-DEP/.test(l)), r.stdout);
   assert.ok(out.some((l) => /^design: kind: none/.test(l)) && out.some((l) => /^ac_verify: kind: none/.test(l)) && out.some((l) => /^review: no lenses/.test(l)), r.stdout);
   assert.ok(!out.some((l) => /^(build_cmd|plan_dir|lib_manifests):/.test(l)), 'a binding this playbook does not use is not listed');
@@ -57,7 +57,7 @@ test('defaults: a bound binding prints nothing; check_defaults gives the command
   const out = r.stdout.split('\n').filter(Boolean);
   for (const bound of ['tracker', 'pr_base', 'pr', 'test_cmd']) assert.ok(!out.some((l) => l.startsWith(`${bound}:`)), `${bound} is bound: ${r.stdout}`);
   assert.ok(out.includes('typecheck_cmd: npx tsc --noEmit, resting on bindings.check_defaults'), r.stdout);
-  assert.ok(out.some((l) => /^lint_cmd: not run: no lint_cmd bound/.test(l)), `a map with no key for fe: ${r.stdout}`);
+  assert.ok(out.some((l) => /^lint_cmd: none bound;/.test(l)), `a map with no key for fe: ${r.stdout}`);
 });
 
 test('defaults: two repositories print per repository only when they differ; an unreadable origin/HEAD is named, not guessed', T, () => {

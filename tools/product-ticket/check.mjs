@@ -3,7 +3,8 @@
 // evals/product-ticket/ call it.
 // Usage: node tools/product-ticket/check.mjs <check> <run dir> [args] [--ticket ticket.md]
 //   stamp                      a line near the top reads <repo>@<sha>, 12+ hex chars, that HEAD starts with
-//   pointers [--min N]         every repo path in the ticket (path, path:symbol, path:line) exists at HEAD;
+//   pointers [--min N]         every repo path in the ticket (path, path:symbol, path:line; a file name with an extension,
+//                              of any source file type) exists at HEAD; one it cannot settle is printed as "not checked";
 //                              a path on a line that says it is new or to create is skipped; N verified at least
 //   mentions <path>...         each path is named in the ticket
 //   acs                        every AC line reads "AC-n: <who> at <where> with <input> -> <expected>. Proof: <how>"
@@ -93,7 +94,65 @@ function findSection(md, title) {
 const hasContent = (body) =>
   body.map(plain).filter((l) => l && !/^(none|n\/a|nenhum|nenhuma|-|tbd)\.?$/i.test(l)).length > 0;
 
-const PATH_RE = /(?<![\w/.@:-])((?:[\w.-]+\/)*[\w-][\w.-]*\.(?:js|mjs|cjs|json|md))(?::([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*|\d+(?:-\d+)?))?/g;
+// A path: folders and a file name with an extension, then an optional symbol or line. A folder may be a framework's route
+// mark ([id], (group), @slot) or an alias (@, ~). pathsIn() then tells a path from prose of the same shape.
+const W = String.raw`\p{L}\p{N}\p{M}_`;
+const PART = String.raw`(?:[${W}.@$+-]|\[[${W}.-]+\]|\([${W}.-]+\))`;
+const FIRST = String.raw`[@~]?(?:[${W}.-]|\[[${W}.-]+\]|\([${W}.-]+\))*`;
+const PATH_RE = new RegExp(String.raw`(?<![${W}/.@:*-])(${FIRST}\/(?:${PART}+\/)*${PART}+|\.?(?:[${W}$+-]|\[[${W}.-]+\])[${W}.$+-]*)\.([A-Za-z][A-Za-z0-9]*)(?![${W}/])(?::([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*|\d+(?:-\d+)?))?`, 'gu');
+// A name with one of these is a file wherever it stands.
+const SOURCE_EXT = new Set(('js mjs cjs jsx ts mts cts tsx json jsonc json5 md mdx vue svelte astro html htm css scss sass styl cs csx cshtml razor xaml '
+  + 'csproj sln vb fsx fsproj resx aspx ascx java kt kts groovy gradle scala clj cljs py pyi ipynb rb erb haml php twig rs swift dart lua '
+  + 'c h cc cpp cxx hpp hxx ino exs erl hrl hs jl nim zig sol sh bash zsh ps1 psm1 psd1 bat sql graphql gql proto prisma tf tfvars hcl bicep '
+  + 'yml yaml toml xml xsd xsl ini cfg hbs ejs pug njk liquid tpl j2').split(' '));
+// These are also ordinary member names or words (this.props, router.go), so they need a folder in front.
+const FOLDER_EXT = new Set('go props targets config cmd snap lock feature http less fs ex ml mm pl r slim env map'.split(' '));
+const NAMES = new Set('node next nuxt nest vue react express three chart d3 ember backbone angular alpine solid p5'.split(' '));
+// Node.js, React/Node.js
+const isName = (path) => path.toLowerCase().split('/').every((s) => NAMES.has(s.replace(/\.js$/, '')));
+const HOST_RE = /^(?:www\.[\w.-]+|(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|app|co|ai|edu|gov|info|cloud|test|local|example|br|uk|us|eu)|docs\.rs|bun\.sh)$/;
+function repoFiles() {
+  const tracked = git('ls-files', '-z').split('\0').filter(Boolean);
+  return {
+    tracked,
+    files: new Set(tracked),
+    names: new Set(tracked.map((f) => basename(f))),
+    tops: new Set(tracked.filter((f) => f.includes('/')).map((f) => f.split('/')[0])),
+    exts: new Set(tracked.map((f) => /[^.]\.([A-Za-z][A-Za-z0-9]+)$/.exec(basename(f))?.[1].toLowerCase()).filter(Boolean)),
+  };
+}
+function isPath(path, ext, { files, names, tops, exts }) {
+  if (files.has(path)) return true;
+  const base = basename(path).slice(0, -ext.length - 1);
+  if (ext.length === 1 && (base.length < 2 || /^[\d.]+$/.test(base))) return false; // p.m, 2.x
+  if (path.startsWith('/')) return tops.has(path.split('/')[1]); // else a route of the app
+  const top = path.split('/')[0];
+  if (path.includes('/') ? tops.has(top) : names.has(path)) return true;
+  if (isName(path) || HOST_RE.test(top)) return false;
+  if (top === path) return SOURCE_EXT.has(ext);
+  const low = ext.toLowerCase();
+  return SOURCE_EXT.has(low) || FOLDER_EXT.has(low) || (ext.length > 1 && exts.has(low));
+}
+// The paths a line names: { whole, path, symbol, index, end, outside: a path of one machine }, read without emphasis marks and with / as the separator.
+function pathsIn(raw, repoIndex) {
+  const found = [];
+  const line = raw
+    .replace(/(?<![\p{L}\p{N}_/*])(\*{1,3})(?=[^\s*.]|\.[^*]*\/)([^*]*[^\s*])\1(?![\p{L}\p{N}_/*])/gu, '$2')
+    .replace(/(?<![\p{L}\p{N}_/])(_{1,2})([^\s_]\S*\.[A-Za-z][A-Za-z0-9]*(?::[\w$.-]+)?)\1(?![\p{L}\p{N}_/])/gu, '$2')
+    .replace(/(?<=[\p{L}\p{N}_)\]:])\\(?=[\p{L}\p{N}_.@$([])/gu, '/')
+    // A name with a space is read whole inside backticks only, unless it is a command and its file.
+    .replace(/`([^`\s:]+\/[^`\s:.]+ [^`/:]*\.[A-Za-z][A-Za-z0-9]*)(?::([\w$.-]+))?`/gu, (span, path, symbol, index) => {
+      if (repoIndex.files.has(path.split(' ')[0])) return span;
+      found.push({ whole: span.slice(1, -1), path, symbol, index, end: index + span.length });
+      return ' '.repeat(span.length);
+    });
+  for (const m of line.matchAll(PATH_RE)) {
+    const path = repoIndex.files.has(`${m[1]}.${m[2]}`) ? `${m[1]}.${m[2]}` : `${m[1]}.${m[2]}`.replace(/^(?:\.\/)+/, '');
+    if (isPath(path, m[2], repoIndex)) found.push({ whole: m[0], path, symbol: m[3], index: m.index, end: m.index + m[0].length, outside: path.startsWith('~/.') });
+  }
+  for (const m of line.matchAll(/(?<![\p{L}\p{N}])[A-Za-z]:\/[^\s`]*\.[A-Za-z]\w*/gu)) found.push({ whole: m[0], path: m[0], outside: true });
+  return { found, line };
+}
 const NEW_FILE_RE = /\b(new|create[sd]?|creating|to create|novo|nova|criar)\b/i;
 const STAMP_RE = /@([0-9a-f]{12,40})\b/i;
 
@@ -111,27 +170,35 @@ const checks = {
   pointers() {
     const md = readTicket();
     const min = Number(opt('min', 0));
-    const tracked = git('ls-files').split(/\r?\n/).filter(Boolean);
+    const repoIndex = repoFiles();
+    const { tracked, files } = repoIndex;
     const failures = [];
     const notes = [];
     let verified = 0;
     const seen = new Set();
     for (const line of md.split(/\r?\n/)) {
-      for (const m of line.matchAll(PATH_RE)) {
-        const [whole, path, symbol] = m;
+      for (const { whole, path, symbol, outside } of pathsIn(line, repoIndex).found) {
         if (basename(path) === ticketName || seen.has(whole)) continue;
         seen.add(whole);
-        let file = tracked.includes(path) ? path : null;
-        if (!file && !path.includes('/')) {
-          const byName = tracked.filter((f) => basename(f) === path);
-          if (byName.length === 1) file = byName[0];
+        if (outside) { notes.push(`not checked ${whole}: a path of one machine; give it from the repository root`); continue; }
+        let file = [path, path.replace(/^\//, '')].find((p) => files.has(p)) ?? null;
+        let near = [];
+        if (!file) {
+          // A bare name, an alias (@/x, ~/x, @scope/x) or a route folder ([id]/x, (group)/x) is found by the end of the path.
+          const end = path.includes('/') ? (/^[@~[(]/.test(path) ? path.replace(/^[@~][^/]*\//, '') : null) : path;
+          if (end) near = tracked.filter((f) => f === end || f.endsWith(`/${end}`));
+          if (near.length === 1) file = near[0];
+          else if (end && path.includes('/') && (near.length || /^@[^/]/.test(path))) {
+            notes.push(`not checked ${whole}: ${near.length ? `${near.length} files at HEAD end so` : 'a package or an alias'}`);
+            continue;
+          }
         }
         if (!file) {
           if (NEW_FILE_RE.test(line)) {
             notes.push(`skipped ${path}: the line proposes it as a new file`);
             continue;
           }
-          failures.push(`${whole}: no such file at HEAD`);
+          failures.push(near.length > 1 ? `${whole}: ${near.length} files at HEAD have this name; give the path` : `${whole}: no such file at HEAD`);
           continue;
         }
         if (symbol && /^\d/.test(symbol)) {
@@ -221,6 +288,12 @@ const checks = {
   words() {
     const md = readTicket();
     const max = Number(opt('max', 440));
+    const repoIndex = repoFiles();
+    // A line that starts with a path and says what it is.
+    const isPointer = (raw) => {
+      const { found, line } = pathsIn(raw, repoIndex);
+      return found.some((p) => p.index === 0 && /^\s/.test(line.slice(p.end)));
+    };
     let inFence = false;
     let words = 0;
     let nonEmpty = 0;
@@ -236,7 +309,7 @@ const checks = {
       const line = plain(raw);
       const isAc = /^AC-\d+\b/.test(line);
       if (!isAc && /^[A-Za-z][\w()/-]*(?: [\w()/-]+){0,2}\s*:\s/.test(line)) continue;
-      if (!isAc && /^[\w./-]+\.(?:js|mjs|cjs|json|md)(?::[\w$.-]+)?\s/.test(line)) continue;
+      if (!isAc && isPointer(line)) continue;
       words += line.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
     }
     finish(words > max ? [`${words} body words, at most ${max}`] : [], [`${words} body words`]);

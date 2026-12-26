@@ -1,6 +1,6 @@
 # Stale runs
 
-Read when the Stale runs phase starts.
+Read when the scan prints the stale-runs route.
 
 A run says it is in progress and nobody is on it. Only the owner can say whether the work is over, so this process finds out enough to make that one answer easy.
 
@@ -11,7 +11,7 @@ A run says it is in progress and nobody is on it. Only the owner can say whether
 
 This playbook has no PR host, so whether a PR moved is probable at best, from git and the session history: say so, and let the owner confirm.
 
-On a yes to close, close that run alone with `node "$EOS_CORE/tools/run-state/ledger.mjs" close <run> abandoned --final <file>` (`shared/dod.md` §5; the file is a one-line final message naming why), which validates it. Never edit `state.yaml` by hand ([R-ART-01]).
+On a yes to close, close that run alone with `node "$EOS_CORE/tools/run-state/ledger.mjs" close <run> abandoned --final <file>` (the file is a one-line final message naming why), which validates it. Never edit `state.yaml` by hand ([R-ART-01]).
 
 **`ALR-STUCK`.** A live session's background job has been silent for hours. List the processes to see whether the job is alive and working. If it is, say so; if it is gone, tell the owner the session is waiting for nothing.
 

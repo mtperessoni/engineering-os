@@ -1,12 +1,12 @@
 # PR host: Bitbucket Cloud REST
 
-Read when: `pr_host` is `bitbucket`: this intro, §1 to §3 and §5 before the run's first PR-host call, a read included; §4 before its first PR-host write.
+Read when: `pr_host` is `bitbucket`: this intro and §1 to §3 before the run's first PR-host call, a read included; §4 before its first PR-host write.
 
-The outward rules (items, bodies, render check, branch-base checks) are in `shared/outward.md`. A playbook that keeps no run folder (pr-feedback) writes its scripts and bodies in its scratchpad and records no `evidence` or `side_effect` lines; every other rule here holds for it.
+The outward rules (items, bodies, render check, branch-base checks) are in `shared/outward.md`. A playbook that keeps no run folder (pr-feedback) keeps its bodies in its scratchpad, records no `evidence` or `side_effect` lines, and makes each write as a direct `curl` call with the host URL written out, never from a script, because its one ship stop is the permission prompt and the ask rules do not see a script's call (§4, Never). Every other rule here holds for it.
 
-It holds host facts only; workspace, repository, base branch and route come from the project (`repos.<key>.remote`, the bindings, EP-pr). In the installed skill this file is `shared/host-bitbucket.md`; in Core it is `$EOS_CORE/playbooks/_shared/host-bitbucket.md`.
+It holds host facts only; workspace, repository, base branch and route come from the project (`repos.<key>.remote`, the bindings, EP-pr).
 
-A line marked **(verify on the first field run)** follows the host's public API reference but no run of a playbook has proven it yet. On its first use, record the status and the response keys as evidence, and name the result in the final message so the owner can remove the mark. Field runs proved the reads of §3 that carry no mark: paging with `pagelen=50` (comments included), abbreviated hashes, `resolution` on the single-comment read, the build statuses, and the `GET /2.0/user` refusal.
+A line marked **(verify on the first field run)** follows the host's public API reference but no run of a playbook has proven it yet. Check its result before you rely on it, and say in the final message whether it held, so the mark can go.
 
 ## 1. Values
 
@@ -18,7 +18,7 @@ A line marked **(verify on the first field run)** follows the host's public API 
 ## 2. How every call is made
 
 - One small script per call (Node, no dependencies, kept in `<run>/work/`), with the request body built by the script from the rendered file under `<run>/ship/` (`JSON.stringify` of the file's text) and sent as UTF-8 bytes with `Content-Type: application/json`. Never JSON written inside a shell string (it leaves literal `\n` and breaks on quotes); never a file read that returns an object instead of a string.
-- Each response is saved as its redacted extract (`shared/redaction.md`) to `<run>/evidence/host-<action>-<n>.json`, keeping only the fields this procedure reads. This host's people fields are `user`, `author`, `participants` and `reviewers`. Its automated-author field (`shared/redaction.md`, Automated authors): any `user.type` other than `user` (an `app_user`, the account behind an app or an access token) is automated by account (verify on the first field run for the project's review bots); a `user` is a person by account, and the text test still applies.
+- What a run keeps of a response is redacted (`shared/redaction.md`). This host's people fields are `user`, `author`, `participants` and `reviewers`. Its automated-author field (`shared/redaction.md`, Automated authors): any `user.type` other than `user` (an `app_user`, the account behind an app or an access token) is automated by account (verify on the first field run for the project's review bots); a `user` is a person by account, and the text test still applies.
 - **Paging**: list responses carry `values` and, while more exist, `next` (a full URL). Ask for `pagelen=50` and follow `next` until it is absent; a list of 51 comments came back in 2 pages.
 - **Errors**: record method, path, status and the body's shape (`type`, `error.message`, `error.fields` keys), stop and report. 401: credentials. 403: token scope (name the call). 404: wrong `<ws>/<slug>` or id; re-derive it from the remote. 400 or 409: the payload; nothing was created. 429: stop; never loop. Timeout or 5xx on a write: look for the effect through the reads of §3 before any repeat.
 
@@ -44,8 +44,3 @@ Each write follows `shared/outward.md` §5 (its answer, its `side_effect` line w
 - **Re-request review**: the host has no call; one summary comment that mentions the reviewers.
 - **Never**: merge, decline, change the destination or delete a branch. Prose only: the calls run from a Node script (§2), which the [R-OUT-01] `ask` rule on the Bitbucket API does not see (`rules/index.md`). A wrong destination found at read-back is reported; its fix (`PUT <pr>` with a new `destination`, verify on the first field run) is a new item for the owner.
 
-## 5. Known traps
-
-- A body sent as an object or with literal `\n` shows as raw JSON on the PR; always build it from the rendered file (§2) and re-read.
-- The comment list shows every thread as open; read the single comment (§3).
-- A merged PR with `close_source_branch: true` deletes its branch (`shared/outward.md` §4, right before any push).

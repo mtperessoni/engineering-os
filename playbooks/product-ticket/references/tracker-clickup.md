@@ -20,7 +20,6 @@ Use the connector's search or task filter with the symptom's or outcome's words,
 | Everything else | `markdown_description`: the Markdown body with its H2 sections |
 
 - Related or duplicate tasks are linked after creation with the connector's link tool.
-- Comments are listed newest first, about 25 per page (probable).
 
 ## 3. Publish
 

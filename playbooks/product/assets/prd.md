@@ -30,7 +30,7 @@ Journey: 1. <step> 2. <step>
 
 ## Requirements
 
-<!-- Only while the PRD has at most 10 REQ; above that, the rows move to the step files and this section becomes "Across steps". -->
+<!-- Only while the PRD has at most 10 REQ. Above that, new rows go to step files; before approval these rows may move there too, after it they stay here (references/prd.md §3). -->
 
 | ID | Requirement (EARS) | Acceptance check | Phase | Evidence |
 |---|---|---|---|---|

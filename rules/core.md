@@ -6,7 +6,7 @@ R-ASK-01: Ask at once, short and numbered with a recommendation, when only the o
 R-EVID-01: Claim reproduced, fixed or done only with recorded evidence, and label every claim confirmed or probable, because the owner decides from what you write.
 R-OUT-01: Nothing outward (a push, PR, ticket comment, approval or publication) runs without the owner's explicit request in the session, because it reaches other people and cannot be taken back. The standing exceptions are listed in `rules/index.md`.
 R-GIT-01: In a shared tree, never `git stash`, `reset`, `checkout`, `restore` or `commit --amend`, because other sessions' work lives there; commit messages go through a file.
-R-OPS-01: Never kill processes by image name, which stops other sessions' work; stop your own by PID, and hand back with no process, container or worktree you started still running or dangling.
+R-OPS-01: Never kill processes by image name, which stops other sessions' work; stop your own by PID, and hand back with no process or container you started still running; worktrees stay for the owner's cleanup, because another session may be using one.
 R-OPS-03: Start every process hidden (the runtime's own hidden-window option, each child of a detached process included) and every browser, e2e run and browser tool headless unless the owner asks to watch in the session, because a window takes the owner's focus: headed mode, a UI mode, a debugger or a pause call of any browser tool opens one; a runner config you write or copy is headless outright.
 R-SAFE-01: Safety nets (guardrails, alarms, rollback switches, tenant configuration) change only with the owner's explicit yes.
 R-LANG-01: Write every artifact (code, commits, PRs, tickets, docs) in English, whatever language the owner chats in.

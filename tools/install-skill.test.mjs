@@ -121,12 +121,12 @@ test('install copies only the shared files the skill reaches, through other shar
   assert.match(run(src, target).stdout, /removed 1 file\(s\): shared\/a\.md/, 'a file no longer reached is pruned');
 });
 
-test('the three delivery skills install no file of the old run contract (plan 105)', T, () => {
+test('the three delivery skills install only what their contract uses (plan 105)', T, () => {
   const root = path.resolve(import.meta.dirname, '..', 'playbooks');
-  const old = ['run-contract.md', 'run-records.md', 'run-setup.md', 'run-clock.md', 'sheets.md', 'dod.md', 'gates.md', 'exceptions.md', 'subagents.md', 'resume.md', 'knowledge.md', 'final-message.md', 'closer-brief.md', 'brief-common.md', 'review-contract.md', 'INDEX.md'];
+  const other = ['sheets.md', 'exceptions.md', 'resume.md', 'knowledge.md', 'final-message.md', 'review-contract.md', 'INDEX.md'];
   for (const name of ['bug-resolution', 'feature-development', 'ticket-tester']) {
     const files = [...expected(path.join(root, name)).keys()].filter((f) => f.startsWith('shared/')).map((f) => f.slice(7));
-    assert.deepEqual(files.filter((f) => old.includes(f)), [], `${name}: points at a file plan 099 replaced`);
+    assert.deepEqual(files.filter((f) => other.includes(f)), [], `${name}: points at a file its contract does not use`);
     for (const f of ['delivery-contract.md', 'browser-testing.md', 'workspace.md', 'outward.md', 'hyper.md']) assert.ok(files.includes(f), `${name}: ${f}`);
   }
 });
@@ -212,7 +212,7 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
   const names = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(root, d.name, 'SKILL.md'))).map((d) => d.name);
   assert.ok(names.includes('bug-resolution'));
   assert.ok(!names.includes('_shared'), '_shared is not a playbook');
-  for (const f of ['run-contract.md', 'state.yaml']) assert.ok(fs.existsSync(path.join(root, '_shared', f)), `_shared/${f} exists`);
+  for (const f of ['delivery-contract.md', 'review-contract.md', 'state.yaml']) assert.ok(fs.existsSync(path.join(root, '_shared', f)), `_shared/${f} exists`);
   // The host procedures present are exactly the ones the shared index lists (read at test time, so no host is named here).
   const hostFiles = fs.readdirSync(path.join(root, '_shared')).filter((f) => /^host-.+\.md$/.test(f)).sort();
   const indexed = [...fs.readFileSync(path.join(root, '_shared', 'INDEX.md'), 'utf8').matchAll(/\]\((host-[^)]+\.md)\)/g)].map((m) => m[1]).sort();

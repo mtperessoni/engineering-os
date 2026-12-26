@@ -4,7 +4,7 @@
 //   start      SKILL.md plus every Know-how read whose condition names a start ("when the run starts", "before the first ledger
 //              line", "before Dedup", "before the scan"), a section where one is named, and the second hop through
 //              `references/phases/s0-start.md` where it says "now" (`shared/x.md` §1 now);
-//   triggered  the reads a tool or a step triggers (`ledger.mjs --help`, the run clock, estimating, redaction, state.yaml, a host
+//   triggered  the reads a tool or a step triggers (`ledger.mjs --help`, redaction, state.yaml, a host
 //              file): a short per-playbook list in tools/playbooks/start-reads.json, never discovered from prose.
 // A size is a reported target, never a failing check. Offline, read-only. Used by tools/doc-audit/check.mjs (`s0-load`) and
 // tools/playbooks/budget.test.mjs.
@@ -71,7 +71,7 @@ export function knowHowStartReads(skillText) {
   return out;
 }
 
-/** The second hop: `references/phases/s0-start.md` names contract sections "now" (`shared/run-contract.md` §1 now). */
+/** The second hop: `references/phases/s0-start.md` names contract sections "now" (`shared/x.md` §1 now). */
 function hopReads(bundle, rel) {
   if (!/(^|\/)s0-start\.md$/.test(rel)) return [];
   try { return [...fs.readFileSync(path.join(bundle, rel), 'utf8').matchAll(HOP)].map((m) => ({ rel: m[1], section: m[2] })); } catch { return []; }

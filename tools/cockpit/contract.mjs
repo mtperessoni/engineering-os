@@ -420,7 +420,7 @@
  * @property {string[]} items
  * @property {string|null} answer_hint
  * @property {{kind: 'decision'|'question'|'approval', question: string, items: {n: number, title: string, choices: {letter: string, text: string}[], recommended?: string}[]}|null} ask
- *   the waiting gate's structured ask (plan 023 slice 6; run contract §4), read before the sheet's prose; null when absent or invalid
+ *   the waiting gate's structured ask (plan 023 slice 6), read before the sheet's prose; null when absent or invalid
  */
 
 /**

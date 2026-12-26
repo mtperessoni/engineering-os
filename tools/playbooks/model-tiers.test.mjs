@@ -18,10 +18,9 @@ test('every dispatch brief template opens with its tier line', T, () => {
   for (const f of briefs) assert.match(fs.readFileSync(f, 'utf8').split('\n')[0], /^tier: (deep|balanced|\{[a-z ]+\})$/, path.relative(CORE, f));
 });
 
-test('every playbook says which tier its main thread runs on, and the contract says what to do on a mismatch', T, () => {
+test('every playbook says which tier its main thread runs on', T, () => {
   assert.ok(skills.length >= 14);
   for (const s of skills) assert.match(read(s, 'SKILL.md').split('\n---')[0], /^ {2}eos-main-tier: "(balanced|deep)"$/m, s);
-  assert.match(read('_shared', 'run-contract.md'), /eos-main-tier/);
 });
 
 test('review triage: the main thread does not re-judge a finding; a disputed Critical or High goes back to an eos-reviewer', T, () => {

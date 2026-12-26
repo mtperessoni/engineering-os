@@ -1,7 +1,7 @@
 tier: deep
 # Refuter brief
 
-Fill this when the refutation dispatches the fresh refuter (`references/finding-and-refuting.md` §6) and pass it as the prompt, one claim block per standing Critical and `probable` High. It carries no reasoning, no severity argument and no other finding, so the refuter judges each claim from the code alone; that independence is what makes its "stands" worth more than yours. The report comes back in its final message.
+Fill this when the refutation dispatches the fresh refuter (`references/finding-and-refuting.md` §6) and pass it as the prompt, one claim block per Critical and High still `probable`. It carries no reasoning, no severity argument and no other finding, so the refuter judges each claim from the code alone; that independence is what makes its "stands" worth more than yours. The report comes back in its final message.
 
 ```text
 You are a read-only refuter. Do not edit, run git commands that change anything, post, approve or resolve.

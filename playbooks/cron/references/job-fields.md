@@ -1,6 +1,6 @@
 # Job fields
 
-Read when: you add a job or change one of its fields. Ask the owner only for what the project cannot tell you; `validateJob` (`tools/cron/runner.mjs`) gives the bounds and refuses what the Hard limits of `SKILL.md` name.
+Read when: you add a job or change one of its fields. `validateJob` (`tools/cron/runner.mjs`) gives the bounds and refuses what the Hard limits of `SKILL.md` name.
 
 - `name`: lower-case letters, digits and dashes (`pr-review`).
 - `every`, `from`, `to`, `days`: for example `3h`, `09:00`, `18:00`, `mon-fri`; `to` is included.

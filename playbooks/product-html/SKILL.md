@@ -22,7 +22,7 @@ metadata:
 ## Done when
 
 - The renderer exited 0 and its summary lists each page asked for as written or unchanged, with its `file:///` link; under `--status` it lists the stale pages and writes nothing (`tools/product-html/cli.mjs`).
-- The hand-back gives each link with its state (written, unchanged, stale, missing) and every warning the renderer printed, verbatim, each with "fix it in the Markdown through `/product`, then `/product-html refresh`".
+- The hand-back gives each link with its state (written, unchanged, stale, missing, orphan, removed) and every warning the renderer printed, verbatim, each with "fix it in the Markdown through `/product`, then `/product-html refresh`".
 
 ## Hard limits
 
@@ -33,7 +33,7 @@ metadata:
 
 ## Gotchas
 
-- A page is a snapshot: it goes stale when the target's `docs/product/` changes after it; `--status` names the stale pages, `--refresh` rewrites only those. (plan 053)
+- A page is a snapshot: it goes stale when the target's `docs/product/` changes after it; `--status` names the stale pages; `--refresh` rewrites those and the hub, and removes a page whose PRD is gone. (plan 053)
 - A `.product-view` folder the renderer refuses is someone's own folder, so it is never deleted to make room. (plan 078)
 
 ## Stops

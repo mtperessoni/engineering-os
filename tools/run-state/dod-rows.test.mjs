@@ -107,23 +107,7 @@ test('at any depth a missing report.md or a process left up still fails (plan 08
   assert.match(dodRows(up)[0], /\| no: pid 41 still up \|$/);
 });
 
-test('dod.md closes with ledger.mjs close, keeps every proof and safety item whole, and no gate or Finish snapshot is mandatory (plan 102)', T, () => {
-  const dod = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'dod.md'), 'utf8');
-  const head = dod.split('\n1. **Stop**')[0];
-  assert.match(head, /ledger\.mjs"? close <run> <done\|partial\|abandoned> --final <file>/);
-  assert.match(head, /closer\*\* subagent[\s\S]*?is optional/);
-  assert.match(head, /Finish writes no snapshot line/);
-  assert.doesNotMatch(head, /E-Finish-snap|Depth line|proof check/, 'no Finish snapshot, depth or proof check is named (plan 103 S1)');
-  for (const keep of ['the proof bars', 'the go-ahead and ship stops', 'every owner answer', 'the `side_effect` lines', 'the independent review', 'the labels', 'steps 1, 2 and 5', 'H-1 to H-5', 'a `validate` that passes']) assert.ok(head.includes(keep), `Finish keeps ${keep}`);
-  // the run-hygiene table and the stop of processes stay whole
-  for (const h of ['H-1', 'H-2', 'H-3', 'H-4', 'H-5']) assert.ok(dod.includes(`| ${h} |`), `${h} row`);
-  assert.match(dod, /\*\*Stop\*\* every process the run started/);
-  assert.match(dod, /`stopped` line goes in the batch/);
-  // no mandatory gate line or snapshot at Finish, and no one-call-per-line instruction
-  assert.doesNotMatch(dod, /append `E-Finish-snap`|append the \*\*G-DOD\*\* line|G-LEARN\*\* \(§4\)/);
-});
-
-test('validate says the H rows are read from its output, not pasted into report.md (dod.md section 2)', { timeout: 20000 }, () => {
+test('validate says the H rows are read from its output, not pasted into report.md', { timeout: 20000 }, () => {
   const src = fs.readFileSync(path.join(import.meta.dirname, 'ledger.mjs'), 'utf8');
   assert.match(src, /DoD H rows \(from the ledger; read here, not copied into report\.md\):/);
   assert.doesNotMatch(src, /paste into report\.md/);

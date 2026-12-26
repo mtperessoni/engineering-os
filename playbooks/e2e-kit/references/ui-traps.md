@@ -1,6 +1,6 @@
 # Traps past runs paid for
 
-Read when: `build` or `harvest` writes a kit's traps (the Traps section of its `areas/<tag>.md` files), or a run's red is not the assertion and the area's brief has no line for it. Each trap cost an audited run time (plan 067's audit of 815 runner invocations, and the 37 traps one project's 249 run specs recorded).
+Read when: `build` or `harvest` writes a kit's traps (the Traps section of its `areas/<tag>.md` files), or a run's red is not the assertion and the area's brief has no line for it. Each trap cost a past run time (plan 067).
 
 Each trap has one home. A trap of a capability lives in that capability's doc, which every kit carries, and this file keeps the rest. Neither is copied into an area file. The Traps of the project's `areas/<tag>.md` (and `areas/all.md`) keep only the traps specific to the project: this project's locator for a widget trap below, or a trap no generic doc names.
 
@@ -8,10 +8,10 @@ Contents: 1 Environment · 2 Login, session and tenant · 3 UI library widgets �
 
 ## 1. Environment
 
-- **A deployed build not yet serving the merge.** "Merged" is not "deployed": compare the served bundle (a `last-modified` header, a string only the change adds) before a run on a deployed environment. The readiness probe checks it.
+- **A deployed build not yet serving the merge.** "Merged" is not "deployed": compare the served bundle (a `last-modified` header, a string only the change adds) before a run on a deployed environment.
 - **A held port, a shared container**: another session's server or service; `shared/workspace.md` §3 says what a run does. A cache may answer 500 for about 30 s after its engine starts: wait for it to answer.
 - **A monorepo tool serving the wrong tree.** A dev server started from a worktree serves the main checkout when the tool's workspace-root variable or daemon points there; set them per tree (the map names them).
-- **A shared `node_modules`**: the gotcha in `SKILL.md`. Check `npm ls --depth=0` before a run.
+- **A shared `node_modules`**: the gotcha in `SKILL.md`; `npm ls --depth=0` shows an emptied install.
 - **A detached dev server that exits silently.** Check its PID right before the runner starts, not only when it was launched.
 - **Realtime only on a deployed environment.** A local back end may emit no subscriptions or socket events; a realtime criterion is proved on the environment that has them.
 
@@ -24,7 +24,7 @@ These traps live in the capability docs of the template:
 ## 3. UI library widgets
 
 - **Virtualized lists and tables**: only the rows in view exist in the DOM. Narrow the list (search, filter) first; scroll the container otherwise (`VirtualList` in `pages/components.ts`); never `nth()`. Lists that switch to virtual rendering past a size (for example 10 items) pass with small data and fail with real data.
-- **Select options in a portal** at the end of the page, often virtualized too: look the option up on the page; scroll its list holder when it is not rendered. Some libraries keep hidden `role=option` copies for accessibility while the visible item carries a `title`: target the visible one.
+- **Select options in a portal** at the end of the page, often virtualized too: look the option up on the page; scroll its list holder when it is not rendered.
 - **A select whose only `role=option` elements are an offscreen accessibility copy** (a component library that renders an offscreen copy for screen readers, while the visible items have no role): `getByRole('option')` finds the copy, a click on it times out or picks the wrong row, and the count of options is wrong. Set `Select.options` (`pages/components.ts`) once to the visible items' locator in `support/page-prep.ts`, and read the count from the list's `aria-setsize`; the library's own locator goes to the project's kit catalog.
 - **A select whose search filters on the value, not the label** (ids as values): click the option, never type its label.
 - **Pagers** that show only the neighbouring pages and hide the size changer on narrow screens: go to a page by the URL or the next button, not by a page number that may not be shown.

@@ -28,11 +28,11 @@ Each rule of [rules/index.md](../../../rules/index.md) that a playbook implement
 | R-SCOPE-03, R-DEL-03 | Out of scope on the go-ahead; `X-SCOPE` |
 | R-EVID-01 | Claims labelled confirmed or probable in what the owner reads ([gates-and-evidence §6](gates-and-evidence.md#6-claims-confirmed-or-probable)) |
 | R-OUT-01 | `· outward` actions behind the ship stop, approved in the acting session (GT-03) |
-| R-GIT-01, R-OPS-01, R-DOCK-01 | Hard limits held by the guard hook `tools/hooks/guard.mjs`, registered per profile by `tools/hooks/install-hooks.mjs`; H-1 |
+| R-GIT-01, R-OPS-01, R-DOCK-01 | Hard limits held by the guard hook `tools/hooks/guard.mjs`, registered per profile by `tools/hooks/install-hooks.mjs`; row H-1 of `ledger.mjs validate` (a process left running) |
 | R-SAFE-01 | `X-SAFETY`; GE-03 |
 | R-TEST-01..R-TEST-03, R-OPS-02 | The P-REGRESSION proof: red at the base, green at the shipping HEAD, the touched modules' tests against the base; a test is never loosened to pass; `X-REPEAT` |
 | R-LEARN-01 | The run note at the end of the run |
-| R-PROG-01 | The progress line at gates and slice ends ([run contract §6](../../../playbooks/_shared/run-contract.md#6-progress-line)) |
+| R-PROG-01 | The progress line at gates and slice ends ([working-defaults §1](../working-defaults.md#1-sizes-slices-and-progress)) |
 | R-DEL-01, R-DEL-02, R-DEL-05 | Slices; `G-SLICE`; `X-BUDGET`; the size-L plan |
 | R-DEL-06 | An owner stop before any step that changes a rule, showing it as today against proposed |
 | R-REV-01 | An independent review of the diff that ships, with its round cap |

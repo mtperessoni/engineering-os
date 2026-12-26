@@ -1,4 +1,4 @@
-// The missing-binding defaults of run contract §2d, printed by `ledger.mjs defaults <run>` (plan 081): one line per binding the
+// The missing-binding defaults, printed by `ledger.mjs defaults <run>` (plan 081): one line per binding the
 // playbook uses that the project leaves unbound, with the default taken and the fact it rests on. The go-ahead's "Defaults taken
 // and deviations" line lists these items, so the agent does not work each default out. Read-only: nothing is written.
 import fs from 'node:fs';
@@ -11,9 +11,9 @@ import { resolveFor, locateCheckouts } from '../which-lite.mjs';
 const CHECKS = ['tests', 'test_cmd', 'lint_cmd', 'typecheck_cmd', 'full_suite'];
 const NO_CALL = 'every PR-host write stops at its sheet as X-DEP; reads still run';
 
-// The run contract §2 default for a missing check binding: the project's own `bindings.check_defaults` (a command, or a map by
-// repository), never a guess from the tree (the tool names no tool, script or ecosystem). Nothing there: not run, never
-// counted green. The build runs only when bound.
+// The default for a missing check binding: the project's own `bindings.check_defaults` (a command, or a map by
+// repository), never a guess from the tree (the tool names no tool, script or ecosystem). Nothing there: the command the repository
+// documents, else not run, never counted green. The build runs only when bound.
 function defaultCmd(bindings, name, repo) {
   if (name === 'build_cmd') return null;
   let v = bindings?.check_defaults?.[name];
@@ -22,7 +22,7 @@ function defaultCmd(bindings, name, repo) {
   return typeof v === 'string' && v.trim() ? v.trim() : null;
 }
 
-/** A check binding for one repository: { cmd, source: 'binding' | 'default' } or { notRun: reason } (run contract §2). */
+/** A check binding for one repository: { cmd, source: 'binding' | 'default' } or { notRun: reason }. */
 export function resolveCmd(bindings, name, repo, tree) {
   let v = bindings?.[name];
   const kinds = (o) => o && typeof o === 'object' && ['cmd', 'skill', 'recipe', 'kind'].some((k) => k in o);
@@ -39,18 +39,18 @@ export function resolveCmd(bindings, name, repo, tree) {
   return { notRun: `no ${name} bound` };
 }
 
-/** The bindings each playbook uses (its phase file's Bindings table). A playbook with no entry reports every binding of §2d. */
+/** The bindings each playbook uses (its phase file's Bindings table). A playbook with no entry reports every binding. */
 const USES = {
   'bug-resolution': ['tracker', 'workspace', 'repro', 'e2e', 'design', ...CHECKS, 'ac_verify', 'review', 'pr', 'pr_base'],
 };
 const ALL = ['tracker', 'workspace', 'repro', 'e2e', 'design', ...CHECKS, 'build_cmd', 'lib_manifests', 'ac_verify', 'review', 'plan_dir', 'pr', 'pr_base'];
 
-/** Fixed defaults (contract §2d): the text taken when the binding is missing. */
+/** Fixed defaults: the text taken when the binding is missing. */
 const FIXED = {
   tracker: 'kind: none; the owner pastes the ticket (external claims probable), no ticket comment is drafted',
-  workspace: 'the worktree rule of contract §2a',
-  repro: 'kind: none; drafted under <run>/evidence/repro/ and placed untracked in the detached tree when its runner needs it there (§2b)',
-  e2e: "the repository's own browser suite, found by its runner config; none found means no UI runner is bound (§2b)",
+  workspace: 'the worktree rule of shared/workspace.md §2a',
+  repro: 'kind: none; drafted under <run>/evidence/repro/ and placed untracked in the detached tree when its runner needs it there (shared/workspace.md §2b)',
+  e2e: "the repository's own browser suite, found by its runner config; none found means no UI runner is bound",
   design: 'kind: none',
   ac_verify: 'kind: none',
   review: 'no lenses, core passes only',
@@ -87,7 +87,7 @@ export function defaultLines({ bindings = {}, used, repos, projectRepos = [] }) 
       if (CHECKS.includes(name)) {
         if (boundFor(bindings, name, key, keys) !== undefined) continue;
         const r = resolveCmd(bindings, name, key);
-        out.push(r.cmd ? `${t}: ${r.cmd}, resting on bindings.check_defaults` : `${t}: not run: no ${name} bound, listed as a default on the ship sheet; a command the repository's AGENTS.md, CLAUDE.md or README names is proposed to the owner to bind, not run as bound, resting on no ${name} binding`);
+        out.push(r.cmd ? `${t}: ${r.cmd}, resting on bindings.check_defaults` : `${t}: none bound; run the command the repository's AGENTS.md, CLAUDE.md or README names, and with none there it is not run, said so on the ship sheet; resting on no ${name} binding`);
       } else if (name === 'pr') {
         if (boundFor(bindings, 'pr', key, keys) !== undefined || boundFor(bindings.pr_api, 'ep', key, keys) !== undefined) continue;
         out.push(`${t}: ${NO_CALL}, resting on no pr or pr_api.ep binding`);

@@ -1,6 +1,6 @@
-// layout: what a run folder holds (plan 012; playbooks/_shared/run-contract.md §4). Node, no dependencies.
+// layout: what a run folder holds (plan 012). Node, no dependencies.
 // The one list of run folder names: the ledger tool, the audit, the cockpit and the graders read these constants and keep
-// none of their own; layout.test.mjs checks them against the Layout bullet of the run contract.
+// none of their own. The root holds only the core files and the role entries; anything else a run writes goes under work/.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -14,7 +14,7 @@ export const LEGACY_DIRS = ['review', 'repro', 'diagnosis'];
 export const LEGACY_FILES = ['plan.md', 'review-sheet.md', 'feedback-sheet.md', 'replies.md', 'handoff-sheet.md', 'context-map.md', 'impact-map.md', 'acceptance.md', 'hypotheses.md', 'design-inventory.md'];
 
 const EXCEPTION = /^X-[A-Z]+$/;
-export const CLOSED = ['done', 'partial', 'abandoned']; // re-entry starts a new run after any of these (run contract §4); ledger.mjs re-exports it
+export const CLOSED = ['done', 'partial', 'abandoned']; // re-entry starts a new run after any of these; ledger.mjs re-exports it
 const KIND = /^[a-z0-9][a-z0-9.-]*$/i;
 
 export const isLayout = (state) => Number(state?.layout) === LAYOUT_VERSION;
@@ -44,7 +44,7 @@ export function layoutErrors(run, state, entries) {
     const ok = dir ? ROLE_DIRS.includes(name) || name === WORK_DIR : CORE_FILES.includes(name) || ROLE_FILES.includes(name);
     if (!ok) errs.push(`${name}${dir ? '/' : ''}: not a core file or role entry; move it under ${WORK_DIR}/`);
   }
-  // Plan 050: a closed run holds every core file, so the final message is written before the status (shared/dod.md §5).
+  // Plan 050: a closed run holds every core file, so the final message is written before the status.
   if (CLOSED.includes(state?.status)) for (const f of missingCore(run)) errs.push(`${f}: a closed run holds every core file; write it before setting the status`);
   for (const e of entries) {
     if (e.kind === 'gate' && e.result === 'waiting') {

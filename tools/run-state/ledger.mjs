@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ledger: the run's append-only history (run contract §4). Node, no dependencies.
+// ledger: the run's append-only history. Node, no dependencies.
 //   node ledger.mjs new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>]   create the run folder <artifacts>/<subject>/runs/<playbook>-<yyyymmdd>-<4 hex>
 //                                                                  with its state.yaml (plan 070); exit 1 + `open: <run>` when one is open (resume it)
 // Plan 070 D8: `append` also writes `actor:` (the git user.email of the run's repository, else the cwd) into state.yaml when absent; never into a ledger line.
@@ -23,7 +23,7 @@
 //   node ledger.mjs snapshot <run> [--checkout <key>=<dir>]...     main-checkout record of bug-resolution (plan 081): the first call writes evidence
 //                                                                  E-S5 (HEAD and `git status --porcelain` line count of each main checkout, from the
 //                                                                  resolver's checkout.<key> or --checkout), each later one E-S5-<n>, unchanged or what moved;
-//                                                                  exit 1 when a checkout changed. `append` stamps `stop_at_min` (run contract §6a) the same way: by the tool
+//                                                                  exit 1 when a checkout changed. `append` stamps `stop_at_min` the same way: by the tool
 // Plan 081 F5b: a dispatch's step line carries `agent_id` beside `agent` (read back with `has <run> --kind step --agent <name>`, no -id.txt file);
 // every `append` ends with a two-line status (`processes: ...`, `last: step ... · gate ... · next ...`), and `open <run>` prints it alone.
 //   node ledger.mjs open <run>                                     the status alone
@@ -143,7 +143,7 @@ function artifactFileErrors(run, entry) {
 }
 
 // A repository can see several commits, pushes and PRs in one run (fix rounds, plan-B slices), so their target carries
-// a key that `has` can tell apart (run contract §4). Other actions keep `<repo key>#<pr>/<thread or comment id>`.
+// a key that `has` can tell apart. Other actions keep `<repo key>#<pr>/<thread or comment id>`.
 export const TARGET_KEYS = [
   { actions: ['commit'], form: '<repo>@<branch>#<change>', re: /^[^@#\s]+@[^@\s]+#[^#\s]+$/ }, // the last '#' ends the branch
   { actions: ['push'], form: '<repo>@<branch>@<sha>', re: /^[^@#\s]+@[^@#\s]+@[0-9a-f]{7,40}$/i },
@@ -159,10 +159,10 @@ export const STATUS = ['active', 'waiting-human', 'waiting-review', 'blocked', '
 export { CLOSED }; // the one list is in layout.mjs (R-SSOT-01)
 const REPO_KEYS = ['base', 'anchor', 'worktree'];
 
-// Credential shapes that must never reach the ledger (contract §4a); the caller redacts before appending.
+// Credential shapes that must never reach the ledger; the caller redacts before appending.
 export const CREDENTIAL = [/\b(?:Bearer|Basic)\s+[A-Za-z0-9+/_.=-]{12,}/, /\beyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\/\/[^/\s:@]+:[^/\s@]+@/];
 
-// A deviation is cited by its own id, so a sheet's Defaults taken and deviations line can list it (run contract §4, §7).
+// A deviation is cited by its own id, so a sheet's Defaults taken and deviations line can list it.
 export const DEVIATION_ID = /^E-[A-Za-z0-9][A-Za-z0-9.-]*-dev-[1-9]\d*$/;
 
 function typeOk(type, v) {
@@ -280,7 +280,7 @@ function strings(v, out = []) {
 const ASK_KINDS = ['decision', 'question', 'approval'];
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
 
-/** Errors of a waiting gate's structured ask (plan 023 slice 6; run contract §4, the `gate` row): what the owner owes,
+/** Errors of a waiting gate's structured ask (plan 023 slice 6, the `gate` row): what the owner owes,
  *  so the cockpit shows buttons instead of parsing the sheet's prose. Optional: a sheet alone stays valid. */
 export function askErrors(entry) {
   if (!Object.hasOwn(entry, 'ask')) return [];
@@ -325,8 +325,8 @@ export function entryWarnings(kind, entry) {
   }
   // Plan 073: a line written after the fact is `late: true`, no departure from the playbook (no deviation id, no sheet row).
   if ((kind === 'step' || kind === 'gate') && Object.hasOwn(entry, 'late') && typeof entry.late !== 'boolean') w.push(`${kind}: late must be true or false`);
-  if (entry.late === true && entry.deviation === true) w.push(`${kind}: late: true and deviation: true on one line; a line written late is no departure (run contract §4): keep late, or write the departure on its own line`);
-  if (kind === 'step' && entry.deviation === true && !(typeof entry.id === 'string' && DEVIATION_ID.test(entry.id))) w.push(`step: deviation: true needs id E-<step>-dev-<n> (run contract §4), got ${entry.id ?? 'none'}`);
+  if (entry.late === true && entry.deviation === true) w.push(`${kind}: late: true and deviation: true on one line; a line written late is no departure: keep late, or write the departure on its own line`);
+  if (kind === 'step' && entry.deviation === true && !(typeof entry.id === 'string' && DEVIATION_ID.test(entry.id))) w.push(`step: deviation: true needs id E-<step>-dev-<n>, got ${entry.id ?? 'none'}`);
   return w;
 }
 
@@ -357,7 +357,7 @@ export function checkEntry(kind, entry) {
   if (kind === 'side_effect' && Object.hasOwn(entry, 'answer') && !(typeof entry.answer === 'string' && /^[^/\s]+\/[^/\s]+$/.test(entry.answer))) errs.push(`side_effect: answer must be <sheet>/<item> (shared/outward.md §5), got ${JSON.stringify(entry.answer)}`);
   if (kind === 'side_effect' && typeof entry.action === 'string' && typeof entry.target === 'string') {
     const key = TARGET_KEYS.find((k) => k.actions.includes(entry.action.toLowerCase()));
-    if (key && !key.re.test(entry.target)) errs.push(`side_effect: ${entry.action} target must be ${key.form} (run contract §4), got ${entry.target}`);
+    if (key && !key.re.test(entry.target)) errs.push(`side_effect: ${entry.action} target must be ${key.form}, got ${entry.target}`);
   }
   if (kind === 'artifact') {
     errs.push(...artifactPathErrors(entry.path));
@@ -380,12 +380,12 @@ export function checkEntry(kind, entry) {
   // Plan 081 F5b: the dispatch's ID lives on its step line (beside agent, brief, report), no `subagents/<name>-id.txt` file; resume reads it with `has`.
   // Plan 073: a line written after the fact is `late: true`, no departure from the playbook (no deviation id, no sheet row).
   if (Object.hasOwn(entry, 'state')) errs.push(...stateFieldErrors(kind, entry.state));
-  if (strings(entry).some((s) => CREDENTIAL.some((re) => re.test(s)))) errs.push(`${kind}: a value looks like a credential; redact it (run contract §4a) before appending`);
+  if (strings(entry).some((s) => CREDENTIAL.some((re) => re.test(s)))) errs.push(`${kind}: a value looks like a credential; redact it before appending`);
   return errs;
 }
 
-/** Plan 073: the state.yaml keys a run changes as it goes ride on the step or gate line that changes them (run contract §4,
- *  Create), so `append` writes them and no hand rewrite or separate validate follows. The keys written once, `next`
+/** Plan 073: the state.yaml keys a run changes as it goes ride on the step or gate line that changes them,
+ *  so `append` writes them and no hand rewrite or separate validate follows. The keys written once, `next`
  *  (its own field), `repos` and `handoff` (nested) stay out. */
 export const LINE_STATE = { status: STR, route: STR, estimate_min: NUM, fix_estimate_min: NUM, stop_at_min: NUM, slice: ID };
 function stateFieldErrors(kind, st) {
@@ -421,7 +421,7 @@ export function readLedger(run) {
   return { file, text, entries, errors };
 }
 
-/** A waiting gate line is its own snapshot (plan 069, run contract §6): it gets `snap` with the run's clock, its stop
+/** A waiting gate line is its own snapshot (plan 069): it gets `snap` with the run's clock, its stop
  *  and the side effects by action up to that line, so no `E-<gate>-snap` evidence line is written. A given snap is kept. */
 function stampSnapshots(run, objs, session) {
   const gates = objs.filter(isSnapshotGate);
@@ -444,14 +444,14 @@ function stampSnapshots(run, objs, session) {
   }
 }
 
-// Plan 081 F3 (run contract §6a): `stop_at_min` is stamped by `append`, never computed by the agent. Where the go-ahead passes
+// Plan 081 F3: `stop_at_min` is stamped by `append`, never computed by the agent. Where the go-ahead passes
 // (the first `pass` gate line after an answer on sheet go-ahead or plan) or, for the playbooks with no go-ahead gate, on the
 // scope line (the step line that sets `estimate_min`), and again on ticket-tester's G-FIX pass line that carries its own `fix_estimate_min`: the run's clock at that line + 1.5 x the estimate (the fix's, on that line), rounded up. A line that
 // gives its own `stop_at_min` keeps it; a run with no estimate gets none.
 const GO_AHEAD_SHEETS = ['go-ahead', 'plan'];
 const SCOPE_LINE_PLAYBOOKS = ['pr-review', 'ticket-tester'];
 // ticket-tester's fix sheet (assets/fix-sheet.md, gate G-FIX): its pass line carries the fix's own `fix_estimate_min` (the run's `estimate_min` stays its
-// scope estimate, beside its total elapsed time, run contract §6a) and restamps the stop from it (fix-to-green.md §2); a pass line with no fix estimate leaves the stop where it is.
+// scope estimate, beside its total elapsed time) and restamps the stop from it (fix-to-green.md §2); a pass line with no fix estimate leaves the stop where it is.
 const isFixPass = (o) => o.kind === 'gate' && o.result === 'pass' && (o.sheet === 'fix' || o.id === 'G-FIX') && typeof o.state?.fix_estimate_min === 'number';
 function stampStop(run, objs, session) {
   let st;
@@ -494,7 +494,7 @@ export function append(run, kind, entry, opts = {}) {
   return obj;
 }
 
-// Plan 081 F5a (run contract §4b): a line that names `repo` and leaves `sha` out gets the HEAD of that repository's checkout, the
+// Plan 081 F5a: a line that names `repo` and leaves `sha` out gets the HEAD of that repository's checkout, the
 // `worktree` of state.yaml `repos.<repo>`, from git. A repository the state lacks, or git cannot read, is left alone. Not a
 // `baseline` line (its required `sha` is the run's base) and not an `evidence` line (one may record a base run).
 const SHA_FILLED = ['step', 'gate', 'review'];
@@ -554,7 +554,7 @@ function renderFailures(files) {
 /** The label check of `checks.mjs labels` on each file the owner reads, against the ledger plus the lines about to be
  *  written (a sheet may cite the snapshot of its own append). Plan 076 slice 6 (gates-and-evidence GE-01): it grades a
  *  line's form, not an outcome, so it is a report, never a refusal; gate honesty and completeness check that what a gate
- *  cites exists. Labels are for what the owner reads (contract §7): a body that leaves the machine (`ship/`) and a record
+ *  cites exists. Labels are for what the owner reads: a body that leaves the machine (`ship/`) and a record
  *  (`evidence/`, `verification/`, `work/`) get none (plan 069 eval: records were 18 of the label refusals). */
 function labelFindings(run, objs, files) {
   const read = files.filter((f) => ownerFacing(run, f));
@@ -571,18 +571,18 @@ function uncitedWarning(run) {
   if (!fs.existsSync(path.join(run, 'final-message.md'))) return null;
   try {
     const un = uncitedEvidence(run, readLedger(run).entries);
-    return un.length ? `warning: uncited evidence: ${un.join(', ')} (cite each where a reader needs it, or write none next time: run contract §4)` : null;
+    return un.length ? `warning: uncited evidence: ${un.join(', ')} (cite each where a reader needs it, or write none next time)` : null;
   } catch { return null; }
 }
 
 /** Plan 083 S4 (R-ART-01): one warning per record that still cites a refuted evidence ID, unchanged since; never a fail. */
 function refutedWarnings(run) {
   try {
-    return refutedCitations(run, readLedger(run).entries).map((x) => `warning: ${x.file} cites ${x.id}, refuted at ${x.refutedAt}, and is unchanged since: add its correction line citing ${x.id} (run contract §4)`);
+    return refutedCitations(run, readLedger(run).entries).map((x) => `warning: ${x.file} cites ${x.id}, refuted at ${x.refutedAt}, and is unchanged since: add its correction line citing ${x.id}`);
   } catch { return []; }
 }
 
-/** The books an append keeps (run contract §4, §6): the validate result, the uncited-evidence warning at hand-back and the
+/** The books an append keeps: the validate result, the uncited-evidence warning at hand-back and the
  *  budget line, as stdout lines, never an exit code. */
 export function booksLines(run) {
   const out = [];
@@ -601,7 +601,7 @@ export function booksLines(run) {
 }
 
 /** Plan 081 F5b: the two lines an agent used to read the ledger and state.yaml back for: the processes still up (pid or task_id
- *  with the command; run contract §4 "Processes"), and the last step, the last gate and `next`. Printed at the end of every
+ *  with the command), and the last step, the last gate and `next`. Printed at the end of every
  *  append and alone by `open <run>`. */
 export function statusLines(run) {
   const { entries } = readLedger(run);
@@ -739,13 +739,13 @@ function appendLines(run, items, opts) {
   recordWarnings(run, items, soft);
   const synced = syncState(run, objs, { cwd: opts.cwd });
   if (synced.error) process.stderr.write(`ledger: appended, but state.yaml not updated: ${synced.error}\n`);
-  // A warning, never a refusal: a retry at full context costs more than the line it would fix (run contract §6).
+  // A warning, never a refusal: a retry at full context costs more than the line it would fix.
   // A later line of the same batch that carries one counts, because the newest line is what state.yaml shows.
-  for (const [i, o] of objs.entries()) if (o.kind === 'gate' && !objs.slice(i).some((x) => x.progress)) process.stderr.write(`ledger: gate ${o.id} has no progress line; the cockpit shows the last one (run contract §6)\n`);
+  for (const [i, o] of objs.entries()) if (o.kind === 'gate' && !objs.slice(i).some((x) => x.progress)) process.stderr.write(`ledger: gate ${o.id} has no progress line; the cockpit shows the last one\n`);
   return objs;
 }
 
-const STATE_FROM_LINE = ['next', 'progress']; // taken from any line that carries them (run contract §4; plan 085 S5)
+const STATE_FROM_LINE = ['next', 'progress']; // taken from any line that carries them (plan 085 S5)
 
 /** What a resumed session must not redo, from the ledger alone (state.yaml handoff.do_not_redo): every step and every
  *  gate whose newest line passes, in first-appearance order. Only a line with `back: true` (a playbook's "back to step
@@ -791,7 +791,7 @@ export function gateWaitSpans(entries) {
   return out;
 }
 
-/** The run's clock (run contract §6): minutes from `started` to `end`, less the time nobody could work on the run: the gap
+/** The run's clock: minutes from `started` to `end`, less the time nobody could work on the run: the gap
  *  after a `waiting` gate line, the gap before a session new to the run takes over, and any silence past two hours. Without
  *  this a run resumed the next day was over budget at its first check. `session` is the session asking, for the stretch
  *  from the last line to `end`. A shorter silence counts as work, so a long check spends budget; two sessions taking turns
@@ -865,7 +865,7 @@ export function syncState(run, objs, opts = {}) {
       // plan 073: the keys the line changes (LINE_STATE), checked by checkEntry before the write
       if (o.state && typeof o.state === 'object') for (const [k, v] of Object.entries(o.state)) if (Object.hasOwn(LINE_STATE, k)) set[k] = typeof v === 'number' ? String(v) : quoted(v);
     }
-    if (CLOSED.includes(state.status)) { delete set.next; next = String(state.next ?? ''); } // a closed run keeps next: END (shared/dod.md)
+    if (CLOSED.includes(state.status)) { delete set.next; next = String(state.next ?? ''); } // a closed run keeps next: END
     const done = doneIds(entries).filter((id) => id !== next);
     let out = text.replace(/^( {2}do_not_redo:)[ \t]*(\[(?:"(?:[^"\\\r\n]|\\.)*"|[^\]"\r\n])*\]|~)?([ \t]+#[^\r\n]*)?(?=\r?$)/m,
       (_m, key, _val, comment) => `${key} [${done.map(flowItem).join(', ')}]${comment ?? ''}`);
@@ -932,7 +932,7 @@ function prepare(run, kind, entry, session, soft = []) {
   // New lines only (plan 069): old ledgers keep reading, so these refusals live here, never in checkEntry.
   // Plan 085 D13: these grade a line's form, not an outcome or a safety rule, so each is a warning (printed, and recorded in refusals.jsonl).
   if (kind === 'gate' && entry && Object.hasOwn(entry, 'snap')) {
-    soft.push({ check: 'snap', problem: 'gate: snap is stamped by append (plan 069, run contract §6), never given; the given one is dropped' });
+    soft.push({ check: 'snap', problem: 'gate: snap is stamped by append (plan 069), never given; the given one is dropped' });
     const { snap: _given, ...rest } = entry; entry = rest;
   }
   if (kind === 'learning') soft.push({ check: 'learning', problem: 'learning lines are legacy (plan 069): a lesson candidate goes to the run note, `log.mjs note --candidate`' });
@@ -969,7 +969,7 @@ export function has(run, kind, filters = {}) {
  *  Throws on a malformed target key or an unreadable ledger (fail closed, as `has`). */
 export function outwardCheck(run, action, target, { answer, session } = {}) {
   const key = TARGET_KEYS.find((k) => k.actions.includes(String(action).toLowerCase()));
-  if (key && !key.re.test(target)) throw new Error(`${action} target must be ${key.form} (run contract §4), got ${target}`);
+  if (key && !key.re.test(target)) throw new Error(`${action} target must be ${key.form}, got ${target}`);
   const done = has(run, 'side_effect', { action, target });
   const problems = outwardProblems(readLedger(run).entries, action, answer, { session, target });
   return { done, problems };
@@ -1017,7 +1017,7 @@ function writeRunNote(dir, status, text, session, { candidate, left } = {}) {
   } catch (e) { return { line: `run note: skipped (${e.message})`, wrote: false }; }
 }
 
-/** Plan 104 S1: the records sync of shared/dod.md §1 step 5, named by `close` as the one command left (never run by it: an in-repo
+/** Plan 104 S1: the records sync, named by `close` as the one command left (never run by it: an in-repo
  *  push needs the owner's word, a Vault push needs project.yaml's remote: allowed). A Vault run is <vault>/projects/<id>/tickets/...;
  *  an evaluation run (the `fixture` project, or no project folder) syncs nothing. */
 export function recordsSyncLine(dir) {
@@ -1072,7 +1072,7 @@ function mdFiles(dir, rel = '') {
   return out;
 }
 
-/** Complete and current artifacts (run contract §4): every run file an evidence line or a record cites exists and is
+/** Complete and current artifacts: every run file an evidence line or a record cites exists and is
  *  not empty, and an open run's state.yaml is not older than its newest ledger line. */
 function completenessErrors(run, state, entries) {
   const errs = [];
@@ -1187,7 +1187,7 @@ export function validateRun(run, { outwardSince = OUTWARD_SINCE } = {}) {
     if (checkEntry('artifact', fields).length) continue; // the field errors are already reported
     for (const err of artifactFileErrors(run, fields)) errs.push(`${LEDGER}:${line}: ${err}`);
   }
-  // Finish closes the run (run contract §5): an open run after G-LEARN would be resumed instead of starting r<N+1>.
+  // Finish closes the run: an open run after G-LEARN would be resumed instead of starting r<N+1>.
   if (state && STATUS.includes(state.status)) {
     const closed = CLOSED.includes(state.status);
     if (!closed && ledger.entries.some((e) => e.kind === 'gate' && e.id === 'G-LEARN' && e.result === 'pass')) errs.push(`${STATE}: G-LEARN passed but status is ${state.status}; Finish sets done, partial or abandoned with next: END`);
@@ -1200,7 +1200,7 @@ export function validateRun(run, { outwardSince = OUTWARD_SINCE } = {}) {
   return errs;
 }
 
-/** The DoD rows H-1 to H-5 of `shared/dod.md` §2 that the ledger and the run's files decide (plan 075): the run writes its own
+/** The run-hygiene rows H-1 to H-5 that the ledger and the run's files decide (plan 075): the run writes its own
  *  DOD-n rows and pastes these. H-4 (checks ran at the commit the report names) is the run's judgement and is printed so. */
 export function dodRows(run, { outwardSince = OUTWARD_SINCE } = {}) {
   const entries = readLedger(run).entries;
@@ -1236,7 +1236,7 @@ function setKey(text, key, value) {
   return text.replace(re, (_m, _v, comment) => `${key}: ${value}${comment ?? ''}`);
 }
 
-/** Create a run (plan 070 D6, D8, run contract §4): the folder <artifacts>/<subject>/runs/<playbook>-<yyyymmdd>-<4 hex>
+/** Create a run (plan 070 D6, D8): the folder <artifacts>/<subject>/runs/<playbook>-<yyyymmdd>-<4 hex>
  *  with its state.yaml from the template. The artifacts root comes from the resolver, so the same call serves a Vault
  *  project and an in-repo one. An open run of the playbook and subject is returned as { open }, never a second run.
  *  Returns { run, name, previous, id, mode, abandoned } or { open }. Plan 104 S1: an open run that is stale (staleReason) is
@@ -1282,7 +1282,7 @@ export function newRun({ playbook, subject, cwd = process.cwd(), hint, vault, no
   // In-repo, the artifacts branch carries other developers' runs: their open runs are data (D9), never a run to resume.
   const me = res.mode === 'in-repo' ? deriveActor({}, cwd) : '';
   const abandoned = [];
-  for (const n of existing) { // re-entry (run contract §4): a live open run of this playbook is resumed, not duplicated
+  for (const n of existing) { // re-entry: a live open run of this playbook is resumed, not duplicated
     if (parseRunName(n)?.playbook !== playbook) continue;
     let st;
     try { st = parse(fs.readFileSync(path.join(runs, n, STATE), 'utf8')); } catch { continue; /* no readable state: not a run to resume */ }
@@ -1450,7 +1450,7 @@ function batchFilePlan(run, files) {
     if (r.startsWith('..') || path.isAbsolute(r)) refuse('a path that leaves the run');
     // An existing target is judged by its real name: a short name, a link or a junction to a tool-owned file is that file.
     if (near === f && owned.includes(r.split(path.sep).join('/').toLowerCase())) refuse(`a file the tools own (${owned.join(', ')}), by its real name`);
-    if (text.split('\n').some((l) => CREDENTIAL.some((re) => re.test(l)))) refuse('a value looks like a credential; redact it (run contract §4a)');
+    if (text.split('\n').some((l) => CREDENTIAL.some((re) => re.test(l)))) refuse('a value looks like a credential; redact it');
     return { f, text, prose: /\.md$/i.test(rel) || (/^(ship|sheets)\//i.test(rel) && !CODE_FILE.test(rel)) };
   });
 }
@@ -1505,6 +1505,8 @@ function helpTables() {
   return [
     'kinds of a line (append <run> <kind> <json>; other fields are kept; ts, session and sha are added by the tool; a field marked (number) or (list) is not a string):',
     ...kinds,
+    '  optional, read by the cockpit: on a gate or step, summary (one plain sentence for the owner, at most 160 characters, no IDs); on a waiting gate, ask {kind: decision|question|approval, question, items: [{n, title, choices: [{letter, text}], recommended}]}; on a step, milestone (a key of MILESTONES in tools/cockpit/progress.mjs), agent, agent_id (the ID the dispatch returned, so a later session can continue it), report, back: true (a return to earlier work), late: true (written after the fact)',
+    '  an evidence line with the id of an earlier one and status refuted overturns it; a process a run may not stop (a machine-wide service it started) gets event kept with a reason; a side_effect of a file sent carries body: ship/<file>',
     '  an append is refused (exit 2, nothing written) for: a field that is missing or of the wrong type, a value that looks like a credential, an answer line whose words are not the owner\'s, a path outside the run, a hyper mode line without its trigger phrase (it unlocks outward actions), a failed render check, a ledger ending in a partial line.',
     '  a finding of form only is a warning (printed as "warning: <check>: <problem>", recorded in refusals.jsonl with level warning, the line still written): a learning line, a failed gate with no summary, a given snap, a boolean flag that is not one, a dispatch or deviation ID of the wrong form, a label problem.',
   ];
@@ -1514,6 +1516,7 @@ const USAGE = [
   'usage: ledger.mjs <command> ... (exit 0 done; 1 a main checkout changed (snapshot), nothing found (has), a ledger that fails validate, a failed render check, an open run (new); 2 a refused append or a usage error)',
   '  new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>]   (prints run, previous, project, mode and `median estimate:`, the median active minutes of this playbook\'s runs of the project in the last 30 days, or none; then `e2e kit:`, the bound kit or none, and each repository\'s `test command`)',
   '  close <run> <done|partial|abandoned> --final <file> [--candidate <text>] [--left <text>]   (plan 101: ends the run in one call: final-message.md from <file>, report.md from it when the run has none, the closing step with next END, then validate; plan 103: and the run note, <subject>/logs/notes.yaml, and the metrics line; --candidate and --left go to the note)',
+  '    done: every Done when item of the playbook is met; partial: one is not, or an exit ended the run; abandoned: the owner stopped it. The cockpit reads `## Outcome`, `## Not done` and `## Next` in report.md. Stop your processes first; run the printed records sync as it is, and report a refused one, never force it',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" new bug-resolution ABC-123',
   '  append <run> <kind> <json|@file|->  |  append <run> --batch <@file|-> [--batch <@file|->]... [--check <file>]...   (one "<kind> <json>" per line; every source validated and written as one batch, in order; at most one "-")',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" append "$RUN" --batch @"$RUN/work/sub-lines.txt" --batch - --check "$RUN/sheets/plan.md" < lines.txt   (a lines file: one "<kind> <json>" per line)',
@@ -1522,12 +1525,12 @@ const USAGE = [
   `    state is an object of the keys a line may set: ${Object.entries(LINE_STATE).map(([k, t]) => (k === 'status' ? `status: ${STATUS.join('|')}` : `${k}${t === STR ? '' : ` (${t})`}`)).join(', ')}; any other key is refused (repos and handoff are rewritten by hand, then validate)`,
   '  has <run> --kind <kind> [--<field> <value>]...',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" has "$RUN" --kind side_effect --action push --target fe@fix/x@abc123abc123',
-  '  outward <run> <action> <target> [--answer <sheet>/<item>]   (plan 103: the one call before an outward action: exit 0 clear to act; 1 already done, or no owner answer covers it, the reason printed; 2 a usage error, a malformed target or an unreadable ledger)',
+  '  outward <run> <action> <target> [--answer <sheet>/<item>]   (plan 103: the one call before an outward action: exit 0 clear to act; 1 already done, or no owner answer covers it, the reason printed; 2 a usage error, a malformed target or an unreadable ledger). After an action whose result is unknown (a timeout, an error status), read the target before any retry',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" outward "$RUN" comment fe#5/c1 --answer ship/2',
   '  snapshot <run> [--checkout <key>=<dir>]... [--cwd <dir>] [--vault <dir>]',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" snapshot "$RUN" --checkout fe="$MAIN_CHECKOUT"',
   '  defaults <run> [--project <project.yaml>] [--checkout <key>=<dir>]... [--cwd <dir>] [--vault <dir>]',
-  '    prints the missing-binding defaults of contract §2d for the bindings the playbook of the run uses that the project leaves unbound, one line each (binding: default, resting on source), or none; the Defaults taken line of the go-ahead lists them. e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" defaults "$RUN"',
+  '    prints the defaults for the bindings the playbook of the run uses that the project leaves unbound, one line each (binding: default, resting on source), or none; the Defaults taken line of the go-ahead lists them. e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" defaults "$RUN"',
   '  open <run>',
   '    prints the status alone, the two lines every append ends with: processes still up (pid or task and command), then the last step, the last gate and next. e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" open "$RUN"',
   '  validate <run>',
@@ -1547,7 +1550,7 @@ function mainNew(playbook, subject, rest) {
   if (r.open) { console.log(`open: ${r.open}\n${tools}`); console.log(`a live open run of this playbook and subject exists (active in the last ${STALE_DAYS} days, current contract): resume it as ${(playbookFile('_shared/resume.md') ?? 'the resume file of the shared playbook files').replace(/\\/g, '/')} says, never start a second`); return 1; }
   for (const a of r.abandoned ?? []) console.log(`abandoned: ${a}`);
   console.log(`run: ${r.run}\nprevious: ${r.previous ?? '~'}\nproject: ${r.id}\nmode: ${r.mode}`);
-  // plan 103 S5: the field median the estimate starts from (shared/estimating.md §2), so no separate scan; offline, never a failure
+  // plan 103 S5: the field median the estimate starts from, so no separate scan; offline, never a failure
   let med = null; try { med = medianEstimate(r.run, playbook); } catch { /* no data: none */ }
   console.log(med ? `median estimate: ${med.median} min (${med.n} run${med.n === 1 ? '' : 's'} of ${playbook}, 30 days)` : 'median estimate: none');
   console.log(tools);
@@ -1658,7 +1661,7 @@ function main(argv) {
       try {
         write('final-message.md', text);
         if (!fs.existsSync(path.join(dir, 'report.md'))) write('report.md', text);
-        // the render and label check the final message gets before the status is set (shared/run-records.md)
+        // the render and label check the final message gets before the status is set
         const obj = append(dir, 'step', { step: 'F', result: `closed ${status}`, next: 'END', state: { status } }, { check: written.map(([p]) => p), warnings: [] });
         console.log(`closed ${status} at ${obj.ts}: ${written.map(([p]) => path.basename(p)).join(', ')} written`);
       } catch (e) {

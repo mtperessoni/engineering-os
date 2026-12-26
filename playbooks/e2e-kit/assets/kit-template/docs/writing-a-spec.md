@@ -14,7 +14,7 @@ Read when: a spec is written in this kit. The kit is the default for an e2e of t
 - A spec lives in `specs/tickets/<KEY>/<what-it-proves>.spec.ts`; nothing else in the kit changes while a run proves (the kit's `README.md` Rules).
 - `E2E_BASE_URL` is the app the spec drives, a local stack or a deployed environment, never production; with none set, the kit's `DEFAULT_TARGET` (`support/env.ts`).
 - Records a spec writes carry the run tag and are cleaned up, even on failure (`user.records.create` does it); no hardcoded display name, id or password.
-- An identity is in `identities.ts` (from `environment.md`); a spec never registers one. `npm run check` refuses an index locator, a registered identity and an unknown one.
+- An identity is in `identities.ts` (from `environment.md`); a spec never registers one. `npm run check` prints an index locator, a registered identity or an unknown one of a ticket spec as a `harvest:` line and still exits 0; it fails only on the kept shelf.
 - No fixed-time wait, `networkidle` wait or retry; a red test is reported, never loosened ([red-triage.md](red-triage.md)).
 - Two guards against a false green: an absence ("no row", "not listed") is asserted only after the screen has loaded (a positive element of the screen is visible first), and a toast is never the only proof of a write (read the record back).
 

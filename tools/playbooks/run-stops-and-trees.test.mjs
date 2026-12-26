@@ -17,14 +17,14 @@ test('no playbook but the cleanup one tells a run to remove a worktree', T, () =
   const files = walk(P).filter((f) => !/[\\/](alert-resolution|housekeeping)[\\/]/.test(f));
   for (const f of files) for (const re of removal) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), re, `${path.relative(CORE, f)}: ${re}`);
   assert.match(read('_shared', 'workspace.md'), /no run, phase or subagent removes one/);
-  assert.match(read('_shared', 'dod.md'), /none is removed/);
   assert.match(read('alert-resolution', 'references', 'worktrees.md'), /done and merged/);
 });
 
 test('shared resources are never stopped or restarted by a run', T, () => {
-  // Plan 099: the rule is the delivery contract's boundary 6 and brief-common's Never block (the held-port wait went with workspace.md's old §3).
+  // Plan 099: the rule is the delivery contract's boundary 6, workspace.md §3 and each writing agent's own limits.
   assert.match(read('_shared', 'delivery-contract.md'), /no other session's worktree, container or service touched/);
-  assert.match(read('_shared', 'brief-common.md'), /stop, restart, reinstall or delete a machine-wide service/);
+  assert.match(read('_shared', 'workspace.md'), /never stop, restart, reinstall or delete one/);
+  for (const a of ['eos-executor.md', 'eos-investigator.md']) assert.match(fs.readFileSync(path.join(CORE, 'agents', a), 'utf8'), /Never remove a worktree, or stop, restart, reinstall or delete what other sessions share/, a);
   assert.match(read('feature-development', 'SKILL.md'), /no machine-wide service[^\n]*stopped, restarted or reinstalled/);
 });
 

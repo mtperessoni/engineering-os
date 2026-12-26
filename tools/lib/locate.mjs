@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { parse } from './yaml-subset.mjs';
 
-// Plan 070 slice 4: the named roots of a project (run contract §1) and the run-folder helpers, in one place, so a tool
+// Plan 070 slice 4: the named roots of a project and the run-folder helpers, in one place, so a tool
 // never builds `<Vault>/projects/<id>/...` itself. External mode: the Vault's project folder. In-repo mode: `.eos/` in
 // the repository, and the run artifacts under the git common dir (shared by every worktree of the clone).
 const fwd = (p) => String(p).replace(/\\/g, '/');

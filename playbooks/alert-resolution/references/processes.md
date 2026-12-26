@@ -1,8 +1,8 @@
 # Processes
 
-Read when the Processes phase starts.
+Read when the scan prints the processes route.
 
-Each item carries a verdict the scan proved. Act with `node "$EOS_CORE/tools/alerts/scan.mjs" act --map <map> --items <ids>`, several ids in one call. The act checks the proof again, so a process that changed since the scan is refused, not stopped.
+Each item carries a verdict the scan proved. Act with `node "$EOS_CORE/tools/alerts/scan.mjs" act --map <map> --items <ids>`, several ids in one call.
 
 | Verdict | Means | What you do |
 |---|---|---|

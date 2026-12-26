@@ -269,7 +269,7 @@ test('only a run folder of the artifacts branch is synced', T, () => {
   assert.match(stop(() => sync({ run: path.join(wtOf(m1), 'tickets', 'PROJ-1', 'runs', 'nope'), gitleaks: none })).message, /no run folder|not a run folder/);
 });
 
-test('scanText: the redaction shapes of run contract 4a refuse, placeholders, counts, SHAs and e-mail actors do not', T, () => {
+test('scanText: the redaction shapes refuse, placeholders, counts, SHAs and e-mail actors do not', T, () => {
   const kinds = (s) => scanText(s).map((h) => h.kind);
   assert.deepEqual(kinds('-----BEGIN RSA PRIVATE KEY-----'), ['private-key']);
   assert.deepEqual(kinds('curl https://admin:hunter2pass@db.example.org/x'), ['url-credentials']);

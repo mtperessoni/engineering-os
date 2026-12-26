@@ -2,7 +2,7 @@
 // phase: print, in one call, the files a playbook phase reads on entry (plan 051 slice 3b). The list is the "Read on entry"
 // column of the playbook's SKILL.md phase table (the one tools/playbooks/budget.test.mjs reads), or, for a skill in the target
 // shape of plan 085, its Know-how lines that name a path with a condition (phase id `know-how`); each file comes under a
-// header line with its path as the skill names it, in the listed order. A named section (`shared/run-contract.md §1`)
+// header line with its path as the skill names it, in the listed order. A named section (`shared/workspace.md §2a`)
 // prints from its `## 1.` heading to the next `## ` heading. Left out: what sits in parentheses (a subagent reads it) and
 // what the cell says is read `only when` a branch runs; a file followed by "(its first section; ...)" prints up to its second
 // section heading, and its header says so. A whole file covers a section of the same file.

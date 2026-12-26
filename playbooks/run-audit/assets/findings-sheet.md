@@ -34,7 +34,7 @@ Answer each finding by its number and a letter: A make it a red case and a chang
 - Evidence: {what failed, in which runs, by run folder name} ({confirmed | probable}).
 - Why it matters: {one line: the cost to the owner, the tokens, the risk}.
 - Red case: {what the case asserts, its grader, the runs it comes from}.
-- Smallest change: {playbook, step, the change}. Estimate: {minutes}.
+- Smallest change: {playbook, the place, the change}.
 
 ## Not checked
 

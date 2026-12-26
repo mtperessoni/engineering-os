@@ -22,7 +22,7 @@ metadata:
 ## Done when
 
 - A closing scan (`scan.mjs scan`) lists no item the run reported solved; every other item is on the list, as a question or a "for you" line.
-- Nothing was stopped or removed except through `scan.mjs act`, whose recheck passed for that item.
+- No process, session or worktree was stopped or removed except through `scan.mjs act`, whose recheck passed for that item.
 - The report says what changed, what was skipped and why, and the memory freed, each claim labelled ([R-EVID-01]).
 - The run note (`--subject alert-resolution`); a kind of problem investigated twice is its candidate, proposing a new process file.
 
@@ -56,7 +56,7 @@ metadata:
 
 ## P2 Route
 
-Each printed route worked through its process file, processes first by default, because stopping them frees memory before the reading starts. `ALR-BUDGET`, `ALR-WAITING`, and a live session's `ALR-RED`, `ALR-AGENT` or `ALR-CONTEXT` are one "for you" line each.
+Each printed route is worked through its process file; the scan's own `for you` items are one line each on the list.
 
 ## P3 List and apply
 
@@ -68,7 +68,7 @@ The closing scan, then the report and the run note (Done when).
 
 ## Know-how
 
-- Each alert or cleanup item is acted on only after the owner answers it in this session, and nothing outward runs without that answer ([R-OUT-01](../../rules/core.md)); no gate file is read.
+- Nothing outward runs without the owner's answer in this session ([R-OUT-01](../../rules/core.md)); which local acts need one is each process file's table.
 - Read `references/processes.md` when the scan prints the processes route (`ALR-PROCESS`, old dev tools no session owns), and before listing an unowned process.
 - Read `references/worktrees.md` when it prints the worktrees route (`ALR-WORKTREE`, every linked worktree on disk), and before calling a tree merged or unused.
 - Read `references/stale-runs.md` when it prints the stale-runs route (`ALR-STALE`, `ALR-STUCK`, `ALR-LEDGER`).

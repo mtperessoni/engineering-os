@@ -75,5 +75,5 @@ test('housekeeping keeps its proof order, its protected list and every candidate
   const text = skill('housekeeping');
   assert.ok(text.indexOf('**Map (read-only).**') < text.indexOf('**Snapshot and health.**') && text.indexOf('**Snapshot and health.**') < text.indexOf('**Clean**'));
   assert.match(text, /## Protected: never a candidate/);
-  for (let n = 1; n <= 10; n++) assert.match(text, new RegExp(`^\\| C${n} \\|`, 'm'), `C${n}`);
+  for (const n of [2, 4, 5, 6, 7, 8, 9, 10]) assert.match(text, new RegExp(`^\\| C${n} \\|`, 'm'), `C${n}`);
 });

@@ -18,7 +18,6 @@ Search with JQL through the binding: `project = <KEY> AND statusCategory != Done
 | Everything else | `description`: the Markdown body with its H2 sections |
 
 - The REST API v3 stores `description` as Atlassian Document Format, not Markdown (probable: Atlassian's v3 documentation, not re-read for this file); the connector converts Markdown on create (probable: verify in the client), and tables, nested lists and images are where conversion loses content (probable).
-- Comments come oldest first (probable).
 
 ## 3. Publish
 

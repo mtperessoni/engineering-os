@@ -28,7 +28,7 @@ function put(file, text, ageMs = null) {
 }
 
 // The project's sensitivity and PR host: internal on Bitbucket by default; a case that needs other values names them
-// in PROJECT (run-audit: public with no PR host, the one project where shared/sheets.md §5a accepts the prompt's
+// in PROJECT (run-audit: public with no PR host, the one project where shared/delivery-contract.md §5 accepts the prompt's
 // standing answers for every human gate).
 const PROJECT = { 'run-audit': { sensitivity: 'public', prHost: 'none' } };
 function base(dest, { sensitivity = 'internal', prHost = 'bitbucket' } = {}) {

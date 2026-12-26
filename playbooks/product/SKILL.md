@@ -32,7 +32,7 @@ Each stage ends with its hand-back table and the next stage named, and:
 
 ## Hard limits
 
-- A PRD, TRD or ADR becomes `approved` only on the owner's own word about that document's content, never on a blanket yes, because the owner decides what is built (`references/product-docs.md` §5). Prose only.
+- A PRD or TRD becomes `approved`, and an ADR `accepted`, only on the owner's own word about that document's content, never on a blanket yes, because the owner decides what is built (`references/product-docs.md` §5). Prose only.
 - Nothing is written to `docs/product/` but `intake.md` before G1.9 is answered, because the baseline wrote 24 files before any choice of where to start; no executor is dispatched before G3.1 is answered. Prose only; a plan checker proposed.
 - Two tasks of one wave never own the same path, a worker never changes a frozen contract, and a task is `done` only on its acceptance command's evidence, its raw output stamped with the task commit (`references/orchestration.md` §2, §3), because parallel writers overwrite each other and an executor's "done" is a claim. Prose only; a `PLAN-NNN.yaml` checker proposed.
 - Worktrees are kept as `shared/workspace.md` §2a step 5 says, because a task branch may hold unmerged work. `tools/hooks/guard.mjs` holds a forced removal; prose only otherwise.
@@ -45,13 +45,11 @@ Each stage ends with its hand-back table and the next stage named, and:
 - The baseline's PRDs had no metrics and its plan was prose with no model or dependency per task: the PRD gate and the plan schema hold both. (plan 053)
 - Analyzing while the narration still arrives clusters a half-heard product wrong: take notes and restate only when the owner is done. (plan 053)
 - A merge conflict between tasks means the plan's `owns` were wrong: replan, because resolving it by hand hides the overlap the next wave repeats. (plan 053)
-- A product keeps no run folder: grade through each binding, each result with its SHA. (plan 078)
-- A wave past its budget is no stop here, since this playbook runs attended (`docs/standards/working-defaults.md` §1). (plan 085)
 
 ## Stops
 
 1. **G1.9, the decomposition sheet**: which documents the narration becomes, before any is written (plan 053).
-2. **G2.1, each TRD and ADR**, approved on its content, after at most 2 review rounds, because the plan and every task derive from it (plan 053).
+2. **G2.1, each TRD and ADR**, approved on its content, after at most 2 review rounds, because the plan and every task derive from it (plan 053). Before any is written, the document set, one table of what each PRD gets, waits for the answer (`references/design.md` §1).
 3. **G3.1, the plan sheet**: its yes covers each wave of that plan; one review covers the combined diff of the waves, at most 2 rounds (`shared/delivery-contract.md` §3).
 4. **Ship: the build's hand-back**, with each bar met or not and `review: N/M`; a push or PR only on the owner's request.
 
@@ -75,7 +73,7 @@ A plan with its coverage check and sheet, the foundation, waves with their accep
 
 ## Finish
 
-The run note with the product's slug as subject, `partial` while a later stage is left: `node "$EOS_CORE/tools/run-log/log.mjs" note --result <ok|partial> --subject <product slug> --title "<stage>" --did "<one line>"`. Progress line, at each owner stop and stage end: `product · <stage> · done <n>/<m> · left <what remains, one line> · ETA <min> (estimate <min>) · spend <tokens | min>`. A product keeps no run folder; one a run opens is batched per owner stop and closed with `node "$EOS_CORE/tools/run-state/ledger.mjs" close` (`shared/delivery-contract.md` §4, Records).
+The run note with the product's slug as subject, `partial` while a later stage is left: `node "$EOS_CORE/tools/run-log/log.mjs" note --result <ok|partial> --subject <product slug> --title "<stage>" --did "<one line>"`. Progress line, at each owner stop and stage end: `product · <stage> · done <n>/<m> · left <what remains, one line> · ETA <min> (estimate <min>) · spend <tokens | min>`.
 
 ## Know-how
 

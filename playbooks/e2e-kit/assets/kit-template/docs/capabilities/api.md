@@ -19,11 +19,7 @@ Keep each operation the kit uses as a named constant in `api/<area>.ts`, beside 
 
 ## A spec with no browser
 
-Tag it `@api` and use only `user.api` and `user.records`. Assert the response's status and shape and read the record back. The only browser of the invocation is the setup's probe of the saved login. For each operation, cover:
-- the success path of each criterion;
-- an invalid input;
-- a missing resource;
-- a role without the right, whose response must carry no data.
+Tag it `@api` and use only `user.api` and `user.records`. The only browser of the invocation is the setup's probe of the saved login. What it covers is the criterion's; a role refused must get no data in the response, not only a status.
 
 ## Traps
 

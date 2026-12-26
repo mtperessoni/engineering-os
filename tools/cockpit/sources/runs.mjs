@@ -265,7 +265,7 @@ export function readRun(loc, { cache, phases, skipped }) {
   // Plan 012: `sheet` is a kind whose file is sheets/<kind>.md; an exception stop (X-INFO, X-SCOPE, …) has no
   // file and asks in handoff.open.
   const kindFile = (k) => (!k ? null : /\.md$/.test(k) ? k : `sheets/${k}.md`);
-  // Plan 023 slice 6: the gate's structured ask (run contract §4), kept only when the contract's own check passes.
+  // Plan 023 slice 6: the gate's structured ask, kept only when the contract's own check passes.
   if (waiting) waiting.ask = lastGate?.result === 'waiting' && lastGate.ask && !askErrors(lastGate).length ? askOf(lastGate.ask) : null;
   if (waiting && /^X-/.test(waiting.sheet ?? '')) Object.assign(waiting, { sheet_file: null, sheet_title: null, items: [], answer_hint: null });
   else if (waiting) Object.assign(waiting, sheetOf(loc.dir, [kindFile(waiting.sheet), ...open.flatMap((o) => [...o.matchAll(/([\w./-]+\.md)\b/g)].map((m) => m[1]))], cache));

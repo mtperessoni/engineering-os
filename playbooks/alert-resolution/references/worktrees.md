@@ -1,6 +1,6 @@
 # Worktrees
 
-Read when the Worktrees phase starts.
+Read when the scan prints the worktrees route.
 
 Every removal needs the owner's yes, one reply per batch: a removal cannot be undone for ignored files. The summary already groups them by repository and risk, so the list repeats those groups and never one line per worktree.
 
@@ -13,9 +13,7 @@ Every removal needs the owner's yes, one reply per batch: a removal cannot be un
 
 Runs never remove their worktrees (`shared/workspace.md` §2a step 5): this is the only place one goes, once its work is done and merged. The tool's groups do not check merges, so before a batch, check each `removable` and `leftovers` item yourself: its branch is listed by `git branch -r --merged origin/<pr_base>`, or its PR is merged on the host (the squash merge in `SKILL.md` Gotchas), or, for a detached tree with no branch, the subject its name carries has its PR merged or its run closed `done` with nothing to ship. One that is not moves to `keep`, counted as "waiting for merge". Read an item from the map when a batch needs it. Look at any ignored folder you do not recognize before calling it a leftover (the item's `ignored`): a folder of work with no other copy goes on the list by name, as its own number, and out of the batch.
 
-Apply a yes with `node "$EOS_CORE/tools/alerts/scan.mjs" act --map <map> --items <ids> --yes`. The tool checks the proof again and refuses an item that changed since the owner saw it. It drops the worktree's untracked links first (`node_modules` is often a junction into the main checkout, shared with every other worktree); the rest is the `SKILL.md` Hard limits.
-
-Ignored files do not survive the removal, which is why the list names them.
+Apply a yes with `node "$EOS_CORE/tools/alerts/scan.mjs" act --map <map> --items <ids> --yes`. It drops the worktree's untracked links first (`node_modules` is often a junction into the main checkout, shared with every other worktree); the rest is the `SKILL.md` Hard limits.
 
 The list says what "unused" means (the current-directory limit in `SKILL.md` Gotchas). A folder with no ticket in its name may be permanent (a job's checkout, a shared tool's): name those apart, one per line, so the yes is about them. Before a batch, tell the owner to close anything they left running by hand in those folders.
 

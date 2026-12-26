@@ -1,6 +1,6 @@
 // The `user` a spec drives: every capability bound to the spec's page, API and data registry. Index of the docs:
-// docs/capabilities/README.md. Core-owned: copied from the template, never edited in a kit (a harvest copies it again;
-// `build --upgrade` is planned); a project changes `adapter/index.ts` instead.
+// docs/capabilities/README.md. Core-owned: copied from the template, never edited in a kit (a harvest copies it
+// again); a project changes `adapter/index.ts` instead.
 import type { APIRequestContext, Page } from '@playwright/test';
 import { apiFor, type ApiCapability } from './api';
 import { lookupFor, type LookupCapability } from './lookup';

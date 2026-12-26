@@ -780,7 +780,7 @@ test('waiting run: the sheet it waits on, its numbered choices and the answer fo
   assert.equal(r.waiting.sheet_title, 'Go-ahead: ABC-1 Draft row disappears');
   assert.deepEqual(r.waiting.items, ['1. Goal: the unsaved row stays. A) go (recommended)', '2. Fix option: A) drop the extra dependency B) add a guard']);
   assert.equal(r.waiting.answer_hint, 'Answer like "1A 2A". Item 2 left unanswered is taken as A.');
-  // Plan 023 slice 6: the gate's structured ask, read before the prose (run contract §4, the gate row).
+  // Plan 023 slice 6: the gate's structured ask, read before the prose (the gate row).
   assert.equal(r.waiting.ask.question, 'Go ahead with the fix?');
   assert.deepEqual(r.waiting.ask.items.map((i) => [i.n, i.recommended ?? null, i.choices.map((c) => c.letter).join('')]), [[1, 'A', 'AB'], [2, null, 'AB']]);
   assert.equal(r.title, 'Unsaved draft row disappears');

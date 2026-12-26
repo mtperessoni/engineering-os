@@ -18,7 +18,7 @@ import { expandLine, isSnapshotGate } from './expand.mjs';
 const LABEL = /^\s*(?:[-*]\s+)?\*{0,2}[A-Za-z][\w /()-]{0,40}:\*{0,2}\s*$/;
 const NOTHING = /^\s*(?:null|undefined|None|NaN|~)\s*$/;
 
-/** Problems of a rendered body (run contract §9, "final body seen"): one string per problem, `line <n>: <what>`. */
+/** Problems of a rendered body: one string per problem, `line <n>: <what>`. */
 export function renderProblems(text) {
   const out = [];
   const lines = text.replace(/\r\n/g, '\n').split('\n');
@@ -50,7 +50,7 @@ export function outsideList(changed, approved) {
   return changed.map((p) => p.replace(/\\/g, '/')).filter((p) => !res.some((re) => re.test(p)));
 }
 
-/** Minutes on the run's clock and whether `stop_at_min` is reached (run contract §6, X-BUDGET). */
+/** Minutes on the run's clock and whether `stop_at_min` is reached. */
 export function budget(state, now = new Date(), { entries = [], session } = {}) {
   const started = Date.parse(String(state.started));
   if (Number.isNaN(started)) throw new Error('state.yaml: started is not a timestamp');
@@ -59,7 +59,7 @@ export function budget(state, now = new Date(), { entries = [], session } = {}) 
   return { elapsed_min, stop_at_min: stop, exceeded: stop !== null && elapsed_min >= stop };
 }
 
-// Labels (run contract §7): a line that states something ends with "(confirmed, E-...)" or "(probable, E-...)" whose IDs the
+// Labels: a line that states something ends with "(confirmed, E-...)" or "(probable, E-...)" whose IDs the
 // run's ledger holds. Exempt: blank lines, headings, fenced code, quoted text, table separators, choice lines (an item
 // number such as 1., 2.1, 1.* or 0.{n}, with the drafted body indented under it), and lines that only introduce sub-lines
 // (ending in ":", or a bold-only line, carrying no digit, path or state word).
@@ -94,7 +94,7 @@ export function ledgerKinds(entries) {
 }
 
 // A line that states an absence ("Deviation: none") must cite a snapshot (E-...-snap) or a record of kind check or
-// measurement; a read record cannot show that nothing happened (shared/sheets.md §5a, plan 051).
+// measurement; a read record cannot show that nothing happened (shared/sheets.md, Labels, plan 051).
 // Only the field form counts ("Deviation: none", "**Blocked (X-DEP):** none"); prose holding "not blocked" or "none of" does not.
 const ABSENCE = /^[-*+\d.\s]*\**\s*(?:(?:defaults taken and )?deviations?|side[- ]effects?|outward)\b[^:\n]{0,40}:\**\s*none\b/i;
 const ABSENCE_KINDS = ['check', 'measurement'];
@@ -133,7 +133,7 @@ function sheetScope(lines) {
   return scope;
 }
 
-/** Problems of a sheet or final message (run contract §7, Labels): [{ line, why, text }]. `known` is ledgerIds(...). */
+/** Problems of a sheet or final message: [{ line, why, text }]. `known` is ledgerIds(...). */
 export function labelProblems(text, known, kinds = new Map()) {
   const out = [];
   const lines = text.replace(/\r\n/g, '\n').split('\n');
@@ -175,7 +175,7 @@ export function labelProblems(text, known, kinds = new Map()) {
       else if (read.length && !cited.some(shows)) fail(`an absence ("none") cites a snapshot or a check or measurement record, not ${[...new Set(read.map((x) => (kinds.get(x) ?? 'a record of no kind')))].join(', ')}`);
     }
     if (m[1].toLowerCase() === 'confirmed' && statuses.length && statuses.every((x) => x === 'probable' || x === 'unverified')) fail(`confirmed over records that are ${[...new Set(statuses)].join(', ')}`);
-    // Plan 083 S4: a refuted record backs only a line that says what was shown false (run contract §4); mixed with probable or
+    // Plan 083 S4: a refuted record backs only a line that says what was shown false; mixed with probable or
     // unverified records, no record holds the claim either.
     const weak = (x) => x === 'probable' || x === 'unverified' || x === 'refuted';
     if (m[1].toLowerCase() === 'confirmed' && statuses.includes('refuted') && statuses.every(weak) && !REFUTE_WORDS.test(t.slice(0, m.index))) fail(`confirmed over records that are ${[...new Set(statuses)].join(', ')}; state what was shown false, or cite the evidence that holds`);

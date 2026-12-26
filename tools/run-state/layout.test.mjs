@@ -1,4 +1,4 @@
-// Offline tests for tools/run-state/layout.mjs (plan 012 slice 4): the run folder layout of the run contract §4.
+// Offline tests for tools/run-state/layout.mjs (plan 012 slice 4): the run folder layout.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,32 +13,10 @@ test('the closed statuses are one list, kept in layout.mjs and re-exported by le
 });
 
 const T = { timeout: 20000 };
-// The Layout bullet of contract §4e lives in run-records.md (plan 085 S2a).
-const CONTRACT = path.resolve(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'run-records.md');
 const made = [];
 after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
 const runDir = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-layout-')); made.push(d); return d; };
 const touch = (run, rel, text = 'x') => { const p = path.join(run, ...rel.split('/')); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
-
-/** The Layout bullet of the run contract §4: the core files, the role entries (a folder ends with "/") and the work folder. */
-function contractLayout() {
-  const line = fs.readFileSync(CONTRACT, 'utf8').split('\n').find((l) => l.startsWith('- **Layout**'));
-  assert.ok(line, 'the Layout bullet was found');
-  const names = (s) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-  const [coreText, rest] = line.split('the core files')[1].split('and the role entries');
-  const [roleText, workText] = rest.split('; everything else');
-  return { core: names(coreText), role: names(roleText), work: names(workText.split('goes under')[1])[0] };
-}
-
-test('the constants match the Layout bullet of playbooks/_shared/run-contract.md §4', T, () => {
-  const { core, role, work } = contractLayout();
-  assert.deepEqual([...core].sort(), [...CORE_FILES].sort());
-  assert.deepEqual(role.filter((n) => n.endsWith('/')).map((n) => n.slice(0, -1)).sort(), [...ROLE_DIRS].sort());
-  assert.equal(work, `${WORK_DIR}/`);
-  // refusals.jsonl is written by ledger.mjs, so the contract names it outside the Layout bullet.
-  assert.deepEqual([...role.filter((n) => !n.endsWith('/')), 'refusals.jsonl'].sort(), [...ROLE_FILES].sort());
-  // plan 099: run-records.md no longer names refusals.jsonl (its gate-check sentence went with verify/proof); the layout constant above still holds it.
-});
 
 test('isLayout reads the marker; sheetPath maps a kind and gives none for an exception stop', T, () => {
   assert.equal(LAYOUT_VERSION, 2);

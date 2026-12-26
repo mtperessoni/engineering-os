@@ -1,36 +1,36 @@
-# Run state: the current status of one run, nothing else (run contract §4). Copied to <run>/state.yaml at
+# Run state: the current status of one run, nothing else. Copied to <run>/state.yaml at
 # creation and kept current as the run moves: tools/run-state/ledger.mjs append writes next, progress, updated, elapsed_min
 # and handoff.do_not_redo from the ledger; the other keys are rewritten by hand in the turn they change. Every past event (steps, gates, answers, side effects,
 # evidence, processes, review rounds, baselines, learning) goes to <run>/ledger.jsonl through
 # node "$EOS_CORE/tools/run-state/ledger.mjs", never into this file.
 # Format: the strict subset of tools/lib/yaml-subset.mjs. Block maps at most three levels, two-space indent,
 # flow lists of scalars ([a, "b, c"]), no block lists ("- x"), no empty value: write ~ for none.
-# Quote any value that holds ": " or " #". No secrets, no personal data (contract §4a).
+# Quote any value that holds ": " or " #". No secrets, no personal data (redact first).
 # Check after every rewrite: node "$EOS_CORE/tools/run-state/ledger.mjs" validate <run>
 
 playbook: "<playbook>"            # bug-resolution | feature-development | pr-review | pr-feedback | doc-audit
-subject: "<subject>"              # ticket key, title slug, or pr-<repo>-<n> (contract §4)
+subject: "<subject>"              # ticket key, title slug, or pr-<repo>-<n>
 run: r1                           # the folder's name (<playbook>-<yyyymmdd>-<4 hex>); an old <playbook>-r<N> folder keeps r<N>. `tools/run-state/ledger.mjs new` writes it
 previous: ~                       # folder name of the latest earlier run of this playbook and subject by `started`, or ~
 project: "<project id>"
-layout: 2                         # run folder layout (contract §4, Layout); a run without it is checked as pre-contract
+layout: 2                         # run folder layout (tools/run-state/layout.mjs); a run without it is checked as an old one
 status: active                    # active | waiting-human | waiting-review | blocked | done | partial | abandoned
 next: S0.1                        # the step a resumed session starts at, from the last step or gate line's next; END once closed
 route: ~                          # the playbook's route (S, M, L, rest, ...) once chosen
 started: "<ISO 8601>"
 updated: "<ISO 8601>"
 estimate_min: ~                   # the approved estimate
-elapsed_min: 0                    # minutes on the run's clock, at the last append (contract §6a)
-stop_at_min: ~                    # integer, stamped by tools/run-state/ledger.mjs append from the estimate (contract §6a)
+elapsed_min: 0                    # minutes on the run's clock, at the last append
+stop_at_min: ~                    # integer, stamped by tools/run-state/ledger.mjs append from the estimate
 slice: ~                          # "<n>/<m>" on a sliced route
 session: 1
-progress: ~                       # the last progress line (contract §6), quoted
-plan: ~                           # route L: work/plan.md (in <run>), or its copy in plan_dir after the go-ahead (contract §2c)
+progress: ~                       # the last progress line, quoted
+plan: ~                           # route L: work/plan.md (in <run>), or its copy in plan_dir after the go-ahead
 
 repos:                            # one key per repository of the run, as in project.yaml repos
   repo_key:
     branch: ~
-    base: ~                       # base SHA (contract §3)
+    base: ~                       # base SHA
     anchor: ~                     # SHA of the last recorded commit, or the PR head read at the start
     worktree: ~                   # path of the worktree in use
 

@@ -4,30 +4,20 @@ Read when: the owner asks for a kit retro after a run that wrote or ran a browse
 
 ## 1. Who and how much
 
-- **Who.** The agent that wrote the run's specs when it is still reachable (continued by its ID), else a fresh one, because the first holds what it read and what it missed. It returns ([R-AGT-02]) what it added, what it left for the owner, and its gaps.
-- **Scope of one retro.** What the run's specs and report give; what needs more than that is listed for the next harvest rather than squeezed in.
+- **Who.** Yours to choose; the agent that wrote the run's specs holds what it read and what it missed. It returns ([R-AGT-02]) what it added, what it left for the owner, and its gaps.
 - **Scope.** The kit of the active project only, in that project's session ([R-PROJ-01]). A repository with a **tracked suite** as its kit (`dir: e2e`): the retro writes only the catalog, and lists suite changes as items for the owner, because a tracked file changes only in a delivery.
 - **A run that closed `partial` or parked at its ship sheet**: the retro still does the spec-commit and catalog parts (§3, gated as docs and catalog only), with no stack; a change that needs the code gate waits for a retro with a stack, as a harvest item.
-- **The stack.** The retro starts the stack with `npm run stack -- up`, checks it with `status` and stops it with `down` (stops by PID, hidden, readiness by URL; the project's commands, ports and env files are in the kit's `stack.config.json`). A project whose config is empty fills it the first time it starts the stack, and that is a fact B5 writes (§2a).
+- **The stack.** The retro starts the stack with `npm run stack -- up`, checks it with `status` and stops it with `down` (stops by PID, hidden, readiness by URL; the project's commands, ports and env files are in the kit's `stack.config.json`). A project whose config is empty fills it the first time it starts the stack.
 - **Evaluation override** (`shared/resume.md` §5): the retro writes its findings to `<run>/work/kit-retro.md` and touches no kit.
 - **The owner's request is the yes** for additions behind §4's gates (R-SCOPE-01; plan 068 D13).
 
 ## 2. What the run lacked
 
-From the run's own records, never a new exploration:
-- the helpers, page objects and traps the run left in its `specs/tickets/<KEY>/`, or, where the run deleted its specs from a tree before the hand-back, their copies in `<run>/work/specs/` and `<run>/evidence/repro/`;
-- a raw locator or an inline wait in the run's spec where a capability or a page object should have been;
-- every red that was not the assertion (a selector, a login, data, the environment) and the fix that turned it green;
-- the trap and gap lines the run's report, its final message and the spec agent's state file name, each one, even when it cost no red in this run: a later run on the area pays for the trap this one stepped around (plan 068);
-- a helper a spec imports from another ticket folder, and a ticket folder still untracked in the kit, each read from what `npm run check` prints and each a harvest item;
-- a flow of several steps the spec wrote inline (make, open, assign, move through states, restore), which the next ticket on the area will need again;
-- a `CAPABILITY_NOT_ADAPTED` error or a capability the report names as missing from the adapter (`notAdapted`);
-- the files of the app's source the run had to read to find a route, a role, a label or a data rule that the catalog or a doc should have given it;
-- the run's spec itself, when it proves a behaviour of its area that no regression spec proves.
+From the run's own records, never a new exploration: its specs and helpers (`specs/tickets/<KEY>/`, or the copies in `<run>/work/specs/` and `<run>/evidence/repro/`), its reds that were not the assertion, its report, final message and state file, and what `npm run check` prints as `harvest:`. What counts as lacking: a raw locator, inline wait or inline flow where a capability, page object or recipe should have been; a `CAPABILITY_NOT_ADAPTED`; a fact the app's source had to be read for; a trap or gap the run named, even one that cost it no red, because a later run on the area pays for it (plan 068); and a behaviour no regression spec proves.
 
 None of these: report `Nothing to add` in one line, and the retro ends.
 
-## 2a. B5: never discover the same thing twice
+## 2a. Writing a fact
 
 **Never discover the same thing twice (B5).** A fact is written this way:
 
@@ -70,19 +60,19 @@ The rest runs in this order, because each part validates the next and the commit
 
 1. **Gate.**
    - Docs and catalog only: `npm run check` (`npm run typecheck` in a kit built before `check` existed, named in the log line).
-   - Any code: `npm run check`, then one invocation over the smoke and each touched area's `specs/regression/<area>/`, by their tags, with the paths of the smoke and of `specs/regression/` as filters: `npm run run -- specs/smoke.spec.ts specs/regression --grep "@smoke|@<area>"` (a `--grep @smoke` alone filters the area's specs out). The path filter keeps committed ticket specs out of the gate, because a spec of an unmerged change is red on every other tree. Its report lists every spec of those areas as passed, the promoted one included. The target is a local stack only: the run's while it still runs, else started once from the run's tree, with its `process` line, and stopped at clean-up (step 3). A run whose target was a deployed environment applies only docs, catalog lines and its own `specs/tickets/<KEY>/` (gated by `npm run check`), and lists its other code additions for the harvest: a gate's writes on a shared environment are the owner's call.
+   - Any code: `npm run check`, then one invocation over the smoke and each touched area's `specs/regression/<area>/`, by their tags, with the paths of the smoke and of `specs/regression/` as filters: `npm run run -- specs/smoke.spec.ts specs/regression --grep "@smoke|@<area>"` (a `--grep @smoke` alone filters the area's specs out). The path filter keeps committed ticket specs out of the gate, because a spec of an unmerged change is red on every other tree. Its report lists every spec of those areas as passed, the promoted one included. The target is a local stack only: the run's while it still runs, else started once from the run's tree, and stopped at clean-up (step 3). A run whose target was a deployed environment applies only docs, catalog lines and its own `specs/tickets/<KEY>/` (gated by `npm run check`), and lists its other code additions for the harvest: a gate's writes on a shared environment are the owner's call.
    - A red is fixed in the worktree at most twice. After that, the change is dropped and listed for the owner with the red's one line.
 2. **Commit, then merge by rebase** (the merge itself is the tool's `close` in step 3).
    - Commit in the worktree, with a `harvest-log.md` line: `<date> retro <run name>: added …; gated: check, smoke, <areas> on <target>; left: …`. The worktree must hold no uncommitted change.
    - An untracked file in the kit at a path the commit adds would block the merge. Move each such file of the run's own list to `<run>/work/kit-untracked/` only when its bytes equal the worktree's copy. A file that differs blocks the merge: report it, never move or delete it.
    - `close` rebases the worktree over what other runs committed to the kit meanwhile (`git -C <worktree> rebase <kit branch>`), then runs `git -C <kit> merge --ff-only run/<run name>`. The kit's `.gitattributes` merges `areas/*.md` by union, so two runs' appended facts both stay and never stop the rebase; a fact two runs learned alike is then in the file twice, and `npm run brief -- all` lists it as a duplicate for the harvest to retire. `close` regenerates `catalog.md` from the area files when a rebase step conflicts in it and again after the rebase, because a generated file is never merged line by line; `npm run learn` regenerates it in the commit that adds the fact.
    - A conflict in any other file stops `close` with the files named and everything in place (exit 1): resolve it in the worktree keeping both sides' lines and run `git rebase --continue`, then `close` again. One that cannot be resolved that way is `git -C <worktree> rebase --abort`, and the worktree's path goes in the report.
-   - If the merge fails for good, move the files back from `<run>/work/kit-untracked/` and keep the worktree; its path goes in the report.
+   - If the merge fails for good, move the files back from `<run>/work/kit-untracked/` and stop: `close` left the worktree and its `node_modules` link in place, and the worktree's path goes in the report.
    - If the kit moved again meanwhile, `close` again; if it fails again, report the worktree's path.
 3. **Clean up.**
-   - `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" close <kit> <worktree> --worktree run/<run name>` (with `--keep` when step 2 kept the worktree) merges as step 2 says, unlinks the worktree's `node_modules` on its own, checks that the kit's is still there, then removes the worktree and the run branch. Why: the shared `node_modules` gotcha in `SKILL.md`. An exit 1 is reported with its line.
+   - `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" close <kit> <worktree> --worktree run/<run name>` merges as step 2 says, then unlinks the worktree's `node_modules` on its own and removes the worktree and the run branch (`--keep` merges and unlinks but leaves both). Why: the shared `node_modules` gotcha in `SKILL.md`. An exit 1 is reported with its line.
    - Stop every process the gates started, by PID ([R-OPS-01]).
 
 ## 5. Hand-back
 
-One **Kit retro** line: what was added, by file, with the kit's new commit (`git -C <kit> rev-parse --short HEAD`, never typed); or `Nothing to add`; plus what went to the owner and what was left for the harvest. The `harvest-log.md` line is its evidence ([R-EVID-01]); records follow `shared/delivery-contract.md` §4.
+One **Kit retro** line: what was added, by file, with the kit's new commit (`git -C <kit> rev-parse --short HEAD`, never typed); or `Nothing to add`; plus what went to the owner and what was left for the harvest. The `harvest-log.md` line is its evidence ([R-EVID-01]).

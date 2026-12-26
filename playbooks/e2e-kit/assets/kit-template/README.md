@@ -31,7 +31,7 @@ $env:E2E_BASE_URL = '<url from the map>'           # omitted: DEFAULT_TARGET in 
 npm run brief -- <area>                            # a shortcut: one area in at most 3k characters
 npm run brief -- --from-diff <base> --repo <app>   # the briefs of the areas a change touches, and its unmapped paths
 npm run stack -- up                                # the project's stack from stack.config.json (down, status)
-npm run learn -- --area <tag> --kind trap --fact "<text>" --proof "proved: <date> run by <spec>"   # a fact learned, written at once
+npm run learn -- --area <tag> --kind trap --fact "<text>" --proof "proved: <date> run by <spec>"   # one fact, in the kit worktree of a harvest or a retro
 npm run session -- <identity>                      # a saved login for the browser tool: prints the code that loads it by path
 npm run smoke                                      # the kit's health check: every identity signed in, in its home tenant
 npm run area -- @<area>                            # the regression specs of one area
@@ -45,7 +45,7 @@ Login state (per site and identity), records a run made and each invocation's re
 
 ## Rules
 
-- While it proves, a run writes only `specs/tickets/<KEY>/`. A kit retro, when the owner asks for one, adds what a run lacked, additions only. Any other change to the adapter, support, page objects, API helpers and the regression shelf goes through `/e2e-kit build` or `harvest`. Each change is a commit of this folder's own git (no remote) with its `harvest-log.md` line, after `npm run check`. `capabilities/` is never edited here: a harvest copies it from the template (`build --upgrade`, planned).
+- While it proves, a run writes only `specs/tickets/<KEY>/`. A kit retro, when the owner asks for one, adds what a run lacked, additions only. Any other change to the adapter, support, page objects, API helpers and the regression shelf goes through `/e2e-kit build` or `harvest`. Each change is a commit of this folder's own git (no remote) with its `harvest-log.md` line, after `npm run check`. `capabilities/` is never edited here: a harvest copies it from the template.
 - Headless always; no retries; no `waitForTimeout`, `networkidle` or snapshot ref; no index locators.
 - Each run's failures are in `evidence.json` beside its results.
 - A fact a run learns (a trap, a route, a data recipe, how to reach something) may be written with `npm run learn` (in the worktree of a harvest or of a kit retro the owner asked for); a trap may go in the report in one line. A fact is the way to reach a thing, never its current value (no record id, no count).
@@ -69,7 +69,7 @@ Login state (per site and identity), records a run made and each invocation's re
 | `fixtures/index.ts` | the one import of every spec: `user`, `app`, `api`, `asIdentity`, `data` |
 | `pages/` | `components.ts` (tabs, confirm, toast, pager, select, table, virtualized list) and one class per area |
 | `api/` | the API per identity and server, `gql()`, the calls the adapter's records and lookups make |
-| `scripts/check-kit.mjs` | prints which capabilities are adapted; fails when the catalog names a spec, helper, recipe or page object the kit does not have, when a spec uses an index locator or an identity `identities.ts` lacks, and when a template placeholder is left in a doc |
+| `scripts/check-kit.mjs` | prints which capabilities are adapted; fails when the catalog names a spec, helper, recipe or page object the kit does not have, when a kept spec uses an index locator or an identity `identities.ts` lacks (a ticket spec's are only printed), and when a template placeholder is left in a doc |
 | `specs/regression/<area>/` | kept specs, tagged `@<area>` |
 | `specs/tickets/<KEY>/` | a run's own specs, until a harvest or a kit retro promotes them |
 | `specs/quarantine/` | harvested specs that did not pass on the target, each with its failure; never run with the others |

@@ -4,7 +4,7 @@
 //     R-AGT-01: { width: 3, reason: "<why this project runs more at once>" }
 // else the default, 2, and never more than 3 (the orchestration wave's cap; a larger value is capped with a warning). Work that depends on another agent's result still waits for it. The machine's resource guard is not
 // widened by it: heavy test work (a full suite, an e2e run, a local stack or build) runs one at a time on this machine
-// (shared/workspace.md §3 item 6), however many agents run.
+// (shared/workspace.md §3 item 2), however many agents run.
 //   node width.mjs --project <project.yaml>     prints `width: <n> (<source>); heavy: 1`; exit 2 on a usage error
 import fs from 'node:fs';
 import path from 'node:path';

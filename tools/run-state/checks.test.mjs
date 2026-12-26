@@ -220,7 +220,7 @@ test('labels: a block header opening bullets is exempt; a sentence opening them 
   assert.deepEqual(p.map((x) => x.line), [3]);
 });
 
-// Plan 051 slice 1: absence claims cite a snapshot or a check/measurement record (run contract §7; shared/sheets.md §5a).
+// Plan 051 slice 1: absence claims cite a snapshot or a check/measurement record (shared/sheets.md, Labels).
 import { ledgerKinds } from './checks.mjs';
 const ABSENCE_LEDGER = [
   { ts: '2026-11-14T10:00:00Z', kind: 'evidence', id: 'E-S14-1', claim: 'c', status: 'confirmed', artifact: 'a', evidence_kind: 'check' },
@@ -270,7 +270,7 @@ test('labels: the absence rule reads the field form only, and only a read or kin
 });
 
 // Plan 083 S4 (audit case 4): a record that still cites an evidence ID whose newest ledger line is `refuted`, unchanged since
-// the refutation, states a cause that was shown false (run contract §4, R-ART-01).
+// the refutation, states a cause that was shown false (R-ART-01).
 test('refutedCitations: a record citing a refuted ID unchanged since the refutation is named; a corrected one is not', T, async () => {
   const { refutedCitations } = await import('./checks.mjs');
   const run = tmp();

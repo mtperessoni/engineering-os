@@ -4,13 +4,13 @@
 
 ## Contents
 
-[1. Loading rules](#1-loading-rules) · [2. Shared references](#2-shared-references-playbooks_shared-installed-as-shared) · [3. Playbook-local references](#3-playbook-local-references) · [4. Where the v0.2 run contract went](#4-where-the-v02-run-contract-went)
+[1. Loading rules](#1-loading-rules) · [2. Shared references](#2-shared-references-playbooks_shared-installed-as-shared) · [3. Playbook-local references](#3-playbook-local-references)
 
 ## 1. Loading rules
 
 The playbooks follow skill-creator's progressive disclosure: the description is always in context, `SKILL.md` loads when the playbook starts, and everything else loads only when a step needs it.
 
-- **S0 load** is `SKILL.md` plus `shared/run-contract.md`. Their target is the S0 load budget of [context-loading §1](../architecture/context-loading.md#1-loading-tiers-and-budgets), with the contract holding only what every run needs from S0. The contract's other parts keep their section numbers in files read on their trigger (`workspace.md`, `sheets.md`, `knowledge.md`; plan 005 slice 4), and `check.mjs` check `contract-ref` fails a "contract §n" in a playbook or shared `.md` that names no section of the core or of a part; a citation still pointing at the core's pointer bullet (old §2 or §5 for what is now §2c or §5a) passes it and is caught by review. All five playbooks are over the budget today (`check.mjs` check `s0-load`), until they are split as the [playbook standard](../standards/playbook-authoring/README.md) says. `tools/install-skill.test.mjs` holds `SKILL.md` to the spec's 500 lines (LC-03).
+- **The start load** is `SKILL.md` plus the contract its first Know-how line names: `shared/delivery-contract.md` for a delivery, `shared/review-contract.md` for a review or an audit. The target is the budget of [context-loading §1](../architecture/context-loading.md#1-loading-tiers-and-budgets); `check.mjs` check `s0-load` reports it. `tools/install-skill.test.mjs` holds `SKILL.md` to the spec's 500 lines (LC-03).
 - **One pointer, one trigger.** Each reference is pointed to from the one step that needs it, with "read when ...". The file repeats the trigger in its first lines ("Read when: ..."), so a reader that lands on it knows whether it should be there.
 - **References vs assets.** `references/` is read (method, examples, host facts); `assets/` is filled by the run (sheets, briefs, record templates). A template filled in braces is an asset.
 - **One file per variant.** Host procedures are split by `pr_host`; a run reads one.
@@ -20,22 +20,7 @@ The playbooks follow skill-creator's progressive disclosure: the description is 
 
 ## 2. Shared references (`playbooks/_shared/`, installed as `shared/`)
 
-Owner: slice S3 of plan 002. Used by: all four playbooks unless the row says otherwise.
-
-| File | Kind | Read when | Pointed from | Status |
-|---|---|---|---|---|
-| `playbooks/_shared/run-contract.md` | contract (core) | S0 of every run | each `SKILL.md` S0 | exists |
-| `playbooks/_shared/workspace.md` | contract part: §2a, §2b, §2c, §3 | a step makes or reuses a worktree, writes a spec, writes the go-ahead's file list or a size-L plan, runs a bound check or starts a baseline | run-contract §9; bug step 9, feature step 10, pr-feedback S2.0, pr-review's check step | exists |
-| `playbooks/_shared/sheets.md` | contract part: §5a, §7 | before the first sheet, stop, escalation or final message, and before the first human gate | run-contract §9; each first-sheet step, bug Owner messages, `final-message.md`, `exceptions.md` | exists |
-| `playbooks/_shared/knowledge.md` | contract part: §10 | the step that maps the area, and G-LEARN | run-contract §9; bug step 7, feature step 8, pr-review's change map (`references/finding-and-refuting.md` §3), `dod.md` | exists |
-| `playbooks/_shared/state.yaml` | asset | creating the run | run-contract §4 | exists |
-| `playbooks/_shared/merged-subject.md` | reference | intake finds the ticket done or the PR merged, declined or superseded | run-contract §1, §9; each intake step | exists |
-| `playbooks/_shared/estimating.md` | reference | writing an estimate (scope line, go-ahead or review sheet, `X-SCOPE`); bug, feature, pr-review, doc-audit | run-contract §1, §9; each estimate item | exists |
-| `playbooks/_shared/host-<pr_host>.md` | reference (variant, one file per host) | `pr_host: <host>`, before the run's first PR-host call, reads included | run-contract §9; each PR-host step | exists |
-| `playbooks/_shared/outward.md` | reference | before rendering the first ship, replies or verdict item, or the first PR-host or tracker write | run-contract §9; each ship step | exists |
-| `playbooks/_shared/exceptions.md` | reference | an exit fires, or a loop hits its limit | run-contract §6, §8, §9; each Exits section | exists |
-| `playbooks/_shared/review-brief.md` | reference with a fillable brief | the review step; bug, feature, pr-feedback (not pr-review) | run-contract §9; each review step | exists |
-| `playbooks/_shared/dod.md` | reference | Finish, or an exit that ends the run | run-contract §5, §9; each Finish step | exists |
+The files, with when each is read, are the generated [`playbooks/_shared/INDEX.md`](../../playbooks/_shared/INDEX.md). An install takes only those its skill reaches (`tools/install-skill.mjs`), so a pointer from a shared file to another pulls it into every skill that reads the first.
 
 ## 3. Playbook-local references
 
@@ -71,25 +56,3 @@ None since v0.5: it is a one-file skill. Its only read beyond `SKILL.md` is the 
 | `playbooks/doc-audit/references/judgment-checklist.md` | reference | judging the first document (P2), and scoring a document or setting an item's priority (P3) | exists |
 | `playbooks/doc-audit/references/fix-patterns.md` | reference | proposing the first fix on a findings sheet (P3) | exists |
 | `playbooks/doc-audit/assets/findings-sheet.md` | asset | writing the findings sheet (P3) | exists |
-
-## 4. Where the v0.2 run contract went
-
-Every behaviour of the v0.2 contract is kept; only its place changed.
-
-| v0.2 section | Now |
-|---|---|
-| §1 Paths | run-contract §1, with project resolution and the S0 order |
-| §2, §2a Bindings, worktree recipe | run-contract §2, §2a (branch cut only after intake shows work) |
-| §3 Baseline | run-contract §3 (started only for a repository the run will change or test) |
-| §4 Run state: re-entry, ledger, validate, side-effects check | run-contract §4 |
-| §4a Redaction at capture | run-contract §4a, with pr-feedback's pattern list and one placeholder |
-| §5 Gate format | run-contract §5 (plus honesty and not run) |
-| §5 G-DOD, G-LEARN, close the run | `shared/dod.md` |
-| §6 Progress line | run-contract §6 |
-| §7 Review, `review: N/5` | `shared/review-brief.md` §1 |
-| §8 Missing information | run-contract §8; X-INFO in `shared/exceptions.md` |
-| §9 Outward items, final body seen, read-back | `shared/outward.md` §1, §2, §5 |
-| §10 PR host: procedure, route, branch base | `shared/outward.md` §4, §5 |
-| §10 PR host: create, errors | `shared/host-<pr_host>.md` §2, §4 |
-| (new) Owner messages: numbered choices, deviations | run-contract §7 |
-| (new) Knowledge lookup and write-back | run-contract §10 |

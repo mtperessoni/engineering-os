@@ -1,18 +1,18 @@
-# PLAN-NNN: the schema is in references/orchestration.md §2. Agents edit only `status` and `evidence`.
+# PLAN-NNN: how waves derive from it is references/orchestration.md §2. Only the orchestrator writes `status`, `evidence`, `log` and `frozen`.
 plan: PLAN-NNN
 trd: TRD-NNN
-after: [PLAN-000]
-frozen: []
+after: [PLAN-000]        # plans finished before this plan's waves are derived
+frozen: []               # contract paths the foundation froze; changing one replans
 tasks:
   - id: T01
     title: <verb and result>
-    satisfies: [REQ-NNN.1]
+    satisfies: [REQ-NNN.1]   # every REQ of the phase appears, every task has one
     phase: skeleton
     depends_on: []
-    owns: [<path or glob>]
+    owns: [<path or glob>]   # the only paths this task may edit
     context: [<PRD file of the rows>, <PRD README>, <TRD area file or README#contracts>]   # at most 5 references; never a folder
     acceptance: ["<runnable command>"]   # a test; lint or types only when they are the task's own proof (working-defaults §8, T-B10)
-    tier: balanced
-    status: pending
-    evidence: null
-log: []
+    tier: balanced           # balanced = eos-executor | deep = eos-investigator
+    status: pending          # pending | in_progress | blocked | done | failed
+    evidence: null           # commit and SHA, output file
+log: []                      # one line per wave end: done, left, next, open decisions

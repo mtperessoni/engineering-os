@@ -32,7 +32,7 @@ The three are defined in the [taxonomy](../../architecture/taxonomy.md#skill); t
 
 | | Skill | Playbook | Executable workflow |
 |---|---|---|---|
-| Run contract | Signs none | Signs it | Runs inside its playbook's run |
+| Contract of the run ([§6](#6-the-runtime-protocol)) | Signs none | Signs one | Runs inside its playbook's run |
 | Answers | How to do one kind of activity well | How to reach one outcome end to end | How to run a validated playbook's steps deterministically |
 | Unit | Method, technique or tool usage | The outcome contract and the gates that decide outcomes | Script or harness workflow file |
 | Holds | Steps for one activity, references, scripts | Goal and why, Done when with the proof bars, hard limits, gotchas, owner stops; references read on demand | Only calls to playbook step IDs; no instructions of its own |
@@ -45,7 +45,7 @@ A playbook never re-explains an existing skill's method; it names the skill (P4 
 
 ## 6. The runtime protocol
 
-Every playbook needs the same run-time mechanics: create or resume run state, record gate evidence and the owner's answers, apply the standard exceptions, write handoffs. The runtime is the run contract and its tools: [`playbooks/_shared/run-contract.md`](../../../playbooks/_shared/run-contract.md) with `tools/run-state/ledger.mjs` (records, canonical schema), `checks.mjs` (the record checks); the delivery playbooks' contract is [`delivery-contract.md`](../../../playbooks/_shared/delivery-contract.md), [`exceptions.md`](../../../playbooks/_shared/exceptions.md) and [`resume.md`](../../../playbooks/_shared/resume.md). A `skill:playbook-runtime` was planned and never built; the run contract replaces it. This standard says how to author against the runtime; the runtime's own files are canonical for its formats.
+Every playbook needs the same run-time mechanics: create or resume run state, record gate evidence and the owner's answers, apply the standard exceptions, write handoffs. The runtime is one of two contracts, [`delivery-contract.md`](../../../playbooks/_shared/delivery-contract.md) for a delivery and [`review-contract.md`](../../../playbooks/_shared/review-contract.md) for a review or an audit, with `tools/run-state/ledger.mjs` (records; its `--help` is the canonical schema), `checks.mjs` (the record checks), [`exceptions.md`](../../../playbooks/_shared/exceptions.md) and [`resume.md`](../../../playbooks/_shared/resume.md). This standard says how to author against the runtime; the runtime's own files are canonical for its formats.
 
 A playbook adds only what is specific to it: its contract, its own gates and exceptions (`X<n>`), and the references its runs read on demand.
 

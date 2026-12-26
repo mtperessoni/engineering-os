@@ -14,6 +14,10 @@
       "read": "shared/review-contract.md"
     },
     {
+      "read": "shared/delivery-contract.md",
+      "section": "1"
+    },
+    {
       "read": "shared/host-github.md",
       "section": "intro"
     },
@@ -30,10 +34,6 @@
       "section": "3"
     },
     {
-      "read": "shared/host-github.md",
-      "section": "5"
-    },
-    {
       "read": "shared/redaction.md"
     }
   ],
@@ -45,6 +45,10 @@
   "doc-audit": [
     {
       "read": "shared/review-contract.md"
+    },
+    {
+      "read": "shared/delivery-contract.md",
+      "section": "1"
     },
     {
       "command": [
@@ -60,6 +64,10 @@
   "run-audit": [
     {
       "read": "shared/review-contract.md"
+    },
+    {
+      "read": "shared/delivery-contract.md",
+      "section": "1"
     },
     {
       "command": [
@@ -88,10 +96,6 @@
     {
       "read": "shared/host-github.md",
       "section": "3"
-    },
-    {
-      "read": "shared/host-github.md",
-      "section": "5"
     }
   ],
   "product": [

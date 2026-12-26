@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // audit: one read-only pass over every run folder (plan 005 slice 3). Node, no dependencies.
 //   node audit.mjs --projects <Vault>/projects [--json]
-// Each run folder <projects>/<project id>/tickets/<subject>/runs/<folder> is checked against the run contract §4
+// Each run folder <projects>/<project id>/tickets/<subject>/runs/<folder> is checked against layout.mjs and ledger.mjs
 // (plans 009, 011): the subject folder is the subject of its state.yaml, the folder name is exactly <playbook>-<run>
 // from it (under projects/fixture/tickets/ any name and place: the evaluation override). Only a project's tickets/ is
 // walked, never its knowledge, metrics or archive folders. The checks: state.yaml and ledger.jsonl are present, and `ledger.mjs validate` is clean (which includes every

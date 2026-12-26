@@ -102,7 +102,7 @@ eos-vault/
 │   ├── candidates/            session-scan cards awaiting the weekly triage
 │   ├── promotions/            promotion drafts until `eos promote --check` passes
 │   ├── log.md, _topics.yaml   the project scope's consolidation log and topic vocabulary (root INDEX.md generated)
-│   ├── tickets/<subject>/     everything recorded about one subject (plans 009, 011; playbooks/_shared/run-contract.md §4); no INDEX.md, never loaded as knowledge
+│   ├── tickets/<subject>/     everything recorded about one subject (plans 009, 011; tools/run-state/layout.mjs); no INDEX.md, never loaded as knowledge
 │   │   ├── runs/<playbook>-r<N>/  run state, ledger, evidence and sheets of one run; evidence binaries git-ignored
 │   │   └── logs/              session digests and notes.yaml (tools/run-log)
 │   ├── metrics/<kind>/        this project's eval results (evals), field metrics (runs), scan counts (patterns): append-only JSONL

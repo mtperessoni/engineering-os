@@ -2,12 +2,9 @@
 
 Read when the Recon phase starts. Goal: the few verified facts a consumer would otherwise spend its own exploration on. Checking later that the pointers are still fresh is the consumer's job, not yours; the stamp is what makes that check possible.
 
-## 1. Budget
+## 1. What to find
 
-- Start from what is indexed: the project's knowledge `INDEX.md` in the Vault, and the repository's `docs/product/INDEX.md` when the request names a PRD or a `REQ-` id.
-- Then at most about 8 searches or reads, aimed at: the entry point to change, the existing code to copy as a model, the tests that guard it, and the flows next to it (Must keep working). For a story, at most 2 more for `Test data`: the seed, fixture, factory or endpoint that makes each AC's record, and the route that reaches its screen.
-- Read files by range; read no whole module to "understand the architecture". Stop when the pointers are found; record "none verified" for a role you could not fill.
-- Write nothing in the repository, not even a scratch file.
+The pointers a ticket needs: the entry point to change, the existing code to copy as a model, the tests that guard it, the flows next to it (Must keep working) and, for a story, what makes each AC's record (a seed, fixture, factory or endpoint) and the route that reaches its screen (`Test data`). Recon is over when they are found; a role you could not fill is "none verified". The project's knowledge `INDEX.md` in the Vault and, when the request names a PRD or a `REQ-` id, the repository's `docs/product/INDEX.md` already hold many of them.
 
 ## 2. Stamp
 
@@ -21,15 +18,7 @@ git status --short                            # a pointer whose file is changed 
 
 ## 3. Verify every pointer at HEAD
 
-Each path, then each symbol, by tool, never from memory:
-
-```sh
-git cat-file -e HEAD:<path> && echo ok                 # the file exists at the stamp
-git grep -n -w -e <symbol> HEAD -- <path>              # the symbol is in that file
-git ls-files | grep -i <part of a name>                # a named file not found: its real candidates
-git grep -l -w -e <symbol> HEAD -- <test folders>      # the tests that guard a symbol
-git grep -n -e "REQ-<n>" HEAD -- docs/product          # where a requirement is defined, to cite by id (the project's repository, not in Core)
-```
+Each path and each symbol is confirmed at HEAD with git, never from memory, and so is the file that defines a cited `REQ-` id.
 
 Pointer line, at most about 6 of them, path first so the line reads as a pointer:
 

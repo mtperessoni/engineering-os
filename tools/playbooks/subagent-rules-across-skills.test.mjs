@@ -11,14 +11,8 @@ const CORE = path.resolve(import.meta.dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(CORE, 'playbooks', ...p), 'utf8');
 const feature = (...p) => read('feature-development', ...p);
 const review = (...p) => read('pr-review', ...p);
+const agent = (a) => fs.readFileSync(path.join(CORE, 'agents', a), 'utf8');
 const rule = (id) => fs.readFileSync(path.join(CORE, 'rules', 'core.md'), 'utf8').split('\n').find((l) => l.startsWith(`${id}:`));
-
-// Plan 066, plan 099: the loop limits of a tests subagent are the delivery contract's loop brake, which brief-common cites.
-test('a tests subagent carries the loop limits: brief-common cites the contract\'s loop brake', T, () => {
-  const common = read('_shared', 'brief-common.md');
-  assert.match(common, /`shared\/delivery-contract\.md` §3/);
-  assert.match(common, /a pass that failed before at the same state is flaky, never confirmed/i);
-});
 
 test('feature-development: the review is a fresh reviewer of the reviewer type, named once, in review-brief', T, () => {
   assert.match(feature('SKILL.md'), /a fresh `eos-reviewer` over the combined diff \(`shared\/review-brief\.md`\)/);
@@ -31,12 +25,12 @@ test('pr-review: the refuter is the read-only reviewer type; the reader brief fo
   assert.match(review('assets', 'reader-brief.md'), /Do not edit any tracked file/);
 });
 
-test('every browser runs headless unless the owner asks to watch: in the rule, the contract and brief-common', T, () => {
+test('every browser runs headless unless the owner asks to watch: in the rule, the contract and each writing agent', T, () => {
   const ops = rule('R-OPS-03');
   assert.match(ops, /headless unless the owner asks to watch/i);
   assert.match(ops, /headed mode, a UI mode, a debugger or a pause call/);
   assert.match(read('_shared', 'delivery-contract.md'), /\*\*Headless\*\* \(\[R-OPS-03\]\)/);
-  assert.match(read('_shared', 'brief-common.md'), /every browser headless[^;]*\[R-OPS-03\]/i);
+  for (const a of ['eos-executor.md', 'eos-investigator.md']) assert.match(agent(a), /headless \(\[R-OPS-03\]\)/, a);
 });
 
 // Owner request 2026-12-12 (plan 090): per-ticket spec configs defaulted to a window. The rule names the config once
@@ -54,9 +48,9 @@ test('R-OPS-03 names the runner config once, and each skill that drives a browse
 
 // Plan 074 slice 1: runs queue only on a single-holder resource; widths are project-overridable defaults.
 test('several runs go side by side and queue only for a single-holder resource', T, () => {
-  const c = read('_shared', 'run-setup.md'); // contract §1a moved to run-setup.md (plan 085 S2a)
-  // Review 1/1: local stacks, builds and suites still never overlap across the session's runs.
-  assert.match(c, /a local stack, a local build and a full suite never overlap the way `shared\/workspace\.md` §3 item 4 forbids, two local stacks never bind one port, and at most two local stacks run at once unless the environment map names another number/);
+  const w = read('_shared', 'workspace.md');
+  assert.match(w, /go side by side and queue only for what one holder can have at a time/);
+  assert.match(w, /\*\*Heavy test work\*\* \(a full suite, an e2e run, a local stack, a build\) runs one at a time on the machine/);
   assert.match(read('_shared', 'workspace.md'), /nor a full suite while they run/);
 });
 
@@ -75,18 +69,12 @@ test('a base tree is per run', T, () => {
   assert.doesNotMatch(read('_shared', 'workspace.md'), /may share one detached tree/);
 });
 
-// 2026-12-11 run analysis: the kit's brief reached 2 of about 35 tests agents, two loop rules lived only in the QA layer, and a
-// continuation restarted a run its predecessor left in flight. brief-common is the file every executor brief reads first.
-// Structure only (outcome-contract §6): the blocks exist, cite the rules where they live, and those rules still exist; the
-// wording of each block is free.
-test('brief-common: the loop rules and the in-flight hand-over reach every tests subagent', T, () => {
-  const common = read('_shared', 'brief-common.md');
-  // a block runs from its bold name at a line start to the next one
-  const blocks = {}; let cur = null;
-  for (const l of common.split('\n')) { const m = /^\*\*([A-Z][\w ]*)\.\*\*/.exec(l); if (m) cur = m[1]; if (cur) blocks[cur] = `${blocks[cur] ?? ''}${l}\n`; }
-  const block = (name) => blocks[name] ?? '';
-  assert.match(block('Test loops'), /`shared\/delivery-contract\.md` §3/);
-  assert.match(block('Ceiling'), /in flight/);
+// 2026-12-11 run analysis: a continuation restarted a run its predecessor left in flight, and a loop rule reached 2 of about 35
+// tests agents. The loop brake is the delivery contract's, a flaky pass is no proof, and each writing agent's own file, which the
+// harness loads, carries the in-flight hand-over.
+test('the loop brake, the flaky rule and the in-flight hand-over each have a live home', T, () => {
   assert.match(read('_shared', 'delivery-contract.md'), /^## 3\. Loop brake/m);
-  assert.match(read('_shared', 'closer-brief.md'), /brief-common\.md/);
+  assert.match(read('_shared', 'workspace.md'), /a pass that failed before at the same state is flaky, never proof/);
+  for (const a of ['eos-executor.md', 'eos-investigator.md']) assert.match(agent(a), /in flight/, a);
+  assert.match(read('_shared', 'resume.md'), /never over a run it left in flight/);
 });

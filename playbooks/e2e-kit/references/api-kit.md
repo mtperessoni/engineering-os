@@ -37,4 +37,4 @@ An `@api` spec uses `api` or `request` only; what it covers per operation is the
 - A schema at the target older or newer than the branch: the trap is in the kit's [`docs/capabilities/api.md`](../assets/kit-template/docs/capabilities/api.md).
 - A code generator's request context replacing a client option the service needs (an instance or routing key): pass it explicitly in the helper.
 - A query that fails on some tenants only: the catalog names the tenants each area is proved on.
-- The service's own e2e folder may be a stub with no script: the kit, not the repository, is where these specs live (`references/architecture.md` §1).
+- The service's own e2e folder may be a stub with no script: the kit, not the repository, is where these specs live (`references/architecture.md`, Where the kit lives).

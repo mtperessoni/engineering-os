@@ -47,14 +47,14 @@ metadata:
 - **G-KIT (go-ahead).** The decision sheet with the kit's items (`assets/g-kit-sheet.md`), closed options by default, so one reply settles it. It ignores `--hyper` (`shared/hyper.md` §1).
 - **Order.** Nothing is scaffolded, installed or written before the G-KIT yes, because the owner sees the plan first, and nothing is bound or committed before the smoke passes and the next run shows the logins reused, because a kit that does not run must not be bound (the steps: `references/modes.md` §2, read when the run starts).
 - The kit's commit is no ship stop: it never leaves the machine, and its gates are the Done when checks. A kit retro runs only when the owner asks for it or invokes `/e2e-kit` with it; no delivery run owes one.
-- **Checks.** This skill's own checks follow `shared/delivery-contract.md` §3 and §4: at most 2 review rounds, no rerun of a result already established at the same state, no suite after each round, the base compared only when a check fails.
+- **Checks.** This skill's own checks follow `shared/delivery-contract.md` §3 and §4.
 - Ask at once when a login is rejected (the setup fails by env-var name, never retried) or the map lacks an identity or environment the sheet needs.
 
 ## Know-how
 
 - Read `references/modes.md` when the run starts, to pick `build`, `harvest` or `doctor`, and when a mode's step needs its detail.
 - Read `references/architecture.md §Where the kit lives` when you detect where the kit lives or write in it.
-- Read `references/harvest.md` and `references/catalog.md` before the scan; `references/architecture.md §1` and `references/ui-traps.md` before you scaffold or fold specs in; `references/architecture.md §2` (the layout) when you place a file; and `references/architecture.md §3` to `references/architecture.md §9` when you write the part each names (logins, fixtures, locators, data, speed, stability, anti-patterns).
+- Read `references/harvest.md` and `references/catalog.md` before the scan; `references/architecture.md §1` and `references/ui-traps.md` before you scaffold or fold specs in; `references/architecture.md §2` (the layout) when you place a file; and `references/architecture.md §3` and `references/architecture.md §4` when you write kit code.
 - Read `assets/g-kit-sheet.md` when you draft the G-KIT sheet.
 - Read `references/api-kit.md` when a repository has no screens.
 - Read `references/retro.md` when the owner asks for a kit retro, or a harvest merges what a run learned (an optional input, never a duty of the run).

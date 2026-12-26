@@ -120,7 +120,7 @@ test('ticket-tester: the pass of the fix sheet stamps stop_at_min again from its
   const first = state(dir).stop_at_min;
   appendMany(dir, [fix({ state: { fix_estimate_min: 20 } })]);
   const s = state(dir);
-  assert.equal(s.estimate_min, 40, 'the run\'s scope estimate stays beside its total elapsed time (run contract §6a)');
+  assert.equal(s.estimate_min, 40, 'the run\'s scope estimate stays beside its total elapsed time');
   assert.equal(s.fix_estimate_min, 20, 'the fix estimate has its own key');
   assert.equal(s.stop_at_min, s.elapsed_min + 30, 'elapsed at the fix answer + 1.5 x 20');
   assert.notEqual(s.stop_at_min, first);

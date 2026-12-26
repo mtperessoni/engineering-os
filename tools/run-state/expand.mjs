@@ -2,7 +2,7 @@
 // ledger, the checks, the cockpit and the KPI readers share it without an import cycle.
 //   an answer with `items` is one answer per item; a step carrying `evidence` is that evidence entry, then the step.
 
-/** The evidence kinds of run contract §4 (stored as `evidence_kind`). */
+/** The evidence kinds (stored as `evidence_kind`). */
 export const EVIDENCE_KINDS = ['reproduction', 'check', 'read', 'capture', 'measurement', 'review'];
 
 /** One written ledger line as the entries readers see; any other line is itself. */
@@ -21,5 +21,5 @@ export function expandLine(o) {
   return [o];
 }
 
-/** Whether a gate line is a gate snapshot (run contract §6): it waits on a sheet, or shows one (a gate hyper mode passes). */
+/** Whether a gate line is a gate snapshot: it waits on a sheet, or shows one (a gate hyper mode passes). */
 export const isSnapshotGate = (e) => e?.kind === 'gate' && typeof e.id === 'string' && (e.result === 'waiting' || typeof e.sheet === 'string');

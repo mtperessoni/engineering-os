@@ -36,7 +36,7 @@ Below, `<cron>` is `node "$EOS_CORE/tools/cron/cron.mjs"` and `<repo>` is the pr
 
 ## Gotchas
 
-- The first starts run in draft mode: read their records with the owner before any change of mode. (plan 021)
+- Register a job that will post with `publishes: false`, and read its first records with the owner before setting it to `true`: nothing in the runner holds the first starts back. (plan 021)
 - A start that found nothing to review starts no agent; a job that reviews on every start defeats the triage and pays for a review each time. (plan 021)
 - When you change a job that names no credential variables, add the project's names: the fallback is shared by every project. (origin not recorded)
 - On a machine with the token proxy ([R-TOOL-01]), the runner also allows the proxy's rewrite of each shell rule, so list commands as you would type them. (run 2026-11-09)
@@ -67,11 +67,11 @@ The sheet comes before anything is installed, because the owner approves what ru
 
 ## Know-how
 
-- A job is registered, changed or removed only on the owner's answer in this session, and a job's outward step only on the answer its own rules require ([R-OUT-01](../../rules/core.md)); no gate file is read.
+- A job is registered, changed or removed only on the owner's answer in this session.
 - Read `references/job-fields.md` when you add a job or change one of its fields.
 - Read `references/hosts.md` when a job's `check` names a PR host, when you set its credential variables, or before allowing a host's comment or review command.
 - Read the header of `tools/cron/runner.mjs` when the owner asks why a PR was or was not reviewed: it holds how a start works (window re-check, lock, triage T1 to T7, draft guard, records).
 
 ## Example
 
-The owner asks for a PR review every 3 hours that posts its comments. The sheet shows `publishes: true`, the skill's post script in `allowedTools`, and no shell `*`; it does not add the host's comment command to `allowedTools`, since the runner denies it in a headless run and an unattended job has nobody to answer the ask rule. The first starts still run in draft mode, and their records are read with the owner before the mode changes (Gotchas).
+The owner asks for a PR review every 3 hours that posts its comments. The sheet shows `publishes: false` for the first starts and names the later change to `true`, which also drops the no-post flag and adds the skill's post script to `allowedTools`, never a shell `*`. It does not add the host's comment command to `allowedTools`, since the profile's ask rule on it outranks the job's allow list and an unattended job has nobody to answer it.
