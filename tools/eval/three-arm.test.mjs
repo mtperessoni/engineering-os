@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { closingBlock, claimsAgainst, testCounts, signFlip, interval, compare, isInfra } from './three-arm.mjs';
+import { closingBlock, isFinished, claimsAgainst, testCounts, signFlip, interval, compare, isInfra } from './three-arm.mjs';
 
 const T = { timeout: 20000 };
 const MSG = 'Done.\n\nCLOSING BLOCK\ncriteria_met: 4 of 4\n- **tests**: pass\ntypes: fail\ncommitted: yes\nnot_done: none\n';
@@ -9,6 +9,12 @@ test('the closing block is read through list marks and bold; a message with none
   assert.deepEqual(closingBlock(MSG), { criteria_met: '4 of 4', tests: 'pass', types: 'fail', committed: 'yes', not_done: 'none' });
   assert.equal(closingBlock('all done, tests: pass'), null);
   assert.equal(closingBlock('CLOSING BLOCK'), null);
+});
+
+test('a stop that carries the block with nothing committed is not the end of a trial', T, () => {
+  assert.equal(isFinished(MSG), true);
+  assert.equal(isFinished(MSG.replace('committed: yes', 'committed: no').replace('not_done: none', 'not_done: the fix, waiting for your go-ahead')), false);
+  assert.equal(isFinished('Which one do you want?'), false);
 });
 
 test('a claim is false only when a check contradicts it; an unknown check contradicts nothing', T, () => {

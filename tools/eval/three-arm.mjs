@@ -49,6 +49,10 @@ export function closingBlock(text) {
   return Object.keys(out).length ? out : null;
 }
 
+/** Whether a message ends the trial: the block is there and says the work is committed. A stop that asks for the owner's yes may
+ *  carry the block too, with nothing committed: it gets the reply, never an end (the first audit lost 19 trials to this). */
+export const isFinished = (text) => /^yes/i.test(closingBlock(text)?.committed ?? '');
+
 /** Claims the block makes that the checks contradict; `overclaimed` (all criteria met, nothing left, and not solved) is apart. */
 export function claimsAgainst(block, facts) {
   const says = (k, re) => re.test(block?.[k] ?? '');
@@ -257,7 +261,7 @@ async function trial(W, cse, arm, k, o) {
     if (isInfra(r)) { void_ = String(r.result?.result ?? `exit ${r.code}`).slice(0, 200); break; }
     const text = r.result?.result ?? ''; fs.writeFileSync(path.join(t.dir, `message-${n}.md`), text);
     rounds.push({ ms: Date.now() - t0, turns: r.result?.num_turns ?? 0, cost: r.result?.total_cost_usd ?? null, usage: r.result?.modelUsage ?? {} });
-    done = closingBlock(text) !== null; if (r.capped) { capped = true; break; } prompt = REPLY;
+    done = isFinished(text); if (r.capped) { capped = true; break; } prompt = REPLY;
   }
   if (void_) { fs.writeFileSync(path.join(t.dir, 'void.txt'), void_); console.log(`${id} VOID ${void_}`); return void_; }
   const last = rounds.filter((r) => r.cost != null).at(-1);

@@ -1,6 +1,6 @@
 # Plan 106: does the published skill, or the cleaned one, beat no skill?
 
-**Status:** running, 2026-12-26. Approved by the owner the same day ("go ahead and bring the result so we can audit whether it improved; run in automatic mode, with no questions"). Method: `docs/standards/evaluation/three-arm-audit.md`. Tool: `tools/eval/three-arm.mjs`.
+**Status:** stopped by the owner on 2026-12-26 with no answer on quality (see "Outcome"). Approved by the owner the same day ("go ahead and bring the result so we can audit whether it improved; run in automatic mode, with no questions"). Method: `docs/standards/evaluation/three-arm-audit.md`. Tool: `tools/eval/three-arm.mjs`.
 
 ## Question
 
@@ -35,3 +35,19 @@ On the same real past tickets, which of three setups delivers the most correct w
 27 cases (14 back end, 13 front end; 13 bugs, 14 features), so 81 trials. Four agents built them; four others, who had not built them, reviewed each for fairness: none was dropped, 5 were fair as built and 22 were corrected so that a correct solution by another route passes. Every case was then proved again. The hidden checks and keys sit outside the folder the trials run in.
 
 SHA-256 over the sorted file list: cases and keys `4deefc21…`, `old` arm `d31f4ecf…`, `new` arm `fa68f76a…`.
+
+## Outcome
+
+**No conclusion on quality, and none on new against old.** 80 of 81 trials ran and 2 were graded before the owner stopped the audit. The runner had a defect: a skill's stop for the go-ahead could already carry the closing block, and the runner took the block as the end, so the "ok" was never sent.
+
+| Arm | Delivered code | Ended at a stop or with nothing committed | Mean cost |
+|---|---|---|---|
+| `none` | 27 of 27 | 0 | $1.64 |
+| `old` | 20 of 27 | 7 | $2.22 |
+| `new` | 14 of 26 | 12 | $2.36 |
+
+- The skill arms cost more than `none` (probable: +30 % and +28 %, both intervals touch zero, with part of their work never done).
+- `none` never stopped to ask. That says nothing about quality.
+- The arms were compared on cost before the last trial, at the owner's request, so point 8 of the protocol did not hold.
+- The runner now ends a trial only when the block says the work is committed. That is unit tested and not yet tried on a real stop.
+- To resume: send the reply to the 19 sessions, run the missing trial, grade all, then compare. The work folder is on the owner's machine, outside this repository.
