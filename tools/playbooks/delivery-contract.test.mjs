@@ -25,20 +25,6 @@ test('the contract has its five sections', () => {
   }
 });
 
-test('the loop brake caps review at 2 rounds and sends a new-vector High to the owner', () => {
-  const c = read('_shared', 'delivery-contract.md');
-  const brake = c.slice(c.indexOf('## 3. Loop brake'), c.indexOf('## 4.'));
-  assert.match(brake, /at most 2 rounds/);
-  assert.match(brake, /\*\*new vector\*\*[\s\S]*goes to the owner as a scope question/);
-});
-
-test('lint, types and format run once before the commit that ships: stated in T-B10, pointed to elsewhere', () => {
-  const at = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-  assert.match(at('docs', 'standards', 'working-defaults.md'), /\*\*T-B10\. Lint, the type check and the formatter run once, before the commit that ships\.\*\*/);
-  for (const p of [['playbooks', '_shared', 'delivery-contract.md'], ['agents', 'eos-executor.md'], ['agents', 'eos-investigator.md'],
-    ['playbooks', 'product', 'assets', 'task-brief.md']]) assert.match(at(...p), /T-B10/, p.join('/'));
-});
-
 test('each delivery playbook stands on the contract', () => {
   for (const name of PLAYBOOKS) {
     const s = read(name, 'SKILL.md');
@@ -54,22 +40,4 @@ test('no playbook text names a removed proof tool or gate check', () => {
   const removed = /verify\.mjs|proof\.mjs|ci-suite\.mjs|checks\.mjs (g1|g4|ac|design|review|proof|verdict|brief)\b/;
   const hits = walk(PB).filter((f) => removed.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(ROOT, f));
   assert.deepEqual(hits, []);
-});
-
-test('records go in one batch per owner stop and the run closes in one call (plan 101)', () => {
-  const c = read('_shared', 'delivery-contract.md');
-  const decide = c.slice(c.indexOf('## 4. What you decide'), c.indexOf('## 5.'));
-  assert.match(decide, /at each owner stop[^\n]*one `node "\$EOS_CORE\/tools\/run-state\/ledger\.mjs" append <run> --batch` call/);
-  assert.match(decide, /ledger\.mjs" close <run> done --final <file>`/);
-});
-
-test('a general "ok" never takes a write to a deployed environment, and the rule is stated once (plan 105)', () => {
-  const c = read('_shared', 'delivery-contract.md');
-  assert.match(c.slice(c.indexOf('## 5. Stops and sheets')), /\*\*An answer that names no item\*\*[^\n]*except these[^\n]*a write to a deployed environment/);
-  // Review of plan 105: `--hyper` names no item either, so it has the same exceptions.
-  assert.match(c, /`--hyper`: both sheets[^\n]*the same exceptions as an answer that names no item/);
-  assert.match(read('_shared', 'hyper.md'), /None of the three writes to a deployed environment in this mode/);
-  const sheets = read('_shared', 'sheets.md').split(/\r?\n/).find((l) => l.startsWith('- **An answer that names no item**')) ?? '';
-  assert.match(sheets, /`shared\/delivery-contract\.md` §5/);
-  assert.doesNotMatch(sheets, /takes each item's recommended option/);
 });

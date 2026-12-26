@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parse } from '../lib/yaml-subset.mjs';
-import { subagentWidth, nextWave, DEFAULT_WIDTH } from './width.mjs';
+import { subagentWidth, DEFAULT_WIDTH } from './width.mjs';
 
 const T = { timeout: 10000 };
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'width.mjs');
@@ -31,15 +31,6 @@ test('subagentWidth: capped at 3, the orchestration wave cap, with a warning (re
   assert.equal(w.width, 3);
   assert.match(w.warning, /asks for 8/);
   assert.equal(subagentWidth({ overrides: { 'R-AGT-01': { width: 3 } } }).warning, undefined);
-});
-
-test('nextWave: independent agents fill the width; heavy work stays one at a time', T, () => {
-  const ready = [{ name: 'map' }, { name: 'review' }, { name: 'qa', heavy: true }, { name: 'suite', heavy: true }];
-  assert.deepEqual(nextWave(ready, [], { width: 2 }), ['map', 'review']);
-  assert.deepEqual(nextWave(ready, [], { width: 4 }), ['map', 'review', 'qa'], 'two heavy agents never start together');
-  assert.deepEqual(nextWave(ready.slice(2), [{ name: 'e2e', heavy: true }], { width: 4 }), [], 'none while a heavy one runs');
-  assert.deepEqual(nextWave(ready, [{ name: 'x' }, { name: 'y' }], { width: 2 }), [], 'a full width waits');
-  assert.deepEqual(nextWave(ready, [], { width: 1 }), ['map']);
 });
 
 test('width.mjs --project prints the width and the heavy limit', T, () => {

@@ -51,14 +51,6 @@ test('the page has a skip link to its content, first in the body', T, () => {
   assert.match(body, /^<body[^>]*>\s*<a class="skip-link" href="#main">/);
 });
 
-test('Focus keeps a decision\'s own number from its sheet, never a second one', T, () => {
-  // A structured ask carries its number in n (sources/runs.mjs askOf); a title that repeats it shows it once (D11).
-  const li = String(decisionItem({ n: 3, title: '3. Post the ticket comment', choices: [{ letter: 'A', text: 'allow and post' }, { letter: 'C', text: 'no comment' }], recommended: 'A' }));
-  assert.match(li, /^<li value="3">Post the ticket comment/);
-  assert.match(String(decisionItem({ title: 'Pick a name' })), /^<li>Pick a name/, 'a title with no number keeps the list\'s');
-  assert.match(String(decisionItem('2. Ship it')), /^<li value="2">Ship it/);
-});
-
 // Slice 2: a ticket whose move is the owner's reaches Now and Focus, with what to do.
 const moveSnap = () => {
   const row = { ...P.subjects.find((r) => !r.alias_of), subject: 'ZZZ-1', title: 'Merge me', alias_of: null, work_state: 'pr_waiting',
@@ -230,20 +222,6 @@ test('D11: a structured decision shows its own n, once', T, () => {
   assert.match(String(decisionItem({ n: 5, title: 'Merge the PR' })), /^<li value="5">Merge the PR/);
   assert.match(String(decisionItem({ n: 5, title: '5. Merge the PR' })), /^<li value="5">Merge the PR/, 'never "5 5."');
   assert.match(String(decisionItem({ n: 3, title: '3 files to review' })), /^<li value="3">3 files to review/, 'a bare count is the title, even with n (review 3)');
-});
-
-test('review 3: Start work has one name: Live and Send an agent call it so', T, async () => {
-  reset();
-  const { viewLive } = await import('./views/live.js');
-  S.snap = { ...P, sessions: P.sessions.map((s) => ({ ...s, live: false })) };
-  const empty = String(viewLive());
-  S.snap = P;
-  assert.doesNotMatch(empty, /New session/);
-  assert.match(empty, /href="#\/new">Start work</);
-  const { alertRows } = await import('./ui/work.js');
-  const rows = String(alertRows([{ id: 'ALR-RED', severity: 'high', title: 'red', project: P.projects[0].id, subject: 'ABC-1', since: new Date(NOW).toISOString() }]));
-  assert.doesNotMatch(rows, /New session/);
-  assert.match(rows, /title="Start work with \/alert-resolution/);
 });
 
 test('plan 047 D12: a ticket page\'s Needs a look stacks each alert over its action, and does not repeat the page\'s project and ticket', T, async () => {

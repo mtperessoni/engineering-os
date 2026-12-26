@@ -22,9 +22,3 @@ test('every playbook says which tier its main thread runs on', T, () => {
   assert.ok(skills.length >= 14);
   for (const s of skills) assert.match(read(s, 'SKILL.md').split('\n---')[0], /^ {2}eos-main-tier: "(balanced|deep)"$/m, s);
 });
-
-test('review triage: the main thread does not re-judge a finding; a disputed Critical or High goes back to an eos-reviewer', T, () => {
-  const r = read('_shared', 'review-brief.md');
-  assert.match(r, /does not re-judge/);
-  assert.match(r, /eos-reviewer[^\n]*recheck|recheck[^\n]*eos-reviewer/);
-});

@@ -15,7 +15,6 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const TEMPLATE = path.join(ROOT, 'playbooks', 'e2e-kit', 'assets', 'kit-template');
 const tmpl = (rel) => fs.readFileSync(path.join(TEMPLATE, rel), 'utf8');
 const node = (args, opts = {}) => spawnSync(process.execPath, args, { encoding: 'utf8', windowsHide: true, ...opts });
-const METHOD = 'playbooks/_shared/browser-testing.md';
 
 test('the agents that test get their own isolated browser tool, started through EOS_CORE; the reviewer gets none', T, () => {
   for (const a of ['eos-executor', 'eos-investigator']) {
@@ -29,35 +28,14 @@ test('the agents that test get their own isolated browser tool, started through 
   assert.doesNotMatch(read('agents/eos-reviewer.md'), /mcp__browser|mcpServers/);
 });
 
-test('one home for the limits: headless, credentials by name, no cookie or storage value read', T, () => {
-  const m = read(METHOD);
-  assert.match(m, /headless/i);
-  assert.match(m, /R-OPS-03/);
-  assert.match(m, /Never type a credential, print a secret, or read cookies or storage values/);
-});
-
-// 2026-12-04, the owner: no fixed reading order and no new commands. The agent knows what the kit and the maps hold
-// (docs, recipes, traps, helpers) and loads each as it needs it, from the index down; a helper runs outside a spec too.
-test('the agent knows what docs and helpers exist and loads them as it needs them, with no fixed order', T, () => {
+// A failed API call's message carries a call log with every request header, the token included.
+test('the kit\'s example outside a spec prints an error\'s first line only, and tsx is pinned', T, () => {
   const caps = tmpl('docs/capabilities/README.md');
   const outside = caps.slice(caps.indexOf('## Outside a spec'));
-  assert.ok(caps.includes('## Outside a spec'), 'capabilities README shows a helper outside a spec');
-  assert.match(outside, /npx --no tsx specs\/tickets\/<KEY>\/<what>\.data\.ts/, 'never downloads an unpinned tsx');
-  assert.match(outside, /never a header, token or cookie/);
-  // Review 1: a failed API call's message carries a call log with every request header, the token included.
-  assert.match(outside, /\.split\('\\n'\)\[0\]/, 'an error prints its first line only');
+  assert.match(outside, /\.split\('\\n'\)\[0\]/);
   assert.doesNotMatch(outside, /console\.error\(e instanceof Error \? e\.message : e\)/);
-  assert.match(tmpl('package.json'), /"tsx": "\d+\.\d+\.\d+"/, 'tsx pinned, so it runs offline');
-});
-
-// 2026-12-04: a project whose login accepts one origin could run specs but not the browser tool, because
-// run-code was limited to the login code and the launcher took no extra option. The tool now runs set up the way the
-// project's specs are; only reading or printing a secret stays forbidden.
-test('the browser tool is pinned and isolated, and only a secret in a result is forbidden', T, () => {
-  assert.match(read(METHOD), /a pinned, isolated, headless browser that refuses storage reads/);
-  for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) {
-    assert.match(read(a), /never returns or prints a cookie, storage value or header/, a);
-  }
+  assert.match(outside, /npx --no tsx/, 'never downloads tsx');
+  assert.match(tmpl('package.json'), /"tsx": "\d+\.\d+\.\d+"/, 'pinned, so it runs offline');
 });
 
 test('the kit fails fast: bounded actions and navigations, the evidence reporter before the scrub, a session project only on request', T, () => {
@@ -257,8 +235,4 @@ test('config-check fails a Playwright MCP that is headed or shares one profile, 
   } finally {
     fs.rmSync(agents, { recursive: true, force: true });
   }
-});
-
-test('housekeeping removes old browser-tool output, which may hold snapshots of signed-in pages', T, () => {
-  assert.match(read('playbooks/housekeeping/SKILL.md'), /eos\/mcp/);
 });

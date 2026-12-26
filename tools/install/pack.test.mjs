@@ -136,12 +136,6 @@ test('an install runs a skill\'s tools from a subfolder and from a second worktr
   assert.equal(brief.status, 0, brief.stderr);
   assert.match(brief.stdout, /ACM-12 · bug-resolution-\d{8}-[0-9a-f]{4}/);
   assert.ok(fs.existsSync(path.join(d, '.git', 'eos-artifacts', 'tickets', 'ACM-13', 'runs')), 'the second worktree writes to the same branch checkout');
-  // A shared brief template resolves from the one shared copy, named either way (plan 093): it renders or names its open slots.
-  for (const tpl of ['../_shared/review-brief.md', 'shared/review-brief.md']) {
-    const rb = sh(d, path.join(env.EOS_CORE, 'tools/run-state/brief.mjs'), 'render', tpl, '--run', run);
-    assert.ok(!/no template/.test(`${rb.stdout}${rb.stderr}`), `${tpl}: ${rb.stdout}${rb.stderr}`);
-    assert.ok(rb.status === 0 || /unfilled:/.test(rb.stdout), `${tpl}: ${rb.status} ${rb.stdout}${rb.stderr}`);
-  }
 });
 
 test('the round trip: change one skill file in the source, update, and only that file (and the manifest) change', T, () => {

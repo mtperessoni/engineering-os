@@ -92,12 +92,6 @@ test('review 1: a run with no transcript says so, instead of "under a minute act
   assert.doesNotMatch(t1, /under a minute active|null|NaN/);
 });
 
-test('the page says why a run here differs from the same run in the lists', T, () => {
-  const t = String(playbooksBoard(DATA)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  assert.match(t, /each message counts once/i);
-  assert.match(t, /the lists count a session whole on every run it touched/i);
-});
-
 test('one playbook shows its phases and leaves the others out', T, () => {
   const h = page(DATA, 'bug-resolution');
   assert.equal((h.match(/class="pbcard[ "]/g) ?? []).length, 1);

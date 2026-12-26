@@ -14,14 +14,6 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e
 
 const read = (...p) => fs.readFileSync(path.join(PLAYBOOKS, ...p), 'utf8');
 
-// Plan 076 slice 2 (audit F-67, P-DESIGN): design is proved by values read from the design source against rendered values;
-// a screenshot shows structure and order only (plan 099: the item table of items.md is gone, the goal lives in design-parity.md).
-test('a design item is proved by values against the rendered UI, never by a side-by-side screenshot', T, () => {
-  const dp = read('_shared', 'design-parity.md');
-  assert.match(dp, /compared with the bound design by value \(spacing, size, colour, radius, type, copy\)/);
-  assert.match(dp, /A design given only as an image supports structure and order only/);
-});
-
 // The grader of 2b: a small fix that writes what its readers need validates with at most 15 authored record files.
 // An authored record file: one under the record roles (intake.md, report.md, final-message.md, sheets/, evidence/,
 // verification/, approved-files.txt) that no tool wrote. ship/ (bodies as sent), subagents/ (dispatch input and output,

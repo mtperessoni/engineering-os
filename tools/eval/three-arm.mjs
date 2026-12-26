@@ -128,7 +128,7 @@ function tree(W, repo, from, sha, dir) {
   link(W, repo, dir);
 }
 
-const exec = (cwd, a, ms = 10 * 60e3) => new Promise((ok) => {
+const runNode = (cwd, a, ms = 10 * 60e3) => new Promise((ok) => {
   const p = spawn(process.execPath, a, { cwd, windowsHide: true, env: { ...process.env, CI: '1' } });
   let o = ''; const t = setTimeout(() => p.kill(), ms);
   p.stdout.on('data', (d) => { o += d; }); p.stderr.on('data', (d) => { o += d; });
@@ -138,7 +138,7 @@ const exec = (cwd, a, ms = 10 * 60e3) => new Promise((ok) => {
 async function tests(dir, repo, files, tag) {
   const out = path.join(dir, '..', `${path.basename(dir)}-${tag}.json`); fs.rmSync(out, { force: true });
   const flags = repo.runner === 'jest' ? ['--json', `--outputFile=${out}`, '--maxWorkers=2', '--runTestsByPath'] : ['--reporter=json', `--outputFile=${out}`, '--maxWorkers=2', '--minWorkers=1'];
-  const r = await exec(dir, [...repo.test, ...flags, ...files]);
+  const r = await runNode(dir, [...repo.test, ...flags, ...files]);
   const j = fs.existsSync(out) ? json(out) : null; fs.rmSync(out, { force: true });
   const titles = (j?.testResults ?? []).flatMap((t) => t.assertionResults.map((a) => ({ file: slash(t.name), title: a.title, ok: a.status === 'passed', skipped: ['skipped', 'pending', 'todo'].includes(a.status) })));
   // A file that fails to load has no assertion: it is a failure of the run, not an empty pass.
@@ -311,10 +311,10 @@ async function grade(W, id) {
   for (const h of c.hidden) fs.rmSync(path.join(g, h.to), { force: true });
   for (const h of c.hidden) if (specs.includes(h.to)) fs.writeFileSync(path.join(g, h.to), execFileSync('git', ['show', `${sha}:${h.to}`], { cwd: at, windowsHide: true }));
   const own = specs.length ? await tests(g, repo, specs, 'own') : { ok: null, log: 'no test' };
-  const tsc = await exec(g, repo.types); let types = tsc.code === 0;
+  const tsc = await runNode(g, repo.types); let types = tsc.code === 0;
   if (!types) { // an error the base already has is not the delivery's
     const known = path.join(W, 'b', `${cse}-types.json`);
-    if (!fs.existsSync(known)) { const b = path.join(W, 'b', `${cse}-types`); fs.mkdirSync(path.dirname(b), { recursive: true }); tree(W, repo, repo.git, c.base, b); fs.writeFileSync(known, JSON.stringify(typeErrors((await exec(b, repo.types)).o))); dropTree(b); }
+    if (!fs.existsSync(known)) { const b = path.join(W, 'b', `${cse}-types`); fs.mkdirSync(path.dirname(b), { recursive: true }); tree(W, repo, repo.git, c.base, b); fs.writeFileSync(known, JSON.stringify(typeErrors((await runNode(b, repo.types)).o))); dropTree(b); }
     const old = new Set(json(known)); const now = typeErrors(tsc.o); types = now.length > 0 && now.every((e) => old.has(e));
   }
   const show = (s, f) => { try { return execFileSync('git', ['show', `${s}:${f}`], { cwd: at, encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; } };

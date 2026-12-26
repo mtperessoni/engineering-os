@@ -12,11 +12,6 @@ const read = (rel) => fs.readFileSync(path.join(DIR, rel), 'utf8');
 const TEMPLATE = path.join(DIR, 'assets', 'kit-template');
 const templateFiles = () => fs.readdirSync(TEMPLATE, { recursive: true }).map((f) => f.replace(/\\/g, '/')).filter((f) => fs.statSync(path.join(TEMPLATE, f)).isFile());
 
-test('it is a skill with no run of its own, and its three modes', T, () => {
-  const s = read('SKILL.md');
-  assert.match(s, /eos-kind: "skill"/);
-});
-
 test('login state and test output never enter the Vault, and two sessions sharing a kit do not collide', T, () => {
   const s = read('SKILL.md');
   // Plan 086 S6: where the kit and its machine-local state live moved to architecture.md, read on a Know-how condition.
@@ -27,20 +22,6 @@ test('login state and test output never enter the Vault, and two sessions sharin
   assert.match(env, /'auth', SITE/, 'a saved login works only on its origin, so state is kept per site');
   assert.match(env, /'out', RUN/, 'Playwright empties its output folder at start, so each invocation has its own');
   assert.match(s, /`node_modules` changes only in `build`/);
-});
-
-test('the maps stay canonical: the catalog keeps kit facts, links to the map and holds env-var names only', T, () => {
-  const c = read('references/catalog.md');
-  assert.match(c, /env-var names only, never a value/i);
-});
-
-test('it writes only in the session of the project the kit belongs to', T, () => {
-  assert.match(read('SKILL.md'), /R-PROJ-01/);
-});
-
-test('the harvest reads only, runs in one subagent, and promotes a spec only after a green run on the target', T, () => {
-  const h = read('references/harvest.md');
-  assert.match(h, /read-only/i);
 });
 
 test('the template logs in once per identity and reuses the state across runs', T, () => {

@@ -211,32 +211,6 @@ test('testToolLines: a Vault kit is found from an in-repo project, a missing one
   assert.match(testToolLines({ vault: null, project_file: path.join(v, 'none.yaml') }, v)[0], /^e2e kit: unknown/);
 });
 
-// --- the text that points at these tools (boundaries and the call, not sentences) --------------------------------------------
-
-const CORE = path.resolve(import.meta.dirname, '..', '..');
-const shared = (f) => fs.readFileSync(path.join(CORE, 'playbooks', '_shared', f), 'utf8');
-
-test('outward.md §5 has three numbered steps: the pre-action call, the act, the side_effect line and read-back; Never stays', T, () => {
-  const s5 = shared('outward.md').split('## 5. Acting')[1];
-  const steps = s5.split('\n').filter((l) => /^\d+\. /.test(l));
-  assert.equal(steps.length, 3, steps.map((l) => l.slice(0, 40)).join(' | '));
-  assert.match(steps[0], /ledger\.mjs" outward <run> <action> <target> --answer <sheet>\/<item>/);
-  assert.match(steps[1], /\*\*Act\*\*/);
-  assert.match(steps[2], /`side_effect` line and read-back/);
-  assert.match(s5, /\*\*Never\*\*: merge or deploy, whatever the answer/);
-  assert.match(s5, /\*\*Only as an item the owner answered A\*\*: decline, close, change a PR.s base, delete a branch/);
-});
-
-test('workspace.md: dependencies install by default; a link only when the environment map says builds never write into the folder AND the lockfiles are byte-equal; nothing installs or generates through a link', T, () => {
-  const w = shared('workspace.md');
-  assert.match(w, /\*\*Dependencies:\*\* install by default/);
-  assert.match(w, /only when the project's environment map says the project's builds never write into the dependency folder AND the tree's lockfile equals the main checkout's byte for byte/);
-  assert.match(w, /Nothing is installed or generated through a link/);
-  assert.match(w, /the main checkout is never reinstalled/);
-  assert.match(w, /no run, phase or subagent removes one/, 'worktrees and links are kept');
-  assert.match(w, /never in the owner's checkout/, 'the reproduction boundary stays');
-});
-
 // --- 4. close writes the metrics line, the title, the closer's draft; an evaluation run writes no note --------------------
 
 // <vault>/projects/<project>/tickets/ABC-1/runs/<name>: the layout the Vault gives a run

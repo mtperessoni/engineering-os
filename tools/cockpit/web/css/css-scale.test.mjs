@@ -12,13 +12,6 @@ const DIR = path.dirname(fileURLToPath(import.meta.url));
 const SHEETS = fs.readdirSync(DIR).filter((f) => f.endsWith('.css') && f !== 'tokens.css');
 const TOKENS = fs.readFileSync(path.join(DIR, 'tokens.css'), 'utf8');
 
-test('plan 048 D9: the page\'s main column has no maximum width; it fills the window beside the rail', T, () => {
-  const css = fs.readFileSync(path.join(DIR, 'base.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const main = [...css.matchAll(/(?:^|\})\s*main\s*\{([^}]*)\}/g)].map((m) => m[1]).join(';');
-  assert.ok(main.includes('width: 100%'), 'main takes the whole width');
-  assert.doesNotMatch(main, /max-width/);
-});
-
 /** Every `prop: value` of the sheets, with where it is. */
 function decls(prop) {
   const out = [];

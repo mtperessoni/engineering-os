@@ -400,14 +400,3 @@ test('the template ships the sample and shared area files, the generated catalog
     rm(kit);
   }
 });
-
-test('the retro adds unmapped paths to their area and supersedes what a run proved wrong, never deleting', T, () => {
-  const r = fs.readFileSync(path.join(DIR, 'references', 'retro.md'), 'utf8');
-  assert.match(r, /\*\*Unmapped paths\.\*\* A path `npm run brief -- --from-diff <base>` printed as `unmapped`/);
-  assert.match(r, /\*\*Superseding\.\*\* A line a run proved wrong is not deleted[^\n]*`## Retired`[^\n]*date/);
-  const arch = fs.readFileSync(path.join(DIR, 'references', 'architecture.md'), 'utf8');
-  for (const f of ['areas/sample.md', 'areas/all.md', 'scripts/catalog.mjs', 'scripts/migrate-catalog.mjs']) assert.ok(arch.includes(`assets/kit-template/${f}`), f);
-  const readme = fs.readFileSync(path.join(TEMPLATE, 'README.md'), 'utf8');
-  assert.match(readme, /npm run brief -- --from-diff <base>/);
-  assert.match(readme, /`areas\/<tag>\.md`/);
-});

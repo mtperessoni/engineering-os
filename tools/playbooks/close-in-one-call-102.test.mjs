@@ -12,11 +12,6 @@ const read = (...rel) => fs.readFileSync(path.join(P, ...rel), 'utf8');
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.md') ? [path.join(dir, e.name)] : []));
 const FOLDERS = ['pr-review', 'alert-resolution', 'doc-audit', 'run-audit'];
 
-test('both contracts close a run with ledger.mjs close, in one call', T, () => {
-  assert.match(read('_shared', 'delivery-contract.md'), /ledger\.mjs" close <run> done --final <file>/);
-  assert.match(read('_shared', 'review-contract.md'), /ledger\.mjs" close <run> <status> --final <file>/);
-});
-
 test('the review, audit and alert playbooks never close a run by hand', T, () => {
   for (const d of FOLDERS) for (const f of walk(path.join(P, d))) {
     const text = fs.readFileSync(f, 'utf8');

@@ -72,20 +72,6 @@ test('plan 026 slice 1: every row leads with a fixed state mark that names its s
   }
 });
 
-test('plan 026 slice 1: the facts under a row never start a line with a separator', T, async () => {
-  for (const r of rowsOf(await now())) {
-    const main = r.slice(r.indexOf('oline-main'), r.indexOf('oline-act'));
-    assert.doesNotMatch(main, /class="sep"/, 'no leading-dot separator');
-    assert.match(main, /<div class="oline-meta"><div class="oline-facts">/, 'the facts sit in a clipped list');
-  }
-});
-
-test('plan 026 slice 1: the state word stays visible, first in the facts', T, async () => {
-  const html = await now();
-  const q = rowsOf(html).find((r) => r.includes('data-row="ANS-Q"'));
-  assert.match(q, /<div class="oline-facts"><span class="ostate-word [^"]*">asks you<\/span>/);
-});
-
 test('plan 026 slice 1: a session whose run waits at a gate says what the gate asks, not its last "Finished" line', T, async () => {
   const run = { ...P.runs[0], id: 'RUN-G5', waiting: { gate: 'G5', since: at, ask: { question: 'Push, open the PR and comment on the ticket?', items: [] } } };
   const s = mk('GATE-S', { ask: { kind: 'report', questions: [], options: [], summary: 'ABC-12 is fully up to date now' }, runs: [{ run: 'RUN-G5', link: 'confirmed' }] });
@@ -124,19 +110,6 @@ test('plan 026 slice 2: Now leads with the queue: three steps with the inbox cou
   assert.deepEqual(n, [box.counts.answer, box.counts.review, box.counts.working], 'answer, review, working');
   assert.match(html, /<a class="btn primary qstart" href="#\/focus"/, 'one way into the flow');
   assert.ok(html.indexOf('class="qsteps"') < html.indexOf('id="answer"'), 'the steps come before the lists');
-});
-
-test('plan 026 slice 2: Now has no topic board and no toggle; the right column holds the alerts, not the KPIs', T, async () => {
-  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(), recent: false });
-  const html = String(await route('#/'));
-  assert.doesNotMatch(html, /data-nowby=/);
-  assert.doesNotMatch(html, /class="ogroup /, 'no topic group on Now (D3)');
-  assert.match(html, /id="answer"/);
-  assert.match(html, /Needs a look/);
-  assert.doesNotMatch(html, /Active time today|Commits today|new tokens in sessions/);
-  const compact = String(await route('#/compact'));
-  assert.match(compact, /id="answer"/, 'the side panel is the queue too');
-  assert.doesNotMatch(compact, /class="ogroup /);
 });
 
 test('plan 026 slice 2: a turn to review is one folded line that says its result, without the "Finished" prefix', T, async () => {

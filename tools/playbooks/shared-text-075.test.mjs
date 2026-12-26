@@ -9,18 +9,6 @@ const T = { timeout: 10000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const shared = (name) => fs.readFileSync(path.join(CORE, 'playbooks', '_shared', name), 'utf8');
 
-test('the ticket comment is offered in one line, in one place, and an unanswered offer holds nothing open', T, () => {
-  const o = shared('outward.md');
-  assert.match(o, /\*\*A ticket comment\*\* \(the one place[^\n]*is offered in one line[^\n]*when the owner asks for it or the project's conventions say the team comments, and always before it posts/);
-});
-
-// Slice 8: the pattern list lives in redaction.md, read at the first capture.
-test('redaction.md holds the placeholder and the pattern list', T, () => {
-  const r = shared('redaction.md');
-  assert.match(r, /everything written under `<run>`[^\n]*`<redacted:kind>`/);
-  assert.match(r, /JWTs \(`eyJ` then two dots\)/);
-});
-
 // Core tests name no vendor: the tool and vendor words come from the machine-local list (skipped when it is absent).
 test('the _shared rule files name no term of the machine-local tool list', T, (t) => {
   const terms = toolTermsOrSkip(t);

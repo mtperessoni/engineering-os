@@ -271,7 +271,7 @@ test('tools carry the runtime tools and none of the tests, fixtures, cockpit or 
   assert.ok(cockpit.includes('cockpit/prices.mjs'));
   for (const ex of ['cockpit', 'alerts', 'hooks', 'vault', 'cron', 'housekeeping']) assert.ok(EXCLUDED_TOOLS.includes(ex), ex);
   // Plan 093: tools no shipped skill, hook or tool runs.
-  for (const ex of ['eval/runner.mjs', 'eval/calibrate.mjs', 'run-log/outcomes.mjs', 'lib/terms.mjs', 'run-state/derive.mjs', 'playbooks/tool-terms.mjs', 'playbooks/phase.mjs', 'playbooks/start-load.mjs']) assert.ok(!files.includes(ex), `${ex} must not ship`);
+  for (const ex of ['eval/runner.mjs', 'eval/calibrate.mjs', 'run-log/outcomes.mjs', 'lib/terms.mjs', 'playbooks/tool-terms.mjs', 'playbooks/phase.mjs', 'playbooks/start-load.mjs']) assert.ok(!files.includes(ex), `${ex} must not ship`);
   assert.ok(!files.includes('plugin/build.mjs') && !files.includes('plugin/rules.mjs'), 'the build tooling stays in Core');
 });
 

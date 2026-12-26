@@ -9,10 +9,6 @@ const T = { timeout: 10000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const pb = (...p) => fs.readFileSync(path.join(CORE, 'playbooks', ...p), 'utf8');
 
-test('the reader brief cites the redaction list, and the audit sheet states the judges\' unknown checks as one Facts line', T, () => {
-  assert.match(pb('pr-review', 'assets', 'reader-brief.md'), /shared\/redaction\.md/);
-});
-
 // Slices 10a and 10b: dated stories and tool, vendor and ecosystem names leave the rule text of these folders (adapters stay).
 test('the ticket-tester rule text names no machine-local tool term and no dated story', T, (t) => {
   const terms = loadToolTerms();

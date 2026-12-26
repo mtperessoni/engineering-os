@@ -27,20 +27,6 @@ export function subagentWidth(project) {
   return { width: DEFAULT_WIDTH, heavy: HEAVY_WIDTH, source: `default${bad}` };
 }
 
-/** Which of the `ready` agents start now: up to the width minus those running, and at most one heavy one while none runs.
- *  Each agent is { name, heavy }; `running` lists those still out. Returns the names to dispatch, in the given order. */
-export function nextWave(ready, running, { width, heavy = HEAVY_WIDTH }) {
-  let free = width - running.length;
-  let heavyFree = heavy - running.filter((a) => a.heavy).length;
-  const out = [];
-  for (const a of ready) {
-    if (free <= 0) break;
-    if (a.heavy) { if (heavyFree <= 0) continue; heavyFree -= 1; }
-    out.push(a.name); free -= 1;
-  }
-  return out;
-}
-
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
   const i = argv.indexOf('--project');

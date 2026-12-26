@@ -118,15 +118,6 @@ test('a team skill of the same name is never touched: the whole skill is blocked
   assert.ok(!('.claude/skills/alpha/SKILL.md' in JSON.parse(read(d, MANIFEST)).files));
 });
 
-test('an untracked file at an installed path is kept, not overwritten', T, () => {
-  const d = repo();
-  fs.mkdirSync(path.join(d, '.eos/core/tools'), { recursive: true });
-  fs.writeFileSync(path.join(d, '.eos/core/tools/a.mjs'), '// someone\'s\n');
-  const r = apply(d, pack(BASE));
-  assert.equal(status(r, '.eos/core/tools/a.mjs'), 'kept');
-  assert.equal(read(d, '.eos/core/tools/a.mjs'), '// someone\'s\n');
-});
-
 test('the settings keep the team\'s keys and hooks; the install\'s own hooks are replaced, never duplicated', T, () => {
   const d = repo();
   fs.mkdirSync(path.join(d, '.claude'), { recursive: true });

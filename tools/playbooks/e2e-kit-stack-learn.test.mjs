@@ -271,22 +271,3 @@ test('learn commits in the tree it runs in: a run\'s kit worktree, merged at the
     rm(kit);
   }
 });
-
-test('the retro and the harvest state B5 and its write filter once, with the reason', T, () => {
-  const r = read('references/retro.md');
-  assert.match(r, /\*\*Never discover the same thing twice \(B5\)\.\*\*/);
-  // Plan 079 slice 1: the write filter's one home is shared/knowledge.md §11 (the test memory); the retro points to it.
-  assert.match(r, /the write filter of `shared\/knowledge\.md` §11/);
-  assert.doesNotMatch(r, /a record id or a count/, 'stated once (R-SSOT-01)');
-  const k = fs.readFileSync(path.join(ROOT, 'playbooks', '_shared', 'knowledge.md'), 'utf8');
-  assert.match(k, /the way to reach a thing, never its current value/);
-  assert.match(k, /a record id, a count/);
-  assert.match(k, /because a pinned value goes stale/i);
-  assert.match(r, /npm run learn -- --area <tag> --kind <kind> --fact "<text>" --proof "proved: <date> run by <spec or command>"/);
-  assert.match(r, /\bobserved: <date> <run>/);
-  assert.match(r, /refuses a fact with no proof line/);
-  const h = read('references/harvest.md');
-  assert.match(h, /`retro\.md` §2a/, 'the harvest points to the one statement of B5');
-  assert.match(h, /`harvest` as the proof kind/);
-  assert.doesNotMatch(h, /never its current value/, 'stated once (R-SSOT-01)');
-});

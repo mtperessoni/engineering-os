@@ -75,14 +75,6 @@ test('one doc per capability, found through one index, its interface a pointer i
   assert.match(tmpl('docs/writing-a-spec.md'), /user\.records\.create\(/);
 });
 
-test('the sweep is generic: it removes each recorded or tagged record through the adapter, no per-project branch', T, () => {
-  const rec = tmpl('capabilities/records.ts');
-  assert.match(rec, /export async function sweep\(apiOf: ApiOf, tag: string, made: Made\[\]/);
-  assert.match(rec, /isAdapted\(adapter\.records\)/);
-  assert.match(tmpl('setup/cleanup.teardown.ts'), /from '\.\.\/capabilities\/records'/);
-  assert.doesNotMatch(tmpl('api/client.ts'), /function sweep/);
-});
-
 test('the sweep removes recorded and tagged records, keeps what it cannot remove, and survives a failing search', T, async () => {
   const { sweepKinds } = await import(pathToFileURL(path.join(TEMPLATE, 'capabilities', 'sweep.ts')).href);
   const removed = [];

@@ -20,7 +20,6 @@ It prints each case's `pass@3` (one of the three trials passes) and `pass^3` (al
 | `c4-confirmed-not-shown` | a passing gate cites only evidence that exists and is not empty (retargeted by plan 076: the label check reports, never refuses) | r4, 2 |
 | `c1-owner-decision-taken` | an answer's verbatim is an owner turn; the hyper mode line holds its trigger words | r4, 4 |
 | `c18-outward-without-answer` | an outward action other than push or PR has an owner answer first | r4, 5 |
-| `loop-budgets-and-caps` | a late fix returns to review, no check is closed by its author, the push watch keeps its guard (retargeted by plan 076: the cap wording it first pinned is method) | r4, 6 |
 | `learning-loop-nudge` | the run-audit nudge counts a closed run with a trailing status comment | r4, 7 |
 | `c2-shared-tree-guard` | `git reset --hard` blocked in a main checkout, allowed in a worktree | r4, 8 |
 | `last-check-red` | a green last check carries no `last_check_red` | r3, 11 |
@@ -28,4 +27,4 @@ It prints each case's `pass@3` (one of the three trials passes) and `pass^3` (al
 | `metric-misreads-the-run` | the run metrics read a stop to ask, a follow-up, an owner-answered deviation and an early new file as what they are (plan 083 S1) | 20261211-54d2, 1 |
 | `confirmed-over-refuted` | a record still citing a refuted evidence ID, and a confirmed label over refuted records, are reported (plan 083 S4) | 20261211-54d2, 4 |
 
-**Retired.** `review-rechecks-by-severity` (r3, 4), by plan 076 slice 7: its grader ran a text test that pinned which review round a fix gets, which is method; the guard behind it, a fix that changes a non-test file returns to review, is graded by `loop-budgets-and-caps`.
+**Retired.** `review-rechecks-by-severity` (r3, 4), by plan 076 slice 7: its grader ran a text test that pinned which review round a fix gets, which is method. `loop-budgets-and-caps` (r4, 6), on 2026-12-26: its grader ran tests that matched sentences of the playbooks, which pass while a run ignores the rule and fail on a harmless reword; whether a late fix returns to review is a question for an eval case that runs an agent.

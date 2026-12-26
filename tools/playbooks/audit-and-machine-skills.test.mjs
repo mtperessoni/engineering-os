@@ -1,5 +1,5 @@
 // Plan 085 S7c: doc-audit, run-audit, alert-resolution, housekeeping and cron in the target shape. Structure and guards only
-// (outcome-contract §6): the frontmatter trigger, the five contract pieces in order, each hard limit's mechanism named, the
+// (outcome-contract §6): the five contract pieces in order, each hard limit's mechanism named, the
 // stops, every Know-how read present on disk, and the lanes and gates the cockpit reads. No sentence of method is pinned.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,13 +25,6 @@ const SKILLS = {
 };
 
 for (const [pb, mechanisms] of Object.entries(SKILLS)) {
-  test(`${pb}: the description says what it produces, when to use it and the neighbour that takes a near miss`, T, () => {
-    const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(skill(pb))?.[1] ?? '';
-    assert.match(head, new RegExp(`^name: ${pb}$`, 'm'));
-    assert.match(head, /Use when/);
-    assert.match(head, /Do not use when/);
-  });
-
   test(`${pb}: the contract comes first, in order, with Know-how and an Example after it`, T, () => {
     const heads = skill(pb).split(/\r?\n/).filter((l) => /^## /.test(l)).map((l) => l.slice(3).trim());
     const at = (h) => heads.indexOf(h);
@@ -69,11 +62,4 @@ test('the cockpit draws the audits\' lanes and finds each gate the ledger record
   assert.deepEqual(phases['doc-audit'].lanes.map((l) => l.key), ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']);
   assert.match(section(skill('doc-audit'), 'Default flow'), /\(G5\.1\)/);
   assert.deepEqual(phases['run-audit'].lanes.map((l) => l.key), ['P1', 'P2', 'P3', 'P4', 'P5']);
-});
-
-test('housekeeping keeps its proof order, its protected list and every candidate class', T, () => {
-  const text = skill('housekeeping');
-  assert.ok(text.indexOf('**Map (read-only).**') < text.indexOf('**Snapshot and health.**') && text.indexOf('**Snapshot and health.**') < text.indexOf('**Clean**'));
-  assert.match(text, /## Protected: never a candidate/);
-  for (const n of [2, 4, 5, 6, 7, 8, 9, 10]) assert.match(text, new RegExp(`^\\| C${n} \\|`, 'm'), `C${n}`);
 });

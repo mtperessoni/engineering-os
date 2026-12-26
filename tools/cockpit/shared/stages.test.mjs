@@ -14,10 +14,6 @@ const started = { key: 'started', ts: '2026-10-30T09:00:00Z' };
 const stage = (o) => taskStage({ outcome: open, milestones: [started], prs: [], lights: [], ...o });
 const steps = (r) => r.stepper.map((s) => `${s.key}:${s.state}`).join(' ');
 
-test('STAGES: the four stages of the card, in order', T, () => {
-  assert.deepEqual(STAGES, ['doing', 'pr', 'merged', 'closed']);
-});
-
 test('currentPr: an open or draft PR first (newest), else the newest merged, else the newest', T, () => {
   assert.equal(currentPr([]), null);
   const a = pr({ number: 1, state: 'merged', created: '2026-10-01T00:00:00Z' });

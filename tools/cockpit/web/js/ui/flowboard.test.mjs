@@ -268,12 +268,8 @@ test('plan 044: a source that is not connected says so in words; the configurati
   assert.match(page, /title="not connected: project\.yaml egress does not allow tracker:clickup-api"/, 'the detail stays a hover away');
 });
 
-test('plan 044 D10: the board card\'s play is Start work for that task, by that name', T, async () => {
-  const pending = column(await at('#/p/p3'), 'To do');
-  const play = /<button class="fplay"[^>]*>/.exec(pending)?.[0];
-  assert.ok(play, 'a pending tracker task has its play');
-  assert.match(play, /aria-label="Start work on [^"]+"/);
-  assert.match(play, /title="Start work: pick a playbook, its folder and a prompt"/);
+test('a pending task card on the board has the button that starts work on it', T, async () => {
+  assert.match(column(await at('#/p/p3'), 'To do'), /<article class="wcard fpending[^>]*>(?:(?!<\/article>)[\s\S])*data-task-start="p3\|/);
 });
 
 test('plan 047 D3: Tickets shows no card for work Jira does not list; one line counts it, says what needs you, and opens Sessions', T, async () => {

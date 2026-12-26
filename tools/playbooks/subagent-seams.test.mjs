@@ -21,13 +21,3 @@ test('each agent type keeps maxTurns as its net, counts no calls and keeps its c
   }
   for (const a of ['eos-executor.md', 'eos-investigator.md']) assert.match(read('agents', a), /processes and trees you started/, `${a}: the return lists processes and trees`);
 });
-
-test('the subagent rules hold no brief render, progress file or wake line as a duty', T, () => {
-  // A cut return is recognised, and continued, by resume.md's rule: the closing line and the dispatch's ID.
-  const resume = read('playbooks', '_shared', 'resume.md');
-  assert.match(resume, /`report: done` or `review: done`/);
-  assert.match(resume, /`agent_id`/);
-  for (const f of [resume, read('playbooks', '_shared', 'review-brief.md'), read('agents', 'eos-executor.md'), read('agents', 'eos-investigator.md')]) {
-    assert.doesNotMatch(f, /progress\.txt|review-r<n>|review-r<round>|\blines\.txt/);
-  }
-});

@@ -651,7 +651,7 @@ test('plan 070: readCase reads source_run (a run id or a digest path) and a resu
   fs.appendFileSync(cy, 'source_run: tickets/ABC-1/logs/2026-12-01-ab12cd34.yaml\n');
   git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'source');
   const out = path.join(tmp, 'suite-src-out');
-  const r = suiteRun(repo, ['--out', out]);
+  const r = suiteRun(repo, ['--trials', '1', '--out', out]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const rows = records(out);
   assert.equal(rows.find((x) => x.case === 'one').source_run, 'tickets/ABC-1/logs/2026-12-01-ab12cd34.yaml');

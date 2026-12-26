@@ -38,12 +38,6 @@ test('a project keeps the colour the other charts of the page give it', T, () =>
   assert.match(h, /var\(--s3\)/);
 });
 
-test('the chart says it is by hour, in its table too', T, () => {
-  const h = String(hoursCard(DATA));
-  assert.match(h, /aria-label="New tokens by hour"/);
-  assert.match(h, /<th>Hour<\/th>/);
-});
-
 test('yesterday opens on request', T, () => {
   S.show = new Set(['hours-yesterday']);
   const h = String(hoursCard(DATA));

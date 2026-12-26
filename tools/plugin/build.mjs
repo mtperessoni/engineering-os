@@ -23,7 +23,7 @@ export const EXCLUDED_TOOLS = ['cockpit', 'alerts', 'baseline', 'bootstrap', 'cr
   // Plan 093: no shipped skill, hook or tool runs these. The eval runner and the term helpers serve cron, diet and the
   // Vault hooks; calibrate and outcomes serve run-audit only (left out in profiles/team.yaml); the phase reader and the
   // start-load meter measure Core's playbooks for doc-audit, which skips that report when they are absent.
-  'eval/runner.mjs', 'eval/calibrate.mjs', 'run-log/outcomes.mjs', 'lib/projects.mjs', 'lib/terms.mjs', 'run-state/derive.mjs',
+  'eval/runner.mjs', 'eval/calibrate.mjs', 'run-log/outcomes.mjs', 'lib/projects.mjs', 'lib/terms.mjs',
   'playbooks/tool-terms.mjs', 'playbooks/phase.mjs', 'playbooks/start-load.mjs', 'playbooks/start-reads.json'];
 /** Files of an excluded folder that shipped tools import (price tables and the run progress model the cockpit shares
  *  with run-log and eval); the import check below fails the build when a shipped tool needs any other excluded file. */

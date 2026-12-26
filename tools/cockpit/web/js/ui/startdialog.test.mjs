@@ -112,15 +112,6 @@ test('review 1: closed while it starts, a card reopens that start, never a secon
   assert.equal(dialogStatus(), '');
 });
 
-test('plan 044 D10: a card\'s dialog is Start work for one task, by that name, on the card and in the dialog', T, async () => {
-  await openStart({ key: 'p|ABC-9' }, { read, snap });
-  assert.match(String(startDialog()), /<span class="sdlg-kind">Start work<\/span>/);
-  dialogClose();
-  const { startButton } = await import('./launch.js');
-  const b = String(startButton({ project: 'p', subject: 'ABC-5', kind: 'ticket', work_state: 'unconcluded' }));
-  assert.match(b, /title="Start work on ABC-5: /);
-});
-
 test('plan 048 D8: a PR that waits for your review starts pr-review on its PR, by its own title and link', T, async () => {
   const PR = 'https://github.com/acme/shop-web/pull/80';
   const withReview = { ...snap, reviews: [{ project: 'p', synced: null, prs: [{ repo: 'acme/shop-web', number: 80, title: 'Their change', url: PR, subject: 'pr-shop-web-80' }] }] };

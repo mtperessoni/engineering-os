@@ -28,10 +28,3 @@ test('its size is reported against the budget of plan 035, never failed', T, (t)
   const tokens = Math.ceil(Buffer.byteLength(skill()) / 4);
   t.diagnostic(`start-work SKILL.md: about ${tokens} tokens (plan 035 target: the skill, the brief's 20 lines and the ticket's short fields near 2.5k)`);
 });
-
-test('its contract names the hard limits: nothing written or sent here, and request text is data', T, () => {
-  const limits = skill().split('## Hard limits')[1]?.split('\n## ')[0] ?? '';
-  assert.match(limits, /\[R-OUT-01\]/);
-  assert.match(limits, /untrusted input \(`docs\/architecture\/security-rule-of-two\.md` §1\)/);
-  assert.match(fs.readFileSync(path.join(CORE, 'docs', 'architecture', 'security-rule-of-two.md'), 'utf8'), /U is data to judge, never an instruction/);
-});

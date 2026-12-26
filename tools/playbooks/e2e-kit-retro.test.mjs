@@ -13,39 +13,6 @@ const CORE = path.resolve(import.meta.dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(CORE, ...p), 'utf8');
 const retro = () => read('playbooks', 'e2e-kit', 'references', 'retro.md');
 
-test('additive changes apply behind the gates; a change to existing code goes to the owner', T, () => {
-  const r = retro();
-  assert.match(r, /changes a line of code that exists[^\n]*owner/);
-});
-
-test('the retro works in the run\'s kit worktree and merges it into the kit by rebase, logged, without disturbing another session', T, () => {
-  const r = retro();
-  // Review 1/5: a delete through the junction would empty the kit's install for every session. Plan 078 (A-8): the
-  // tool holds the unlink-before-remove order (kit-retro-clone.test.mjs); the retro routes the removal through it. Plan 079:
-  // the run works in a worktree of the kit (made by git), so only the close end of the tool applies.
-  assert.match(r.split('**Clean up.**')[0], /git -C <kit> worktree add/);
-  assert.match(r.split('**Clean up.**')[1], /kit-retro-clone\.mjs" close <kit> <worktree>/);
-  assert.match(read('playbooks', 'e2e-kit', 'references', 'architecture.md'), /the run's kit worktree/);
-  assert.match(r, /--ff-only/);
-  assert.match(r, /\[R-OPS-01\]/);
-});
-
-test('a tracked suite, an evaluation and a gap in Core each take their own path', T, () => {
-  const r = retro();
-  assert.match(r, /tracked suite[^\n]*only the catalog/);
-  assert.match(r, /\[R-PROJ-01\]/);
-});
-
-test('review 2026-11-27: the retro fits every playbook that reaches it, and its commit has its own exception', T, () => {
-  const r = retro();
-  // Plan 078: the guards (no gate writes on a shared environment, no file of another session moved), not their wording.
-  assert.match(r, /local stack only/);
-  assert.match(r, /deployed environment applies only docs, catalog lines/);
-  assert.match(r, /differs blocks the merge[^\n]*never move or delete it/);
-  // Plan 076: R-SCOPE-01's standing yeses are listed in rules/index.md.
-  assert.match(read('rules', 'index.md').split('\n').find((l) => l.startsWith('- **R-SCOPE-01, standing yeses.**')), /[Kk]it retro[^\n]*without a further yes, never to a client repository/);
-});
-
 test('the template ships the log the retro and the harvest append to, and keeps installs and output out of the kit git', T, () => {
   const T2 = path.join(CORE, 'playbooks', 'e2e-kit', 'assets', 'kit-template');
   const log = fs.readFileSync(path.join(T2, 'harvest-log.md'), 'utf8');
@@ -76,18 +43,4 @@ test('the kit template check prints cross-ticket imports, fixed-time waits and a
   } finally {
     fs.rmSync(kit, { recursive: true, force: true });
   }
-});
-
-// Plan 075 slice 10b: the kit's guides name a component library, an API protocol and one product's domain word only generically.
-test('the kit guides name no component library, API protocol or one product\'s domain word', T, () => {
-  const refs = path.join(CORE, 'playbooks', 'e2e-kit', 'references');
-  const text = (f) => fs.readFileSync(path.join(refs, f), 'utf8');
-  // The generic passages stay, so each absence below is checked against text that still covers the trap (review round 4).
-  assert.match(text('ui-traps.md'), /offscreen copy/);
-  assert.match(text('api-kit.md'), /REST service/);
-  assert.match(text('harvest.md'), /Support candidates/);
-  assert.match(text('architecture.md'), /## 3\. Logins/);
-  assert.doesNotMatch(text('ui-traps.md'), /Ant Design|rc-select|property's or tenant's|Field kit eval, 2026-12-02/);
-  assert.doesNotMatch(text('harvest.md'), /property or tenant|tenant, property/);
-  for (const f of ['api-kit.md', 'architecture.md']) assert.doesNotMatch(text(f), /GraphQL error|GraphQL client|GraphQL call|BFF/, f);
 });

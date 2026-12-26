@@ -369,26 +369,3 @@ test('closeWorktree regenerates catalog.md only when it is the generated form; a
     rm(kit);
   }
 });
-
-// ---- 7. the docs no longer describe the old catalog -----------------------------------------------------------------
-
-test('the skill and the kit docs point to areas/<tag>.md and brief, not to the old catalog tables', T, () => {
-  const read = (p) => fs.readFileSync(path.join(DIR, p), 'utf8');
-  // Review round 2: what a run writes while it proves, and the last mentions of the catalog's tables.
-  // Plan 086 S6: the "What makes it reusable" text moved from SKILL.md to references/architecture.md §1.
-  const kitText = read('SKILL.md') + read('references/architecture.md');
-  assert.doesNotMatch(kitText, /it writes only `specs\/tickets\/<KEY>\/`/);
-  assert.match(read('references/architecture.md'), /record facts with `npm run learn` in its own kit worktree/);
-  assert.doesNotMatch(read('references/catalog.md'), /the catalog's test data/);
-  assert.doesNotMatch(read('references/ui-traps.md'), /Locator traps|the catalog has no line|into a catalog\b/);
-  assert.match(read('references/ui-traps.md'), /areas\/<tag>\.md/);
-  assert.doesNotMatch(read('references/catalog.md'), /Locator traps:[^\n]*`catalog\.md`|Areas: tag[^\n]*`catalog\.md`/);
-  assert.match(read('references/catalog.md'), /areas\/<tag>\.md/);
-  assert.match(read('references/architecture.md'), /`areas\/<tag>\.md`/);
-  for (const [f, old] of [['docs/red-triage.md', /catalog\.md`, Locator traps|Locator traps line in the catalog|check the catalog's Locator traps/], ['docs/page-objects.md', /Locator traps line in the catalog/], ['docs/test-data.md', /`catalog\.md`, Test data/], ['docs/capabilities/lookup.md', /`catalog\.md`, Test data/]]) {
-    const t = tpl(f);
-    assert.doesNotMatch(t, old, f);
-    assert.match(t, /areas\/<tag>\.md|npm run brief/, f);
-  }
-});
-
