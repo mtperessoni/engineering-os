@@ -26,7 +26,7 @@ Read `shared/delivery-contract.md` when the run starts. The contract's boundarie
 1. **Planned:** the owner approved a plan with the criteria, the modules it touches, the open questions with their defaults, and the estimate.
 2. **Built:** each acceptance criterion of the ticket, those its comments and subtasks add or change included, maps to a test green at HEAD, a test that fails without the change, or to the owner's recorded manual check.
 3. **Proof:** `shared/delivery-contract.md` §2 at the commit that ships.
-4. **Closed:** nothing outward without its answer; processes and trees you started are gone; the final message says met or not met per item.
+4. **Closed:** nothing outward without its answer; processes you started are stopped; trees stay (`shared/workspace.md` §2a); the final message says met or not met per item.
 
 ## Specific boundaries
 

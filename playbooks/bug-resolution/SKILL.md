@@ -27,7 +27,7 @@ Read `shared/delivery-contract.md` when the run starts. Its boundaries (§1), pr
 1. **Reproduced:** a test red at `origin/<pr_base>` for the reported reason (it fails on the ticket's expected behaviour, with the ticket's actual), or the owner's answer on why none runs.
 2. **Cause:** stated with its evidence, labelled confirmed or probable, approved at the go-ahead or handed off to the team that owns it.
 3. **Proof:** `shared/delivery-contract.md` §2 at the commit that ships, the reproduction promoted to the regression test.
-4. **Closed:** nothing outward without its answer; processes and trees you started are gone; the final message says met or not met per item.
+4. **Closed:** nothing outward without its answer; processes you started are stopped; trees stay (`shared/workspace.md` §2a); the final message says met or not met per item.
 
 An analysis-only run ends at the go-ahead with 1 and 2, or says why not.
 
